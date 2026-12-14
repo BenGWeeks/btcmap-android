@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Spin the map's sync indicator the way its arrows point: the glyph's arrowheads face counter-clockwise, but the animation ran from 0 to 360 degrees and turned it clockwise, so the icon appeared to fight its own direction; the rotation now runs counter-clockwise on both the Android and desktop maps, which share the screen
+
 - Put "Scripts" last in the infra dashboard's unique-IPs card, after Other humans and Bots, so the sorted official clients stay together; and draw a red warning glyph beside the Lightning node card's title when its total balance crosses the 500,000 sat threshold, so a flagged node is visible without reading its rows
 
 - Flag two infra dashboard readings in red when they need attention: the Lightning node's total balance once it passes 500,000 sat, and the OSM replication state time once the applied data is more than five minutes old; both use the theme's error colour, so the warning reads the same in light and dark mode

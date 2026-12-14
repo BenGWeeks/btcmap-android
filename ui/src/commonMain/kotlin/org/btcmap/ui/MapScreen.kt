@@ -1381,9 +1381,11 @@ fun MapScreen(
             ) {
                 if (syncVisible) {
                     val transition = rememberInfiniteTransition()
+                    // The glyph's arrows point counter-clockwise, so spin it the
+                    // same way instead of fighting their direction.
                     val angle by transition.animateFloat(
                         initialValue = 0f,
-                        targetValue = 360f,
+                        targetValue = -360f,
                         animationSpec = infiniteRepeatable(
                             animation = tween(durationMillis = 1000, easing = LinearEasing),
                         ),
