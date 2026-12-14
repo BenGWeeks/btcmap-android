@@ -73,6 +73,8 @@ data class DashboardUniqueIps(
     val desktop: Long = 0,
     val android: Long = 0,
     val ios: Long = 0,
+    @SerialName("other_apps") val otherApps: Long = 0,
+    val scripts: Long = 0,
     @SerialName("other_humans") val otherHumans: Long = 0,
     val bots: Long = 0,
 )

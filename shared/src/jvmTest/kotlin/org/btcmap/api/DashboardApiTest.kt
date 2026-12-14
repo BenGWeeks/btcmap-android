@@ -37,7 +37,7 @@ class DashboardApiTest : ApiTestBase() {
                 },
                 "unique_ips_24h": {
                     "web": 238, "web_app": 12, "desktop": 8, "android": 214, "ios": 89,
-                    "other_humans": 1668, "bots": 854
+                    "other_apps": 21, "scripts": 33, "other_humans": 1668, "bots": 854
                 },
                 "storage": {
                     "disks": [
@@ -113,6 +113,8 @@ class DashboardApiTest : ApiTestBase() {
         Assert.assertEquals(1668L, dashboard.uniqueIps24h.otherHumans)
         Assert.assertEquals(12L, dashboard.uniqueIps24h.webApp)
         Assert.assertEquals(8L, dashboard.uniqueIps24h.desktop)
+        Assert.assertEquals(21L, dashboard.uniqueIps24h.otherApps)
+        Assert.assertEquals(33L, dashboard.uniqueIps24h.scripts)
         Assert.assertEquals("/dev/mapper/root", dashboard.storage.disks.single().device)
         Assert.assertEquals(52.0, dashboard.storage.disks.single().usedPercent, 0.0)
         Assert.assertEquals(4250000L, dashboard.lnd!!.totalBalanceSat)

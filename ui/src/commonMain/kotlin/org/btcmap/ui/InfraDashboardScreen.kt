@@ -315,6 +315,8 @@ internal fun infraDashboardSections(
         Triple("Desktop", d.uniqueIps24h.desktop, "desktop_windows"),
         Triple("Android", d.uniqueIps24h.android, "android"),
         Triple("iOS", d.uniqueIps24h.ios, "ios"),
+        Triple("Other apps", d.uniqueIps24h.otherApps, "apps"),
+        Triple("Scripts", d.uniqueIps24h.scripts, "terminal"),
     )
     add(
         StatsSection(

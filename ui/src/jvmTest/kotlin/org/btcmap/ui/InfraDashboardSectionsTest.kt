@@ -50,6 +50,8 @@ class InfraDashboardSectionsTest {
                 desktop = 4,
                 android = 9,
                 ios = 2,
+                otherApps = 8,
+                scripts = 1,
                 otherHumans = 5,
                 bots = 7,
             ),
@@ -83,26 +85,38 @@ class InfraDashboardSectionsTest {
         val byKey = sections.associateBy { it.key }
 
         assertEquals("unique-ips", sections.first().key)
-        // Official clients sort by count; Other humans and Bots stay last even
-        // though their counts are larger than some platforms.
+        // Clients sort by count; Other humans and Bots stay last even though
+        // their counts are larger than some platforms.
         assertEquals(
             listOf(
                 "Android",
+                "Other apps",
                 "Website",
                 "Desktop",
                 "Web app",
                 "iOS",
+                "Scripts",
                 "Other humans",
                 "Bots",
             ),
             byKey.getValue("unique-ips").entries.map { it.label },
         )
         assertEquals(
-            listOf("9", "6", "4", "3", "2", "5", "7"),
+            listOf("9", "8", "6", "4", "3", "2", "1", "5", "7"),
             byKey.getValue("unique-ips").entries.map { it.value },
         )
         assertEquals(
-            listOf("android", "public", "desktop_windows", "web", "ios", "person", "smart_toy"),
+            listOf(
+                "android",
+                "apps",
+                "public",
+                "desktop_windows",
+                "web",
+                "ios",
+                "terminal",
+                "person",
+                "smart_toy",
+            ),
             byKey.getValue("unique-ips").entries.map { it.icon },
         )
         assertEquals("1 / 2 / 3", byKey.getValue("places").entries.first().value)

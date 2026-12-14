@@ -139,10 +139,10 @@ class InfraDashboardScreenTest {
                 InfraDashboardScreen(load = { dashboard })
             }
 
-            onNodeWithText("Spending").assertIsDisplayed()
+            onNodeWithText("Spending").performScrollTo().assertIsDisplayed()
             onNodeWithText("Cached").assertDoesNotExist()
-            onNodeWithText("Spending").performClick()
-            onNodeWithText("Cached").assertIsDisplayed()
+            onNodeWithText("Spending").performScrollTo().performClick()
+            onNodeWithText("Cached").performScrollTo().assertIsDisplayed()
         }
     }
 
