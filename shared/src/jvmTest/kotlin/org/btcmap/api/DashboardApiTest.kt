@@ -76,6 +76,12 @@ class DashboardApiTest : ApiTestBase() {
                         "fail_reason": null
                     }
                 ],
+                "osm_sync_tip": {
+                    "feed": "minute",
+                    "sequence": 7413026,
+                    "state_time": "2026-12-13T06:49:06Z",
+                    "updated_at": "2026-12-13T06:49:45.662Z"
+                },
                 "wallets": {
                     "wallets": [
                         {
@@ -120,6 +126,11 @@ class DashboardApiTest : ApiTestBase() {
         Assert.assertEquals(4250000L, dashboard.lnd!!.totalBalanceSat)
         Assert.assertEquals(42L, dashboard.syncRuns.single().id)
         Assert.assertEquals(300.5, dashboard.syncRuns.single().durationS!!, 0.0)
+        val tip = dashboard.osmSyncTip!!
+        Assert.assertEquals("minute", tip.feed)
+        Assert.assertEquals(7413026L, tip.sequence)
+        Assert.assertEquals("2026-12-13T06:49:06Z", tip.stateTime)
+        Assert.assertEquals("2026-12-13T06:49:45.662Z", tip.updatedAt)
         Assert.assertEquals("Spending", dashboard.wallets.wallets.single().name)
         Assert.assertEquals(123456L, dashboard.wallets.wallets.single().cachedBalanceSats)
         Assert.assertEquals(100000L, dashboard.wallets.wallets.single().cachedTx.single().delta)
@@ -133,6 +144,7 @@ class DashboardApiTest : ApiTestBase() {
 
         val dashboard = api().getDashboard()
 
+        Assert.assertNull(dashboard.osmSyncTip)
         Assert.assertNull(dashboard.logs.topUsers.single().name)
         Assert.assertEquals(5L, dashboard.logs.topUsers.single().count)
     }

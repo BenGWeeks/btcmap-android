@@ -14,6 +14,9 @@ package org.btcmap.stats
  * a leaf row that opens something outside the app. A row with [details] spends
  * its tap on expanding, so [onClick] is ignored there; the details themselves
  * may carry their own [onClick].
+ *
+ * [isError] draws the value in the theme's error colour, for a reading that has
+ * crossed a threshold and needs attention.
  */
 data class StatsEntry(
     val label: String,
@@ -21,4 +24,5 @@ data class StatsEntry(
     val icon: String? = null,
     val details: List<StatsEntry> = emptyList(),
     val onClick: (() -> Unit)? = null,
+    val isError: Boolean = false,
 )

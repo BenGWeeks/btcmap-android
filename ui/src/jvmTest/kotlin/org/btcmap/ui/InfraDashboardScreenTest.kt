@@ -17,6 +17,7 @@ import org.btcmap.api.DashboardImport
 import org.btcmap.api.DashboardLogs
 import org.btcmap.api.DashboardLnd
 import org.btcmap.api.DashboardMethodCount
+import org.btcmap.api.DashboardOsmSyncTip
 import org.btcmap.api.DashboardSyncRun
 import org.btcmap.api.DashboardTopUser
 import org.btcmap.api.DashboardWallet
@@ -202,6 +203,32 @@ class InfraDashboardScreenTest {
             onNodeWithText("10.0s · +3 ~4 -5").assertDoesNotExist()
             onNodeWithText("Success rate").performClick()
             onNodeWithText("10.0s · +3 ~4 -5").assertIsDisplayed()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun osmReplicationCardShowsTheTip() {
+        val dashboard = Dashboard(
+            osmSyncTip = DashboardOsmSyncTip(
+                feed = "minute",
+                sequence = 42,
+                stateTime = "2026-12-13T06:49:06Z",
+                updatedAt = "2026-12-13T06:49:45.662Z",
+            ),
+        )
+
+        runComposeUiTest {
+            setContent {
+                InfraDashboardScreen(load = { dashboard })
+            }
+
+            onNodeWithText("OSM replication").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Feed").performScrollTo().assertIsDisplayed()
+            onNodeWithText("minute").performScrollTo().assertIsDisplayed()
+            onNodeWithText("42").performScrollTo().assertIsDisplayed()
+            onNodeWithText("State time").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Updated").performScrollTo().assertIsDisplayed()
         }
     }
 

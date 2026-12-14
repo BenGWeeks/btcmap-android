@@ -12,6 +12,9 @@ package org.btcmap.stats
  *
  * [onClick] makes the card tappable and draws a trailing chevron; null renders
  * it as a plain, non-interactive card.
+ *
+ * [isError] draws a warning glyph beside the title in the theme's error colour,
+ * for a card whose contents crossed a threshold.
  */
 data class StatsSection(
     val key: String,
@@ -19,4 +22,5 @@ data class StatsSection(
     val entries: List<StatsEntry>,
     val icon: String? = null,
     val onClick: (() -> Unit)? = null,
+    val isError: Boolean = false,
 )

@@ -1,6 +1,7 @@
 package org.btcmap.ui
 
 import kotlin.math.roundToLong
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -49,6 +50,12 @@ import org.btcmap.util.rethrowIfCancellation
 
 /** Test tag on the retry shown after the dashboard fails to load. */
 const val INFRA_DASHBOARD_RETRY_TAG = "infra-dashboard-retry"
+
+/** The LND total balance above which the Lightning card flags it. */
+private const val LND_BALANCE_ALERT_SAT = 500_000L
+
+/** How old the OSM replication tip's state time can be before it is flagged. */
+private val OSM_SYNC_STALE_AFTER = 5.minutes
 
 /**
  * What the host's action bar should show for the infrastructure dashboard.
@@ -306,9 +313,10 @@ fun InfraDashboardScreen(
 internal fun infraDashboardSections(
     d: Dashboard,
     onOpenUrl: ((String) -> Unit)? = null,
+    now: Instant = Clock.System.now(),
 ): List<StatsSection> = buildList {
     // The official clients are ranked by count so the busiest one is easiest
-    // to spot; the catch-all groups always stay at the bottom.
+    // to spot; the catch-all groups stay at the bottom, with scripts last.
     val platformEntries = listOf(
         Triple("Website", d.uniqueIps24h.web, "public"),
         Triple("Web app", d.uniqueIps24h.webApp, "web"),
@@ -316,7 +324,6 @@ internal fun infraDashboardSections(
         Triple("Android", d.uniqueIps24h.android, "android"),
         Triple("iOS", d.uniqueIps24h.ios, "ios"),
         Triple("Other apps", d.uniqueIps24h.otherApps, "apps"),
-        Triple("Scripts", d.uniqueIps24h.scripts, "terminal"),
     )
     add(
         StatsSection(
@@ -334,6 +341,11 @@ internal fun infraDashboardSections(
                         icon = "person",
                     ),
                     StatsEntry("Bots", formatInteger(d.uniqueIps24h.bots), icon = "smart_toy"),
+                    StatsEntry(
+                        "Scripts",
+                        formatInteger(d.uniqueIps24h.scripts),
+                        icon = "terminal",
+                    ),
                 ),
         )
     )
@@ -465,12 +477,14 @@ internal fun infraDashboardSections(
         )
     } else {
         // The node's balance and liquidity on the card, each expanding to its
-        // pending or confirmation split.
+        // pending or confirmation split; a total over the threshold marks the
+        // card's title so the issue is visible without reading every row.
         add(
             StatsSection(
                 key = "lnd",
                 title = "Lightning node",
                 icon = "bolt",
+                isError = lnd.totalBalanceSat > LND_BALANCE_ALERT_SAT,
                 entries = listOf(
                     StatsEntry(
                         "On-chain total",
@@ -494,7 +508,11 @@ internal fun infraDashboardSections(
                             StatsEntry("Pending outbound", formatSats(lnd.pendingOutboundLiquiditySat)),
                         ),
                     ),
-                    StatsEntry("Total balance", formatSats(lnd.totalBalanceSat)),
+                    StatsEntry(
+                        "Total balance",
+                        formatSats(lnd.totalBalanceSat),
+                        isError = lnd.totalBalanceSat > LND_BALANCE_ALERT_SAT,
+                    ),
                 ),
             )
         )
@@ -504,7 +522,7 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "sync-runs",
-                title = "OSM syncs",
+                title = "Overpass sync",
                 icon = "sync",
                 entries = listOf(StatsEntry("Runs", "None")),
             )
@@ -515,7 +533,7 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "sync-runs",
-                title = "OSM syncs",
+                title = "Overpass sync",
                 icon = "sync",
                 entries = listOf(
                     StatsEntry(
@@ -525,6 +543,40 @@ internal fun infraDashboardSections(
                             StatsEntry("#${it.id} · ${formatTime(it.startedAt)}", syncRunValue(it))
                         },
                     ),
+                ),
+            )
+        )
+    }
+
+    val tip = d.osmSyncTip
+    if (tip == null) {
+        add(
+            StatsSection(
+                key = "osm-sync-tip",
+                title = "OSM replication",
+                icon = "update",
+                entries = listOf(StatsEntry("Tip", "None")),
+            )
+        )
+    } else {
+        // The replication mirror's cursor. `state_time` says how fresh the
+        // applied data is and `updated_at` when the local tip last moved, so a
+        // stalled mirror shows both timestamps falling behind; a state time
+        // older than the threshold is flagged in red.
+        add(
+            StatsSection(
+                key = "osm-sync-tip",
+                title = "OSM replication",
+                icon = "update",
+                entries = listOf(
+                    StatsEntry("Feed", tip.feed),
+                    StatsEntry("Sequence", formatInteger(tip.sequence)),
+                    StatsEntry(
+                        "State time",
+                        formatTime(tip.stateTime),
+                        isError = isStale(tip.stateTime, now, OSM_SYNC_STALE_AFTER),
+                    ),
+                    StatsEntry("Updated", formatTime(tip.updatedAt)),
                 ),
             )
         )
@@ -611,4 +663,11 @@ private fun formatTime(raw: String?): String {
     val hour = local.hour.toString().padStart(2, '0')
     val minute = local.minute.toString().padStart(2, '0')
     return "${local.date} $hour:$minute"
+}
+
+/** Whether [raw] parses to an instant more than [threshold] before [now]. */
+private fun isStale(raw: String?, now: Instant, threshold: Duration): Boolean {
+    if (raw.isNullOrBlank()) return false
+    val instant = runCatching { Instant.parse(raw) }.getOrNull() ?: return false
+    return now - instant > threshold
 }

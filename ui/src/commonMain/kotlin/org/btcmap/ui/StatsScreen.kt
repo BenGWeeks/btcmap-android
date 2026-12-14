@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -156,6 +157,15 @@ private fun StatsCardContent(section: StatsSection) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
+            if (section.isError && iconFont != null) {
+                MaterialSymbol(
+                    glyph = "warning",
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    size = 20.sp,
+                )
+                if (section.onClick != null) Spacer(Modifier.width(8.dp))
+            }
             if (section.onClick != null && iconFont != null) {
                 MaterialSymbol(
                     glyph = "chevron_right",
@@ -236,6 +246,11 @@ private fun StatsEntryRow(section: StatsSection, entry: StatsEntry) {
             Text(
                 text = entry.value,
                 style = MaterialTheme.typography.bodyMedium,
+                color = if (entry.isError) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    LocalContentColor.current
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -292,6 +307,11 @@ private fun StatsEntryRow(section: StatsSection, entry: StatsEntry) {
                     Text(
                         text = detail.value,
                         style = MaterialTheme.typography.bodyMedium,
+                        color = if (detail.isError) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            LocalContentColor.current
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

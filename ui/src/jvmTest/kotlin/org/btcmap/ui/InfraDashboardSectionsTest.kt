@@ -2,12 +2,18 @@ package org.btcmap.ui
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import org.btcmap.api.Dashboard
 import org.btcmap.api.DashboardEndpointCount
 import org.btcmap.api.DashboardImport
 import org.btcmap.api.DashboardLnd
 import org.btcmap.api.DashboardLogs
 import org.btcmap.api.DashboardMethodCount
+import org.btcmap.api.DashboardOsmSyncTip
 import org.btcmap.api.DashboardPlaces
 import org.btcmap.api.DashboardSyncRun
 import org.btcmap.api.DashboardTopUser
@@ -69,6 +75,12 @@ class InfraDashboardSectionsTest {
                     elementsDeleted = 5,
                 ),
             ),
+            osmSyncTip = DashboardOsmSyncTip(
+                feed = "minute",
+                sequence = 42,
+                stateTime = "2026-12-13T06:49:06Z",
+                updatedAt = "2026-12-13T06:49:45.662Z",
+            ),
             wallets = DashboardWallets(
                 wallets = listOf(
                     DashboardWallet(
@@ -81,12 +93,15 @@ class InfraDashboardSectionsTest {
             ),
         )
 
-        val sections = infraDashboardSections(dashboard)
+        val sections = infraDashboardSections(
+            dashboard,
+            now = Instant.parse("2026-12-13T06:50:00Z"),
+        )
         val byKey = sections.associateBy { it.key }
 
         assertEquals("unique-ips", sections.first().key)
-        // Clients sort by count; Other humans and Bots stay last even though
-        // their counts are larger than some platforms.
+        // Clients sort by count; Other humans, Bots and Scripts stay last even
+        // though their counts are larger than some platforms.
         assertEquals(
             listOf(
                 "Android",
@@ -95,14 +110,14 @@ class InfraDashboardSectionsTest {
                 "Desktop",
                 "Web app",
                 "iOS",
-                "Scripts",
                 "Other humans",
                 "Bots",
+                "Scripts",
             ),
             byKey.getValue("unique-ips").entries.map { it.label },
         )
         assertEquals(
-            listOf("9", "8", "6", "4", "3", "2", "1", "5", "7"),
+            listOf("9", "8", "6", "4", "3", "2", "5", "7", "1"),
             byKey.getValue("unique-ips").entries.map { it.value },
         )
         assertEquals(
@@ -113,9 +128,9 @@ class InfraDashboardSectionsTest {
                 "desktop_windows",
                 "web",
                 "ios",
-                "terminal",
                 "person",
                 "smart_toy",
+                "terminal",
             ),
             byKey.getValue("unique-ips").entries.map { it.icon },
         )
@@ -163,6 +178,8 @@ class InfraDashboardSectionsTest {
         )
         assertEquals(listOf("Pending inbound"), lnd.entries[1].details.map { it.label })
         assertEquals(listOf("Pending outbound"), lnd.entries[2].details.map { it.label })
+        assertFalse(lnd.entries.single { it.label == "Total balance" }.isError)
+        assertFalse(lnd.isError)
 
         // Only the success rate is on the card; each run expands under it.
         val syncRuns = byKey.getValue("sync-runs")
@@ -172,6 +189,28 @@ class InfraDashboardSectionsTest {
             listOf("10.0s · +3 ~4 -5"),
             syncRuns.entries.single().details.map { it.value },
         )
+
+        // The replication tip puts the applied feed, its sequence and both
+        // timestamps on its own card, so a stalled mirror is visible.
+        val osmSyncTip = byKey.getValue("osm-sync-tip")
+        assertEquals(
+            listOf("Feed", "Sequence", "State time", "Updated"),
+            osmSyncTip.entries.map { it.label },
+        )
+        assertEquals(
+            listOf("minute", "42"),
+            osmSyncTip.entries.take(2).map { it.value },
+        )
+        val timestamp = Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}""")
+        assertTrue(
+            osmSyncTip.entries[2].value.matches(timestamp),
+            osmSyncTip.entries[2].value,
+        )
+        assertTrue(
+            osmSyncTip.entries[3].value.matches(timestamp),
+            osmSyncTip.entries[3].value,
+        )
+        assertFalse(osmSyncTip.entries.single { it.label == "State time" }.isError)
 
         // One card lists every wallet; each expands to its cache time and
         // transactions.
@@ -184,6 +223,49 @@ class InfraDashboardSectionsTest {
     }
 
     @Test
+    fun flagsTheLndBalanceAndAStaleReplicationTipPastTheirThresholds() {
+        val stateTime = Instant.parse("2026-12-13T06:49:06Z")
+        fun dashboard(totalBalanceSat: Long) = Dashboard(
+            lnd = DashboardLnd(totalBalanceSat = totalBalanceSat),
+            osmSyncTip = DashboardOsmSyncTip(
+                feed = "minute",
+                sequence = 1,
+                stateTime = stateTime.toString(),
+            ),
+        )
+
+        // Exactly at each threshold the values stay normal.
+        val atThreshold = infraDashboardSections(
+            dashboard(totalBalanceSat = 500_000),
+            now = stateTime + 5.minutes,
+        ).associateBy { it.key }
+        assertFalse(
+            atThreshold.getValue("lnd").entries
+                .single { it.label == "Total balance" }.isError,
+        )
+        assertFalse(
+            atThreshold.getValue("osm-sync-tip").entries
+                .single { it.label == "State time" }.isError,
+        )
+        assertFalse(atThreshold.getValue("lnd").isError)
+
+        // A satoshi and a second past them, both are flagged.
+        val pastThreshold = infraDashboardSections(
+            dashboard(totalBalanceSat = 500_001),
+            now = stateTime + 5.minutes + 1.seconds,
+        ).associateBy { it.key }
+        assertTrue(
+            pastThreshold.getValue("lnd").entries
+                .single { it.label == "Total balance" }.isError,
+        )
+        assertTrue(
+            pastThreshold.getValue("osm-sync-tip").entries
+                .single { it.label == "State time" }.isError,
+        )
+        assertTrue(pastThreshold.getValue("lnd").isError)
+    }
+
+    @Test
     fun showsPlaceholdersWhenOptionalSectionsAreEmpty() {
         val byKey = infraDashboardSections(Dashboard()).associateBy { it.key }
 
@@ -191,8 +273,10 @@ class InfraDashboardSectionsTest {
         assertEquals(0, byKey.getValue("imports").entries.single().details.size)
         assertEquals("Unavailable", byKey.getValue("lnd").entries.single().value)
         assertEquals(0, byKey.getValue("lnd").entries.single().details.size)
+        assertFalse(byKey.getValue("lnd").isError)
         assertEquals("None", byKey.getValue("wallets").entries.single().value)
         assertEquals("None", byKey.getValue("sync-runs").entries.single().value)
+        assertEquals("None", byKey.getValue("osm-sync-tip").entries.single().value)
         assertEquals("None", byKey.getValue("top-users").entries.single().value)
     }
 }

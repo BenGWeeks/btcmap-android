@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Put "Scripts" last in the infra dashboard's unique-IPs card, after Other humans and Bots, so the sorted official clients stay together; and draw a red warning glyph beside the Lightning node card's title when its total balance crosses the 500,000 sat threshold, so a flagged node is visible without reading its rows
+
+- Flag two infra dashboard readings in red when they need attention: the Lightning node's total balance once it passes 500,000 sat, and the OSM replication state time once the applied data is more than five minutes old; both use the theme's error colour, so the warning reads the same in light and dark mode
+
+- Show the OSM replication tip on the infrastructure dashboard: the v4 response carries an `osm_sync_tip` cursor (feed, sequence, upstream state time and local updated time) that the client dropped, so a stalled mirror was invisible; a new "OSM replication" card shows the applied feed, the sequence and both timestamps — the last two so the lag of the cursor can be read at a glance — and reads "None" until the mirror has applied its first replication file
+
 - Carry the place field into a duplicated event: duplicating a meetup from My events seeded the name, website, dates and description but dropped the event's OpenStreetMap place link, so the copy lost its venue and asked the user to search for it again; the add-event form now opens with the link filled in on both the shared root and the desktop host, including when Android restores the route
 
 - Translate the my-events "Upcoming" and "Past" section headings into every app language: both were English-only, so a translated screen still split into English sections; the catalog now carries `my_events_upcoming` and `my_events_past` for all 35 translations, keeping each language's word for events (Предстоящие/Прошедшие, Kommende/Vergangene, Yaklaşan/Geçmiş and so on)

@@ -125,6 +125,19 @@ data class DashboardSyncRun(
     @SerialName("fail_reason") val failReason: String? = null,
 )
 
+/**
+ * Position of the standalone OSM replication mirror: the feed whose file was
+ * last applied, its sequence, the upstream data time and when the local cursor
+ * last advanced.
+ */
+@Serializable
+data class DashboardOsmSyncTip(
+    val feed: String = "",
+    val sequence: Long = 0,
+    @SerialName("state_time") val stateTime: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
+)
+
 /** One on-chain wallet transaction. */
 @Serializable
 data class DashboardWalletTx(
@@ -164,6 +177,7 @@ data class Dashboard(
     val storage: DashboardStorage = DashboardStorage(),
     val lnd: DashboardLnd? = null,
     @SerialName("sync_runs") val syncRuns: List<DashboardSyncRun> = emptyList(),
+    @SerialName("osm_sync_tip") val osmSyncTip: DashboardOsmSyncTip? = null,
     val wallets: DashboardWallets = DashboardWallets(),
 )
 
