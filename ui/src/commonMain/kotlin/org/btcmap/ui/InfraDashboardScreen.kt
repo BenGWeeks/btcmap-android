@@ -314,6 +314,12 @@ internal fun infraDashboardSections(
             icon = "group",
             entries = listOf(
                 StatsEntry("Web", formatInteger(d.uniqueIps24h.web), icon = "public"),
+                StatsEntry("Web app", formatInteger(d.uniqueIps24h.webApp), icon = "web"),
+                StatsEntry(
+                    "Desktop",
+                    formatInteger(d.uniqueIps24h.desktop),
+                    icon = "desktop_windows",
+                ),
                 StatsEntry("Android", formatInteger(d.uniqueIps24h.android), icon = "android"),
                 StatsEntry("iOS", formatInteger(d.uniqueIps24h.ios), icon = "ios"),
                 StatsEntry(

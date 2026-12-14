@@ -44,7 +44,7 @@ class InfraDashboardSectionsTest {
                 ),
                 topUsers = listOf(DashboardTopUser(userId = 10, name = "Scheduler", count = 9)),
             ),
-            uniqueIps24h = DashboardUniqueIps(web = 6, bots = 7),
+            uniqueIps24h = DashboardUniqueIps(web = 6, webApp = 3, desktop = 4, bots = 7),
             lnd = DashboardLnd(
                 outboundLiquiditySat = 6,
                 inboundLiquiditySat = 7,
@@ -76,7 +76,19 @@ class InfraDashboardSectionsTest {
 
         assertEquals("unique-ips", sections.first().key)
         assertEquals(
-            listOf("public", "android", "ios", "person", "smart_toy"),
+            listOf(
+                "Web",
+                "Web app",
+                "Desktop",
+                "Android",
+                "iOS",
+                "Other humans",
+                "Bots",
+            ),
+            byKey.getValue("unique-ips").entries.map { it.label },
+        )
+        assertEquals(
+            listOf("public", "web", "desktop_windows", "android", "ios", "person", "smart_toy"),
             byKey.getValue("unique-ips").entries.map { it.icon },
         )
         assertEquals("1 / 2 / 3", byKey.getValue("places").entries.first().value)

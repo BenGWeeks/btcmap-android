@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.coroutines.delay
 import kotlin.test.Test
@@ -170,8 +171,8 @@ class InfraDashboardScreenTest {
                 InfraDashboardScreen(load = { dashboard }, onOpenUrl = { opened = it })
             }
 
-            onNodeWithText("Spending").performClick()
-            onNodeWithText("abcdef012345…").performClick()
+            onNodeWithText("Spending").performScrollTo().performClick()
+            onNodeWithText("abcdef012345…").performScrollTo().performClick()
         }
 
         assertEquals("https://mempool.space/tx/$txId", opened)

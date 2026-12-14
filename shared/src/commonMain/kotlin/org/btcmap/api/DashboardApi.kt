@@ -69,6 +69,8 @@ data class DashboardLogs(
 @Serializable
 data class DashboardUniqueIps(
     val web: Long = 0,
+    @SerialName("web_app") val webApp: Long = 0,
+    val desktop: Long = 0,
     val android: Long = 0,
     val ios: Long = 0,
     @SerialName("other_humans") val otherHumans: Long = 0,
