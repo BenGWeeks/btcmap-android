@@ -159,7 +159,8 @@ dependencies {
     // Coil's Android artifact pulls okhttp 4.12.0, and AGP's consistent
     // resolution pins the instrumented tests to whatever the app resolves. The
     // OkHttp 5 MockWebServer the androidTest source set uses needs 5.x, so the
-    // app pins it up to match.
+    // app pins it up to match. The same client backs Coil's network fetcher,
+    // which tags image requests with the app's user agent.
     implementation(libs.okhttp)
 
     testImplementation(libs.junit)

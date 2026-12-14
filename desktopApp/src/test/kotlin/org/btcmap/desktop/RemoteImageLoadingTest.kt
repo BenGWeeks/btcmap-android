@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.junit4.MockWebServerRule
 import okio.Buffer
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -73,5 +74,33 @@ class RemoteImageLoadingTest {
         )
 
         assertTrue("expected a decoded SVG, got $result", result is SuccessResult)
+    }
+
+    @Test
+    fun imageLoaderSendsTheDesktopUserAgent() = runBlocking<Unit> {
+        val png = ByteArrayOutputStream().also { out ->
+            ImageIO.write(BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB), "png", out)
+        }.toByteArray()
+
+        serverRule.server.enqueue(
+            MockResponse.Builder()
+                .code(200)
+                .addHeader("Content-Type", "image/png")
+                .body(Buffer().write(png))
+                .build(),
+        )
+
+        val loader = buildImageLoader(PlatformContext.INSTANCE)
+        val result = loader.execute(
+            ImageRequest.Builder(PlatformContext.INSTANCE)
+                .data(serverRule.server.url("/chip.png").toString())
+                .build(),
+        )
+
+        assertTrue("expected a decoded image, got $result", result is SuccessResult)
+        assertEquals(
+            "btcmap-desktop",
+            serverRule.server.takeRequest().headers["User-Agent"],
+        )
     }
 }

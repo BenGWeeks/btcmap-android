@@ -19,6 +19,11 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import kotlinx.io.files.Path
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import okhttp3.OkHttpClient
 import org.maplibre.compose.desktop.rememberAwtComposeMapPresentationHost
 import org.maplibre.compose.desktop.ProvideMapPresentationHost
 import org.maplibre.compose.map.DefaultMapRuntime
@@ -274,6 +279,7 @@ import okio.source
  * follow.
  */
 fun main(args: Array<String>) {
+    configureImageLoader()
     val screenshot = args.firstOrNull { it.startsWith(SCREENSHOT_ARG) }
     if (screenshot != null) {
         renderScreen(screenshot.removePrefix(SCREENSHOT_ARG))
@@ -2372,6 +2378,34 @@ private suspend fun areaAliases(db: Database, lat: Double, lon: Double): List<St
 private const val API_URL = "https://api.btcmap.org"
 private const val USER_AGENT = "btcmap-desktop"
 private const val HOSTED_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+
+/**
+ * Coil's default JVM network fetcher sends OkHttp's own `okhttp/4.12.0` user
+ * agent, which the API log counts as a third-party app. Tag image requests with
+ * the desktop app's user agent so they land in the Desktop bucket.
+ */
+private val imageHttpClient: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            chain.proceed(
+                chain.request().newBuilder()
+                    .header("User-Agent", USER_AGENT)
+                    .build(),
+            )
+        }
+        .build()
+}
+
+private fun configureImageLoader() {
+    SingletonImageLoader.setSafe { context -> buildImageLoader(context) }
+}
+
+internal fun buildImageLoader(context: PlatformContext): ImageLoader =
+    ImageLoader.Builder(context)
+        .components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient }))
+        }
+        .build()
 
 /** The per-user data directory the desktop app keeps its database in. */
 private class DesktopHome {

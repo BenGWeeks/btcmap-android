@@ -131,7 +131,11 @@ dependencies {
     // shared screens request (area chips, place photos, search results) never
     // load without this on the classpath. Coil's ServiceLoader picks it up, as
     // it does for `:app` on Android.
+    implementation(libs.coil)
     implementation(libs.coil.network)
+    // The network fetcher's client is configured with the app's User-Agent, so
+    // image loads are not logged as a plain `okhttp/...` client.
+    implementation(libs.okhttp)
     // Country flags and some area icons are SVG and the API returns them as-is,
     // so the shared screens need the SVG decoder to draw those chips.
     implementation(libs.coil.svg)

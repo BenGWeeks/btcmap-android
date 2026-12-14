@@ -6,6 +6,8 @@ import androidx.fragment.app.Fragment
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import okhttp3.OkHttpClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -267,9 +269,29 @@ class App : Application(), SingletonImageLoader.Factory {
      */
     override fun newImageLoader(context: Context): ImageLoader {
         return ImageLoader.Builder(context)
+            .components {
+                add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient }))
+            }
             .eventListenerFactory(ImageStatsEventListener.Factory)
             .build()
     }
+}
+
+/**
+ * Coil's default fetcher sends OkHttp's own `okhttp/...` user agent, which the
+ * API log counts as a third-party app. Tag image requests with the app's user
+ * agent so they land in the Android bucket.
+ */
+private val imageHttpClient: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            chain.proceed(
+                chain.request().newBuilder()
+                    .header("User-Agent", userAgent)
+                    .build(),
+            )
+        }
+        .build()
 }
 
 fun Fragment.api(): Api = (requireContext().applicationContext as App).api
