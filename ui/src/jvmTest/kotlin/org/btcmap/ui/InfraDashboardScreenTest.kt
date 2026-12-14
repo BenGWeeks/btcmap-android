@@ -43,7 +43,7 @@ class InfraDashboardScreenTest {
                 InfraDashboardScreen(load = { dashboard })
             }
 
-            onNodeWithText("Unique clients (24h)").assertIsDisplayed()
+            onNodeWithText("Unique IPs (24h)").assertIsDisplayed()
             // The source is hidden until its summed row is tapped.
             onNodeWithText("square").assertDoesNotExist()
             onNodeWithText("Total (1d / 7d / 30d)").performClick()

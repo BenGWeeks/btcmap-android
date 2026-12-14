@@ -307,28 +307,32 @@ internal fun infraDashboardSections(
     d: Dashboard,
     onOpenUrl: ((String) -> Unit)? = null,
 ): List<StatsSection> = buildList {
+    // The official clients are ranked by count so the busiest one is easiest
+    // to spot; the catch-all groups always stay at the bottom.
+    val platformEntries = listOf(
+        Triple("Website", d.uniqueIps24h.web, "public"),
+        Triple("Web app", d.uniqueIps24h.webApp, "web"),
+        Triple("Desktop", d.uniqueIps24h.desktop, "desktop_windows"),
+        Triple("Android", d.uniqueIps24h.android, "android"),
+        Triple("iOS", d.uniqueIps24h.ios, "ios"),
+    )
     add(
         StatsSection(
             key = "unique-ips",
-            title = "Unique clients (24h)",
+            title = "Unique IPs (24h)",
             icon = "group",
-            entries = listOf(
-                StatsEntry("Web", formatInteger(d.uniqueIps24h.web), icon = "public"),
-                StatsEntry("Web app", formatInteger(d.uniqueIps24h.webApp), icon = "web"),
-                StatsEntry(
-                    "Desktop",
-                    formatInteger(d.uniqueIps24h.desktop),
-                    icon = "desktop_windows",
+            entries = platformEntries
+                .sortedByDescending { it.second }
+                .map { (label, count, icon) ->
+                    StatsEntry(label, formatInteger(count), icon = icon)
+                } + listOf(
+                    StatsEntry(
+                        "Other humans",
+                        formatInteger(d.uniqueIps24h.otherHumans),
+                        icon = "person",
+                    ),
+                    StatsEntry("Bots", formatInteger(d.uniqueIps24h.bots), icon = "smart_toy"),
                 ),
-                StatsEntry("Android", formatInteger(d.uniqueIps24h.android), icon = "android"),
-                StatsEntry("iOS", formatInteger(d.uniqueIps24h.ios), icon = "ios"),
-                StatsEntry(
-                    "Other humans",
-                    formatInteger(d.uniqueIps24h.otherHumans),
-                    icon = "person",
-                ),
-                StatsEntry("Bots", formatInteger(d.uniqueIps24h.bots), icon = "smart_toy"),
-            ),
         )
     )
 
