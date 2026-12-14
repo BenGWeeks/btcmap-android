@@ -6,8 +6,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import kotlinx.coroutines.delay
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.milliseconds
 import org.btcmap.api.Dashboard
 import org.btcmap.api.DashboardEndpointCount
 import org.btcmap.api.DashboardImport
@@ -17,6 +19,7 @@ import org.btcmap.api.DashboardMethodCount
 import org.btcmap.api.DashboardSyncRun
 import org.btcmap.api.DashboardTopUser
 import org.btcmap.api.DashboardWallet
+import org.btcmap.api.DashboardWalletTx
 import org.btcmap.api.DashboardWallets
 import org.btcmap.api.DashboardWindow
 
@@ -144,6 +147,38 @@ class InfraDashboardScreenTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun walletTransactionOpensInMempool() {
+        val txId = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+        val dashboard = Dashboard(
+            wallets = DashboardWallets(
+                wallets = listOf(
+                    DashboardWallet(
+                        id = 1,
+                        name = "Spending",
+                        cachedBalanceSats = 10,
+                        cachedTx = listOf(
+                            DashboardWalletTx(id = txId, sent = 5, delta = -5),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        var opened: String? = null
+
+        runComposeUiTest {
+            setContent {
+                InfraDashboardScreen(load = { dashboard }, onOpenUrl = { opened = it })
+            }
+
+            onNodeWithText("Spending").performClick()
+            onNodeWithText("abcdef012345…").performClick()
+        }
+
+        assertEquals("https://mempool.space/tx/$txId", opened)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun syncRunsRowExpandsTheRuns() {
         val dashboard = Dashboard(
             syncRuns = listOf(
@@ -186,6 +221,103 @@ class InfraDashboardScreenTest {
             key.value = 1
             waitForIdle()
             assertEquals(2, loads)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun autoRefreshReloadsAfterTheInterval() {
+        var loads = 0
+
+        runComposeUiTest {
+            setContent {
+                InfraDashboardScreen(
+                    load = { loads++; Dashboard() },
+                    autoRefreshInterval = 100.milliseconds,
+                )
+            }
+
+            waitUntil(timeoutMillis = 5_000) { loads >= 2 }
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun autoRefreshNeverOverlapsLoads() {
+        var active = 0
+        var maxActive = 0
+        var completed = 0
+
+        runComposeUiTest {
+            setContent {
+                InfraDashboardScreen(
+                    load = {
+                        active++
+                        maxActive = maxOf(maxActive, active)
+                        delay(300)
+                        active--
+                        completed++
+                        Dashboard()
+                    },
+                    autoRefreshInterval = 50.milliseconds,
+                )
+            }
+
+            // The interval is shorter than a load, so an open-loop timer would
+            // pile up requests. Waiting must only ever show one in flight.
+            waitUntil(timeoutMillis = 10_000) { completed >= 2 }
+        }
+
+        assertEquals(1, maxActive)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun actionsMenuPicksAnInterval() {
+        fun label(interval: InfraRefreshInterval): String = when (interval) {
+            InfraRefreshInterval.Off -> "Off"
+            InfraRefreshInterval.TenSeconds -> "Every 10 seconds"
+            InfraRefreshInterval.ThirtySeconds -> "Every 30 seconds"
+            InfraRefreshInterval.OneMinute -> "Every minute"
+        }
+
+        runComposeUiTest {
+            val interval = mutableStateOf(InfraRefreshInterval.Off)
+            setContent {
+                InfraDashboardActions(
+                    actionState = InfraDashboardActionState.Ready,
+                    interval = interval.value,
+                    onIntervalChange = { interval.value = it },
+                    onRefresh = {},
+                    refreshLabel = "Refresh",
+                    intervalLabel = ::label,
+                )
+            }
+
+            onNodeWithText("Off").performClick()
+            onNodeWithText("Every 10 seconds").performClick()
+
+            assertEquals(InfraRefreshInterval.TenSeconds, interval.value)
+            onNodeWithText("Every 10 seconds").assertIsDisplayed()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun actionsHideTheIntervalMenuBeforeTheFirstSnapshot() {
+        runComposeUiTest {
+            setContent {
+                InfraDashboardActions(
+                    actionState = InfraDashboardActionState.Hidden,
+                    interval = InfraRefreshInterval.Off,
+                    onIntervalChange = {},
+                    onRefresh = {},
+                    refreshLabel = "Refresh",
+                    intervalLabel = { "Off" },
+                )
+            }
+
+            onNodeWithText("Off").assertDoesNotExist()
         }
     }
 

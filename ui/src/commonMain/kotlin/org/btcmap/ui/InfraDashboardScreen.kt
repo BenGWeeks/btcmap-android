@@ -1,15 +1,26 @@
 package org.btcmap.ui
 
 import kotlin.math.roundToLong
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -42,8 +54,8 @@ const val INFRA_DASHBOARD_RETRY_TAG = "infra-dashboard-retry"
  * What the host's action bar should show for the infrastructure dashboard.
  *
  * The screen is the only source of this state: the initial load and a retry
- * have no snapshot to act on, and a refresh is the only load that runs while
- * content is on screen.
+ * have no snapshot to act on, and auto or manual refreshes are the only loads
+ * that run while content is on screen.
  */
 enum class InfraDashboardActionState {
     /** Nothing to refresh yet: the screen shows its own spinner or retry. */
@@ -57,32 +69,137 @@ enum class InfraDashboardActionState {
 }
 
 /**
+ * The periods the infrastructure dashboard can refresh itself at, in the order
+ * the action bar lists them. [period] is zero for "no auto refresh".
+ */
+enum class InfraRefreshInterval(val period: Duration) {
+    Off(Duration.ZERO),
+    TenSeconds(10.seconds),
+    ThirtySeconds(30.seconds),
+    OneMinute(1.minutes),
+}
+
+/**
+ * The actions the host's bar shows for the infrastructure dashboard: a menu
+ * that picks how often to refresh, and the manual refresh button (or the
+ * spinner that replaces it while a load is in flight).
+ *
+ * Both actions appear when the first snapshot does: while the screen shows its
+ * own spinner or the initial-load error, the bar stays empty.
+ */
+@Composable
+fun InfraDashboardActions(
+    actionState: InfraDashboardActionState,
+    interval: InfraRefreshInterval,
+    onIntervalChange: (InfraRefreshInterval) -> Unit,
+    onRefresh: () -> Unit,
+    refreshLabel: String,
+    intervalLabel: (InfraRefreshInterval) -> String,
+    modifier: Modifier = Modifier,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (actionState != InfraDashboardActionState.Hidden) {
+            Box {
+                TextButton(
+                    onClick = { menuOpen = true },
+                    contentPadding = PaddingValues(start = 12.dp, end = 4.dp),
+                ) {
+                    MaterialSymbol(glyph = "timer", contentDescription = null)
+                    Spacer(Modifier.size(6.dp))
+                    Text(text = intervalLabel(interval))
+                    MaterialSymbol(glyph = "arrow_drop_down", contentDescription = null)
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                ) {
+                    InfraRefreshInterval.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(intervalLabel(option)) },
+                            leadingIcon = {
+                                if (option == interval) {
+                                    MaterialSymbol(glyph = "check", contentDescription = null)
+                                } else {
+                                    Spacer(Modifier.size(24.dp))
+                                }
+                            },
+                            onClick = {
+                                menuOpen = false
+                                onIntervalChange(option)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        // The spinner and the button share one 48dp slot, so swapping between
+        // them does not shift the action (the row is trailing-aligned, so a
+        // narrower item would slide right). Until the first snapshot arrives
+        // the slot stays empty.
+        Box(
+            modifier = Modifier.size(48.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (actionState) {
+                InfraDashboardActionState.Hidden -> Unit
+                InfraDashboardActionState.Ready -> IconButton(onClick = onRefresh) {
+                    MaterialSymbol(glyph = "refresh", contentDescription = refreshLabel)
+                }
+                InfraDashboardActionState.Refreshing -> CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
  * The infrastructure dashboard: an admin-only snapshot fetched from
  * `GET /v4/dashboard/infra` and rendered as the shared [StatsGrid] cards.
  *
  * The load state machine lives here, like the activity feed's: [load] runs on
- * first composition and on every retry, a failure is shown with a retry, and a
- * success is mapped to cards by [infraDashboardSections].
+ * first composition, on every retry, on a manual refresh and on each
+ * [autoRefreshInterval] tick. A failure is shown with a retry, and a success is
+ * mapped to cards by [infraDashboardSections].
  *
  * The screen owns the only loader during the initial load, and [onActionStateChange]
  * keeps the host's action bar empty until a snapshot is on screen. A refresh
  * then swaps the host's button for an indicator while the old snapshot stays
- * visible, so only one loader shows at a time.
+ * visible, so only one loader shows at a time. Auto refresh counts down only
+ * after the previous load has finished and been rendered, so a slow response
+ * never stacks another request behind it.
  */
 @Composable
 fun InfraDashboardScreen(
     load: suspend () -> Dashboard,
     modifier: Modifier = Modifier,
     refreshKey: Int = 0,
+    /**
+     * How long to wait after a completed load before fetching again.
+     * [Duration.ZERO] (the default) disables auto refresh.
+     */
+    autoRefreshInterval: Duration = Duration.ZERO,
+    /** Opens a URL in the host's browser; enables the wallet transaction links. */
+    onOpenUrl: ((String) -> Unit)? = null,
     /** Reports which action the host's action bar should show. */
     onActionStateChange: (InfraDashboardActionState) -> Unit = {},
 ) {
     var dashboard by remember { mutableStateOf<Dashboard?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var retryKey by remember { mutableIntStateOf(0) }
+    var autoRefreshKey by remember { mutableIntStateOf(0) }
+    var completedLoads by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(false) }
     val currentOnActionStateChange by rememberUpdatedState(onActionStateChange)
 
-    LaunchedEffect(retryKey, refreshKey) {
+    LaunchedEffect(retryKey, refreshKey, autoRefreshKey) {
         // A retry from the error state has nothing to keep, so it clears the
         // error and shows the spinner. A refresh keeps the current snapshot
         // visible and hot-swaps it when the new one arrives, so the screen
@@ -90,6 +207,7 @@ fun InfraDashboardScreen(
         if (dashboard == null) {
             error = null
         }
+        loading = true
         // Without a snapshot the centered spinner covers the load, so the
         // host's action bar stays empty. Over a snapshot, a load is a refresh
         // and the host swaps its refresh button for an indicator.
@@ -116,7 +234,22 @@ fun InfraDashboardScreen(
                     InfraDashboardActionState.Hidden
                 }
             )
+            loading = false
+            completedLoads++
         }
+    }
+
+    // The countdown starts only once the previous load has completed and its
+    // result has had a frame to appear. Any load in flight cancels it (the
+    // effect restarts with `loading` true), so a slow response can never stack
+    // another request behind it; the next countdown starts after it lands.
+    LaunchedEffect(autoRefreshInterval, loading, completedLoads) {
+        if (autoRefreshInterval <= Duration.ZERO || loading || completedLoads == 0) {
+            return@LaunchedEffect
+        }
+        withFrameNanos { }
+        delay(autoRefreshInterval)
+        autoRefreshKey++
     }
 
     val currentError = error
@@ -154,8 +287,11 @@ fun InfraDashboardScreen(
         }
 
         else -> StatsGrid(
-            sections = infraDashboardSections(current),
+            sections = infraDashboardSections(current, onOpenUrl),
             modifier = modifier,
+            // The action bar sits directly above the grid; the 12dp the stats
+            // screens use would read as an empty band under it.
+            contentTopPadding = 0.dp,
         )
     }
 }
@@ -167,7 +303,10 @@ fun InfraDashboardScreen(
  * when a row is tapped, so a card that would otherwise open a dialog instead
  * expands in place.
  */
-internal fun infraDashboardSections(d: Dashboard): List<StatsSection> = buildList {
+internal fun infraDashboardSections(
+    d: Dashboard,
+    onOpenUrl: ((String) -> Unit)? = null,
+): List<StatsSection> = buildList {
     add(
         StatsSection(
             key = "unique-ips",
@@ -403,7 +542,15 @@ internal fun infraDashboardSections(d: Dashboard): List<StatsSection> = buildLis
                         details = buildList {
                             add(StatsEntry("Cached", formatTime(wallet.cachedAt)))
                             wallet.cachedTx.forEach { tx ->
-                                add(StatsEntry(tx.id.take(12) + "…", signedSats(tx.delta)))
+                                add(
+                                    StatsEntry(
+                                        tx.id.take(12) + "…",
+                                        signedSats(tx.delta),
+                                        onClick = onOpenUrl?.let { open ->
+                                            { open("https://mempool.space/tx/${tx.id}") }
+                                        },
+                                    )
+                                )
                             }
                         },
                     )

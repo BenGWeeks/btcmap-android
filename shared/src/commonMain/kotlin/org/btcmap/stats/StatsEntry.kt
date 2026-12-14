@@ -9,10 +9,16 @@ package org.btcmap.stats
  * [details] are extra label/value rows hidden behind the row: when non-empty the
  * row becomes tappable and reveals them beneath itself, drawn like any other
  * row, for a compact summary that still has the full breakdown one tap away.
+ *
+ * [onClick] makes the row tappable and draws a trailing external-link glyph, for
+ * a leaf row that opens something outside the app. A row with [details] spends
+ * its tap on expanding, so [onClick] is ignored there; the details themselves
+ * may carry their own [onClick].
  */
 data class StatsEntry(
     val label: String,
     val value: String,
     val icon: String? = null,
     val details: List<StatsEntry> = emptyList(),
+    val onClick: (() -> Unit)? = null,
 )

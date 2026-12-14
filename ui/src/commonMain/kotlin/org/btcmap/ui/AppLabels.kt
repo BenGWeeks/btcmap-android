@@ -22,6 +22,8 @@ data class AppLabels(
     val infraTitle: String,
     /** The infrastructure dashboard's refresh action. */
     val refresh: String,
+    /** Names an auto-refresh period for the infrastructure dashboard. */
+    val infraRefreshIntervalName: (InfraRefreshInterval) -> String,
     /** The boost screen's title, used when the place has no name. */
     val boostTitle: String,
     val boost: BoostScreenLabels,

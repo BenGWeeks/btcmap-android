@@ -81,17 +81,26 @@ fun StatsScreen(
  * column packs its cards independently, so a card taller than its neighbours
  * does not leave a hole beneath the shorter ones and the vertical space is
  * filled. Cards keep the same shape [StatsScreen] draws.
+ *
+ * [contentTopPadding] is the space above the first row; a screen whose app bar
+ * already separates the grid from the rest can set it to zero.
  */
 @Composable
 fun StatsGrid(
     sections: List<StatsSection>,
     modifier: Modifier = Modifier,
     minColumnWidth: Dp = 340.dp,
+    contentTopPadding: Dp = 12.dp,
 ) {
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Adaptive(minSize = minColumnWidth),
         modifier = modifier.fillMaxSize().testTag(STATS_LIST_TAG),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = contentTopPadding,
+            bottom = 16.dp,
+        ),
         verticalItemSpacing = 12.dp,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -176,18 +185,25 @@ private fun StatsCardContent(section: StatsSection) {
 private fun StatsEntryRow(section: StatsSection, entry: StatsEntry) {
     val iconFont = LocalIconFont.current
     val expandable = entry.details.isNotEmpty()
+    val action = entry.onClick
     var expanded by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             // Label and value are one node, so a screen reader announces
             // them together instead of as two stops. The whole row is the
-            // toggle, so the click action sits on the same node as the text
-            // rather than on the surrounding column (which also holds the
-            // revealed details).
+            // toggle (or the link), so the click action sits on the same node
+            // as the text rather than on the surrounding column (which also
+            // holds the revealed details).
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (expandable) Modifier.clickable { expanded = !expanded } else Modifier)
+                .then(
+                    when {
+                        expandable -> Modifier.clickable { expanded = !expanded }
+                        action != null -> Modifier.clickable { action() }
+                        else -> Modifier
+                    }
+                )
                 .testTag(statsEntryTag(section.key, entry.label))
                 .semantics(mergeDescendants = true) {}
                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -231,14 +247,30 @@ private fun StatsEntryRow(section: StatsSection, entry: StatsEntry) {
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     size = 20.sp,
                 )
+            } else if (action != null && iconFont != null) {
+                Spacer(Modifier.width(8.dp))
+                MaterialSymbol(
+                    glyph = "open_in_new",
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    size = 20.sp,
+                )
             }
         }
 
         if (expanded) {
             entry.details.forEach { detail ->
+                val detailAction = detail.onClick
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(
+                            if (detailAction != null) {
+                                Modifier.clickable { detailAction() }
+                            } else {
+                                Modifier
+                            }
+                        )
                         .testTag(statsDetailTag(section.key, entry.label, detail.label))
                         // Label and value are one node in the details too.
                         .semantics(mergeDescendants = true) {}
@@ -263,6 +295,15 @@ private fun StatsEntryRow(section: StatsSection, entry: StatsEntry) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (detailAction != null && iconFont != null) {
+                        Spacer(Modifier.width(8.dp))
+                        MaterialSymbol(
+                            glyph = "open_in_new",
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            size = 20.sp,
+                        )
+                    }
                 }
             }
         }

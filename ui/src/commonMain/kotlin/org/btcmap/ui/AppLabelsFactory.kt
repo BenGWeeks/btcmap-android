@@ -41,6 +41,14 @@ fun appLabels(
     ),
     infraTitle = strings["infra_dashboard"],
     refresh = strings["refresh"],
+    infraRefreshIntervalName = { interval ->
+        strings[when (interval) {
+            InfraRefreshInterval.Off -> "infra_refresh_off"
+            InfraRefreshInterval.TenSeconds -> "infra_refresh_10_seconds"
+            InfraRefreshInterval.ThirtySeconds -> "infra_refresh_30_seconds"
+            InfraRefreshInterval.OneMinute -> "infra_refresh_minute"
+        }]
+    },
     boostTitle = strings["boost_merchant"],
     boost = BoostScreenLabels(
         active = strings["your_boost_is_active"],

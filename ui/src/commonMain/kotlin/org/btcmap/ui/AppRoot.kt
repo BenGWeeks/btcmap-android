@@ -186,6 +186,7 @@ fun AppRoot(
                 services = services,
                 labels = labels,
                 onBack = back,
+                onOpenUrl = platform::openUrl,
                 modifier = modifier,
             )
 
@@ -1101,6 +1102,7 @@ private fun InfraDashboardRoute(
     services: AppServices,
     labels: AppLabels,
     onBack: () -> Unit,
+    onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var refreshKey by remember { mutableStateOf(0) }
@@ -1135,6 +1137,7 @@ private fun InfraDashboardRoute(
         InfraDashboardScreen(
             load = { services.api.getDashboard() },
             refreshKey = refreshKey,
+            onOpenUrl = onOpenUrl,
             onActionStateChange = { actionState = it },
             modifier = modifier,
         )
