@@ -441,6 +441,10 @@ fun appLabels(
         accountCreated = strings["account_created_sign_in_failed"],
         showPassword = strings["show_password"],
         hidePassword = strings["hide_password"],
+        signInSubtitle = strings["sign_in_subtitle"],
+        failedToSignIn = strings["failed_to_sign_in"],
+        failedToCreateAccount = strings["failed_to_create_new_account"],
+        networkError = strings["could_not_reach_server"],
     ),
     placeStrings = placeSheetStrings(strings),
     addLocation = AddLocationLabels(

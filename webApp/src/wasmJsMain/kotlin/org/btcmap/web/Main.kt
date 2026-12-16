@@ -70,6 +70,7 @@ import org.btcmap.ui.AppServices
 import org.btcmap.ui.MapStyleSpec
 import org.btcmap.ui.appLabels
 import org.btcmap.ui.formatBytes
+import org.btcmap.ui.urlPath
 import org.btcmap.util.DeepLink
 import org.btcmap.util.deepLinkForPath
 import org.btcmap.util.rethrowIfCancellation
@@ -81,6 +82,12 @@ private const val USER_AGENT = "btcmap-web"
 private const val DATABASE_NAME = "btcmap.db"
 private const val ICON_FONT_URL = "material-symbols.ttf"
 private const val BUNDLES_PATH = "bundles"
+
+@JsFun("(path) => { window.history.pushState(null, '', path); }")
+private external fun jsPushPath(path: String)
+
+@JsFun("(path) => { window.history.replaceState(window.history.state, '', path); }")
+private external fun jsReplacePath(path: String)
 
 /** The snapshot at [name], fetched from the same CDN origin as the app shell. */
 private suspend fun bundleSource(http: HttpClient, name: String): Source {
@@ -119,6 +126,13 @@ private fun WebApp() {
     // The event a link opened, resolved before the root renders so the app
     // shows it straight away instead of the map and then a jump to the event.
     var pendingEvent by remember { mutableStateOf<Event?>(null) }
+    // A route a browser history change asked the app to show.
+    var pendingRoute by remember { mutableStateOf<AppRoute?>(null) }
+    // A path the browser popped to, resolved against the database once loaded.
+    var poppedPath by remember { mutableStateOf<String?>(null) }
+    // The first route callback mirrors the URL the app started on; later ones
+    // write the new screen back into the address bar.
+    var firstRoute by remember { mutableStateOf(true) }
     // Bumped when the settings change the UI language, so the labels rebuild
     // without recreating the whole app.
     var labelsVersion by remember { mutableStateOf(0) }
@@ -130,13 +144,48 @@ private fun WebApp() {
                 onOpenPlace = { openPlaceId = it },
             )
             when (val link = deepLinkForPath(window.location.pathname)) {
-                is DeepLink.Event -> pendingEvent = web.eventById(link.id)
+                is DeepLink.Event -> {
+                    val event = web.eventById(link.id)
+                    pendingEvent = event
+                    if (event == null) jsReplacePath("/")
+                }
+
                 is DeepLink.Place -> openPlaceId = link.id
                 null -> Unit
             }
             loaded = web
         } catch (t: Throwable) {
             failure = t.message ?: t.toString()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        window.addEventListener("popstate", {
+            poppedPath = window.location.pathname
+        })
+    }
+
+    LaunchedEffect(poppedPath, loaded) {
+        val path = poppedPath ?: return@LaunchedEffect
+        val web = loaded ?: return@LaunchedEffect
+        poppedPath = null
+        when (val link = deepLinkForPath(path)) {
+            is DeepLink.Event -> {
+                val event = web.eventById(link.id)
+                if (event == null) {
+                    jsReplacePath("/")
+                    pendingRoute = AppRoute.Map
+                } else {
+                    pendingRoute = AppRoute.EventDetails(event)
+                }
+            }
+
+            is DeepLink.Place -> {
+                openPlaceId = link.id
+                pendingRoute = AppRoute.Map
+            }
+
+            null -> pendingRoute = AppRoute.Map
         }
     }
 
@@ -173,7 +222,28 @@ private fun WebApp() {
                         onOpenPlaceConsumed = { openPlaceId = null },
                         pendingEvent = pendingEvent,
                         onEventConsumed = { pendingEvent = null },
-                        onRouteChanged = { route -> document.title = titleFor(route) },
+                        pendingRoute = pendingRoute,
+                        onPendingRouteConsumed = { pendingRoute = null },
+                        onRouteChanged = { route ->
+                            document.title = titleFor(route)
+                            if (firstRoute) {
+                                firstRoute = false
+                            } else {
+                                val currentPath = window.location.pathname
+                                // The map also hosts the place sheet a
+                                // /merchant/<id> link opens; keep that address
+                                // while the sheet's screen is still on top.
+                                val path = if (
+                                    route == AppRoute.Map &&
+                                    currentPath.startsWith("/merchant/")
+                                ) {
+                                    currentPath
+                                } else {
+                                    route.urlPath()
+                                }
+                                if (path != currentPath) jsPushPath(path)
+                            }
+                        },
                         onLanguageChanged = {
                             web.app.settings.applyLanguage()
                             labelsVersion++

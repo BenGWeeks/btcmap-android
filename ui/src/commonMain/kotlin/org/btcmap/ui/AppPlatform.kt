@@ -58,6 +58,9 @@ interface AppPlatform {
     /** Surfaces an error to the user, as the image stats page does on a read failure. */
     fun showError(throwable: Throwable)
 
+    /** Records a failed action for diagnostics; hosts with a log surface override it. */
+    fun logError(throwable: Throwable) {}
+
     /**
      * Opens the place a feed row is about: the map for a live place, or its
      * OpenStreetMap page for a deleted one.

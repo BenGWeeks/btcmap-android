@@ -26,6 +26,7 @@ import org.btcmap.auth.AuthSession
 import org.btcmap.auth.AuthValidation
 import org.btcmap.db.Database
 import org.btcmap.settings.Settings
+import org.btcmap.util.userFacingMessage
 
 /**
  * The sign-in / create-account dialog the shared root shows when a screen needs
@@ -45,6 +46,7 @@ internal fun AuthDialog(
     labels: AccountLabels,
     onDismiss: () -> Unit,
     onAuthenticated: () -> Unit,
+    onError: (Throwable) -> Unit = {},
 ) {
     var signUp by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
@@ -72,6 +74,13 @@ internal fun AuthDialog(
                     text = if (signUp) labels.createAnAccount else labels.signIn,
                     style = MaterialTheme.typography.headlineSmall,
                 )
+                if (!signUp && labels.signInSubtitle.isNotBlank()) {
+                    Text(
+                        text = labels.signInSubtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
                 AccountAuthForm(
                     signUp = signUp,
@@ -107,7 +116,7 @@ internal fun AuthDialog(
                                             api = api,
                                             db = db,
                                             prefs = settings,
-                                            username = username,
+                                            username = username.trim(),
                                             password = password,
                                             label = tokenLabel,
                                         )
@@ -116,7 +125,7 @@ internal fun AuthDialog(
                                             api = api,
                                             db = db,
                                             prefs = settings,
-                                            username = username,
+                                            username = username.trim(),
                                             password = password,
                                             label = tokenLabel,
                                         )
@@ -133,8 +142,17 @@ internal fun AuthDialog(
                                             error = labels.accountCreated
                                         }
 
-                                        is AuthOutcome.Failed ->
-                                            error = outcome.error.message ?: outcome.error.toString()
+                                        is AuthOutcome.Failed -> {
+                                            onError(outcome.error)
+                                            error = outcome.error.userFacingMessage(
+                                                fallback = if (signUp) {
+                                                    labels.failedToCreateAccount
+                                                } else {
+                                                    labels.failedToSignIn
+                                                },
+                                                transportFallback = labels.networkError,
+                                            )
+                                        }
                                     }
                                 } finally {
                                     busy = false

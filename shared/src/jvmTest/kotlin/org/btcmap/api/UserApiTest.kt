@@ -196,7 +196,7 @@ class UserApiTest : ApiTestBase() {
     }
 
     @Test
-    fun signIn_postsTokenRequestWithPasswordHeader() = runTest {
+    fun signIn_postsTokenRequestWithPasswordInBody() = runTest {
         enqueueJson(
             """
             {
@@ -212,13 +212,16 @@ class UserApiTest : ApiTestBase() {
             """.trimIndent()
         )
 
-        val response = api().signIn(username = "satoshi", password = "pw", label = "device")
+        val response = api().signIn(username = "satoshi", password = "pässwörd’😀", label = "device")
 
         val request = takeRequest()
         Assert.assertEquals("POST", request.method)
         Assert.assertEquals("/v4/users/satoshi/tokens", request.url.encodedPath)
-        Assert.assertEquals("Bearer pw", request.headers["Authorization"])
-        Assert.assertEquals("""{"label":"device"}""", request.jsonBody())
+        Assert.assertNull(request.headers["Authorization"])
+        Assert.assertEquals(
+            """{"password":"pässwörd’😀","label":"device"}""",
+            request.jsonBody(),
+        )
         Assert.assertEquals("token-1", response.token)
         Assert.assertEquals("satoshi", response.user.name)
     }

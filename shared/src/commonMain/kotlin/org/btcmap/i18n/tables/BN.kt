@@ -69,6 +69,7 @@ internal val BN: Map<String, String> = mapOf(
         "companion_warning" to "আপনাকে পেমেন্ট করতে একটি সহচর অ্যাপ (%1\$s) প্রয়োজন হবে। এই অ্যাপটি আমাদের জ্ঞানের সর্বোত্তম পরিসরে আপনার কোনো ব্যক্তিগত তথ্য পূরণ করতে বাধ্য করে না। অনুগ্রহ করে আমাদের জানান যদি এটি না হয় এবং আমরা এই স্থানটি সরিয়ে দেব।",
         "confirm_password" to "পাসওয়ার্ড নিশ্চিত করুন",
         "copied_to_clipboard" to "ক্লিপবোর্ডে কপি হয়েছে",
+        "could_not_reach_server" to "BTC Map-এর সাথে সংযোগ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
         "create_account" to "লগ ইন",
         "create_account_subtitle" to "একটি নতুন BTC Map অ্যাকাউন্ট তৈরি করুন",
         "current_fee" to "বর্তমান ফি:",

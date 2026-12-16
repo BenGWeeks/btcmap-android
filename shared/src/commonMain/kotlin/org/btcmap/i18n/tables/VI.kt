@@ -69,6 +69,7 @@ internal val VI: Map<String, String> = mapOf(
         "companion_warning" to "Bạn sẽ cần một ứng dụng đồng hành (%1\$s) để thực hiện thanh toán. Ứng dụng này không yêu cầu bạn cung cấp bất kỳ dữ liệu cá nhân nào, theo hiểu biết của chúng tôi. Vui lòng cho chúng tôi biết nếu điều đó không đúng và chúng tôi sẽ xóa địa điểm này.",
         "confirm_password" to "Xác nhận mật khẩu",
         "copied_to_clipboard" to "Đã sao chép vào bảng nhớ tạm",
+        "could_not_reach_server" to "Không thể kết nối với BTC Map. Vui lòng thử lại.",
         "create_account" to "Đăng nhập",
         "create_account_subtitle" to "Tạo tài khoản BTC Map mới",
         "current_fee" to "Phí hiện tại:",

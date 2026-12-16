@@ -1,5 +1,6 @@
 package org.btcmap.ui
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,7 +26,12 @@ fun ErrorDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(labels.title) },
-        text = { Text(message) },
+        // Selectable so a failure can be copied and reported.
+        text = {
+            SelectionContainer {
+                Text(message)
+            }
+        },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(labels.ok) }
         },

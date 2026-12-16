@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** The account page's signed-out form: sign-in and sign-up. */
 class AccountScreenTest {
@@ -50,6 +51,12 @@ class AccountScreenTest {
             onNodeWithText("Password").assertIsDisplayed()
             onNodeWithTag(ACCOUNT_SUBMIT_TAG).assertIsEnabled()
         }
+    }
+
+    @Test
+    fun singleLineValueDropsPastedLineBreaks() {
+        assertEquals("pass/word", "pass/word\n".withoutLineBreaks())
+        assertEquals("abc", "a\r\nb\nc".withoutLineBreaks())
     }
 
     @OptIn(ExperimentalTestApi::class)

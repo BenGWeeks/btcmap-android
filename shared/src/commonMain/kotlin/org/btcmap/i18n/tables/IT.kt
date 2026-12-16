@@ -69,6 +69,7 @@ internal val IT: Map<String, String> = mapOf(
         "companion_warning" to "Avrai bisogno di un'app companion (%1\$s) per effettuare un pagamento. Questa app non richiede di inserire dati personali, per quanto ne sappiamo. Per favore, faccelo sapere se non è il caso e rimuoveremo questo luogo.",
         "confirm_password" to "Conferma password",
         "copied_to_clipboard" to "Copiato negli appunti",
+        "could_not_reach_server" to "Impossibile connettersi a BTC Map. Riprova.",
         "create_account" to "Accedi",
         "create_account_subtitle" to "Crea un nuovo account BTC Map",
         "current_fee" to "Tariffa attuale:",

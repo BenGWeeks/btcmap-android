@@ -69,6 +69,7 @@ internal val AR: Map<String, String> = mapOf(
         "companion_warning" to "ستحتاج إلى تطبيق مرافق (%1\$s) لإجراء الدفعة. لا يتطلب هذا التطبيق منك ملء أي بيانات شخصية، وفقاً لمعرفتنا. يرجى إخبارنا إذا لم يكن الأمر كذلك وسنقوم بإزالة هذا الموقع.",
         "confirm_password" to "تأكيد كلمة المرور",
         "copied_to_clipboard" to "تم النسخ إلى الحافظة",
+        "could_not_reach_server" to "تعذّر الاتصال بـ BTC Map. حاول مرة أخرى.",
         "create_account" to "تسجيل الدخول",
         "create_account_subtitle" to "أنشئ حساب BTC Map جديدًا",
         "current_fee" to "الرسوم الحالية:",

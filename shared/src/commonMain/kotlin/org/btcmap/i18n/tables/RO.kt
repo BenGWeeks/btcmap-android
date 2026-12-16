@@ -69,6 +69,7 @@ internal val RO: Map<String, String> = mapOf(
         "companion_warning" to "Vei avea nevoie de o aplicație companion (%1\$s) pentru a face o plată. Această aplicație nu necesită să completezi date personale, conform cunoștințelor noastre. Te rugăm să ne anunți dacă nu este cazul și vom elimina acest loc.",
         "confirm_password" to "Confirmă parola",
         "copied_to_clipboard" to "Copiat în clipboard",
+        "could_not_reach_server" to "Nu s-a putut conecta la BTC Map. Încearcă din nou.",
         "create_account" to "Autentificare",
         "create_account_subtitle" to "Creează un cont BTC Map nou",
         "current_fee" to "Taxa curentă:",

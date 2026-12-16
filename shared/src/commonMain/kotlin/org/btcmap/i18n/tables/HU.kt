@@ -69,6 +69,7 @@ internal val HU: Map<String, String> = mapOf(
         "companion_warning" to "Fizetéshez kísérő alkalmazásra (%1\$s) lesz szükséged. Ez az alkalmazás a tudomásunk szerint nem igényel személyes adatok megadását. Kérlek, jelezd nekünk, ha ez nem igaz, és eltávolítjuk ezt a helyet.",
         "confirm_password" to "Jelszó megerősítése",
         "copied_to_clipboard" to "Másolva a vágólapra",
+        "could_not_reach_server" to "Nem sikerült csatlakozni a BTC Maphez. Kérjük, próbáld újra.",
         "create_account" to "Bejelentkezés",
         "create_account_subtitle" to "Új BTC Map-fiók létrehozása",
         "current_fee" to "Jelenlegi díj:",

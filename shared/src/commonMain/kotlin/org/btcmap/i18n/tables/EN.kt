@@ -93,6 +93,7 @@ internal val EN: Map<String, String> = mapOf(
         "could_not_install_update" to "Couldn't start the installer.",
         "could_not_restart_update" to "The update is installed, but the app couldn't restart. Reopen it to finish.",
         "could_not_update_appimage" to "Couldn't update the app. Download the latest AppImage and replace this one manually.",
+        "could_not_reach_server" to "Couldn't connect to BTC Map. Please try again.",
         "create_account" to "Log in",
         "create_account_subtitle" to "Create a new BTC Map account",
         "current_fee" to "Current fee:",

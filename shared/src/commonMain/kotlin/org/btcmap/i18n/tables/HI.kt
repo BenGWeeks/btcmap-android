@@ -69,6 +69,7 @@ internal val HI: Map<String, String> = mapOf(
         "companion_warning" to "आपको भुगतान करने के लिए एक साथी ऐप (%1\$s) की आवश्यकता होगी। इस ऐप को हमारी जानकारी के अनुसार आपको कोई व्यक्तिगत डेटा भरने की आवश्यकता नहीं है। कृपया हमें बताएं यदि ऐसा नहीं है और हम इस स्थान को हटा देंगे।",
         "confirm_password" to "पासवर्ड की पुष्टि करें",
         "copied_to_clipboard" to "क्लिपबोर्ड पर कॉपी किया गया",
+        "could_not_reach_server" to "BTC Map से कनेक्ट नहीं हो सका। कृपया फिर से प्रयास करें।",
         "create_account" to "लॉग इन करें",
         "create_account_subtitle" to "नया BTC Map खाता बनाएं",
         "current_fee" to "वर्तमान शुल्क:",

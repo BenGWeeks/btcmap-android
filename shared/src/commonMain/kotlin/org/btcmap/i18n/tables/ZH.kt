@@ -69,6 +69,7 @@ internal val ZH: Map<String, String> = mapOf(
         "companion_warning" to "您需要一个配套应用（%1\$s）来进行支付。据我们所知，此应用不需要您填写任何个人资料。如果情况并非如此，请告诉我们，我们将删除此地点。",
         "confirm_password" to "确认密码",
         "copied_to_clipboard" to "已复制到剪贴板",
+        "could_not_reach_server" to "无法连接到 BTC Map。请重试。",
         "create_account" to "登录",
         "create_account_subtitle" to "创建新的 BTC Map 账户",
         "current_fee" to "当前费用：",

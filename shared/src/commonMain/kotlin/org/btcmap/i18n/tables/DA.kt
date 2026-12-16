@@ -69,6 +69,7 @@ internal val DA: Map<String, String> = mapOf(
         "companion_warning" to "Du vil have brug for en ledsager-app (%1\$s) for at foretage en betaling. Denne app kræver ikke, at du udfylder personlige data, så vidt vi ved. Giv os besked, hvis det ikke er tilfældet, så fjerner vi dette sted.",
         "confirm_password" to "Bekræft adgangskode",
         "copied_to_clipboard" to "Kopieret til udklipsholder",
+        "could_not_reach_server" to "Kunne ikke forbinde til BTC Map. Prøv igen.",
         "create_account" to "Log ind",
         "create_account_subtitle" to "Opret en ny BTC Map-konto",
         "current_fee" to "Nuværende gebyr:",

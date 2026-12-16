@@ -69,6 +69,7 @@ internal val SK: Map<String, String> = mapOf(
         "companion_warning" to "Na uskutočnenie platby budeš potrebovať doplnkovú aplikáciu (%1\$s). Táto aplikácia nevyžaduje, aby si vyplnil osobné údaje (podľa našich najlepších vedomostí). Ak to tak nie je, daj nám vedieť a my toto miesto odstránime.",
         "confirm_password" to "Potvrdiť heslo",
         "copied_to_clipboard" to "Skopírované",
+        "could_not_reach_server" to "Nepodarilo sa pripojiť k BTC Map. Skúste to znova.",
         "create_account" to "Prihlásiť sa",
         "create_account_subtitle" to "Vytvoriť nový účet BTC Map",
         "current_fee" to "Aktuálny poplatok:",

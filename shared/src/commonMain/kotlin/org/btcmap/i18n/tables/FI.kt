@@ -69,6 +69,7 @@ internal val FI: Map<String, String> = mapOf(
         "companion_warning" to "Tarvitset maksuun kumppanisovelluksen (%1\$s). Tämä sovellus ei vaadi henkilötietojen täyttämistä parhaan tietomme mukaan. Ilmoita meille, jos näin ei ole, niin poistamme tämän paikan.",
         "confirm_password" to "Vahvista salasana",
         "copied_to_clipboard" to "Kopioitu leikepöydälle",
+        "could_not_reach_server" to "Yhteyttä BTC Map-palveluun ei saatu. Yritä uudelleen.",
         "create_account" to "Kirjaudu sisään",
         "create_account_subtitle" to "Luo uusi BTC Map -tili",
         "current_fee" to "Nykyinen maksu:",

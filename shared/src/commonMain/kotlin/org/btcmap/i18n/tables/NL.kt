@@ -69,6 +69,7 @@ internal val NL: Map<String, String> = mapOf(
         "companion_warning" to "Je hebt een companion app (%1\$s) nodig om een betaling te doen. Deze app vereist geen persoonlijke gegevens van je, voor zover wij weten. Laat ons weten als dit niet het geval is en wij verwijderen deze locatie.",
         "confirm_password" to "Wachtwoord bevestigen",
         "copied_to_clipboard" to "Gekopieerd naar klembord",
+        "could_not_reach_server" to "Kan geen verbinding maken met BTC Map. Probeer het opnieuw.",
         "create_account" to "Inloggen",
         "create_account_subtitle" to "Een nieuw BTC Map-account aanmaken",
         "current_fee" to "Huidige vergoeding:",

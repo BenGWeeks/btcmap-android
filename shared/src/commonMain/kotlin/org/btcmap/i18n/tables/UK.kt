@@ -69,6 +69,7 @@ internal val UK: Map<String, String> = mapOf(
         "companion_warning" to "Вам знадобиться супровідний додаток (%1\$s) для здійснення платежу. Цей додаток не вимагає від вас введення персональних даних, наскільки нам відомо. Будь ласка, повідомте нас, якщо це не так, і ми видалимо це місце.",
         "confirm_password" to "Підтвердіть пароль",
         "copied_to_clipboard" to "Скопійовано в буфер обміну",
+        "could_not_reach_server" to "Не вдалося підключитися до BTC Map. Спробуйте ще раз.",
         "create_account" to "Увійти",
         "create_account_subtitle" to "Створити новий обліковий запис BTC Map",
         "current_fee" to "Поточна плата:",

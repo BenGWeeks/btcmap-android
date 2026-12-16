@@ -69,6 +69,7 @@ internal val CA: Map<String, String> = mapOf(
         "companion_warning" to "Necessitaràs una aplicació companyona (%1\$s) per fer un pagament. Aquesta aplicació no requereix que omplis cap dada personal, segons el nostre coneixement. Si us plau, fes-nos saber si no és el cas i eliminarem aquest lloc.",
         "confirm_password" to "Confirma la contrasenya",
         "copied_to_clipboard" to "Copiat al porta-retalls",
+        "could_not_reach_server" to "No s'ha pogut connectar amb BTC Map. Torna-ho a provar.",
         "create_account" to "Inicia sessió",
         "create_account_subtitle" to "Crea un compte nou de BTC Map",
         "current_fee" to "Tarifa actual:",

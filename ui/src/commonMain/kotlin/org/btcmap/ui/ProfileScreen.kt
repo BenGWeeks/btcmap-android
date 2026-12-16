@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -397,13 +398,19 @@ fun ChangeUsernameForm(
         OutlinedTextField(
             value = name,
             onValueChange = {
-                name = it
+                name = it.withoutLineBreaks()
                 error = null
             },
             label = { Text(labels.username) },
             singleLine = true,
             isError = error != null,
-            supportingText = error?.let { { Text(it) } },
+            supportingText = error?.let {
+                {
+                    SelectionContainer {
+                        Text(it)
+                    }
+                }
+            },
             enabled = !busy,
             modifier = Modifier
                 .fillMaxWidth()
@@ -478,7 +485,7 @@ fun ChangePasswordForm(
         Text(text = labels.changePasswordTitle, style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(
             value = current,
-            onValueChange = { current = it },
+            onValueChange = { current = it.withoutLineBreaks() },
             label = { Text(labels.currentPassword) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
@@ -496,7 +503,7 @@ fun ChangePasswordForm(
         )
         OutlinedTextField(
             value = newPassword,
-            onValueChange = { newPassword = it },
+            onValueChange = { newPassword = it.withoutLineBreaks() },
             label = { Text(labels.newPassword) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
@@ -516,7 +523,7 @@ fun ChangePasswordForm(
         )
         OutlinedTextField(
             value = confirmation,
-            onValueChange = { confirmation = it },
+            onValueChange = { confirmation = it.withoutLineBreaks() },
             label = { Text(labels.confirmPassword) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
@@ -533,11 +540,14 @@ fun ChangePasswordForm(
                 .testTag(PROFILE_PASSWORD_CONFIRM_TAG),
         )
         error?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
+            SelectionContainer(
                 modifier = Modifier.padding(top = 8.dp),
-            )
+            ) {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

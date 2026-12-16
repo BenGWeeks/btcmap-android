@@ -69,6 +69,7 @@ internal val AF: Map<String, String> = mapOf(
         "companion_warning" to "U benodig 'n metgesel-toepassing (%1\$s) om 'n betaling te maak. Hierdie toepassing vereis nie dat u enige persoonlike data invul nie, na die beste van ons kennis. Laat ons asseblief weet as dit nie die geval nie is nie en ons sal hierdie plek verwyder.",
         "confirm_password" to "Bevestig wagwoord",
         "copied_to_clipboard" to "Gekopieer na knipbord",
+        "could_not_reach_server" to "Kon nie aan BTC Map koppel nie. Probeer asseblief weer.",
         "create_account" to "Meld aan",
         "create_account_subtitle" to "Skep 'n nuwe BTC Map-rekening",
         "current_fee" to "Huidige fooi:",

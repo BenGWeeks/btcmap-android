@@ -69,6 +69,7 @@ internal val TR: Map<String, String> = mapOf(
         "companion_warning" to "Ödeme yapmak için bir eşlik uygulamasına (%1\$s) ihtiyacınız olacak. Bu uygulama, bildiğimiz kadarıyla kişisel verilerinizi girmenizi gerektirmez. Durumun böyle olmadığını bize bildirin, bu yeri kaldıracağız.",
         "confirm_password" to "Parolayı onayla",
         "copied_to_clipboard" to "Panoya kopyalandı",
+        "could_not_reach_server" to "BTC Map'e bağlanılamadı. Lütfen tekrar deneyin.",
         "create_account" to "Giriş yap",
         "create_account_subtitle" to "Yeni bir BTC Map hesabı oluştur",
         "current_fee" to "Mevcut ücret:",

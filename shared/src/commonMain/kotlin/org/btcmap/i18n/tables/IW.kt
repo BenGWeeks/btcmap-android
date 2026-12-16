@@ -69,6 +69,7 @@ internal val IW: Map<String, String> = mapOf(
         "companion_warning" to "תזדקק לאפליקציית לווי (%1\$s) כדי לבצע תשלום. אפליקציה זו אינה דורשת ממך למלא נתונים אישיים, על פי הידע הטוב ביותר שלנו. אנא הודע לנו אם זה לא המקרה ואנחנו נסיר את המקום הזה.",
         "confirm_password" to "אימות סיסמה",
         "copied_to_clipboard" to "הועתק ללוח",
+        "could_not_reach_server" to "לא ניתן היה להתחבר ל-BTC Map. נסו שוב.",
         "create_account" to "התחברות",
         "create_account_subtitle" to "יצירת חשבון BTC Map חדש",
         "current_fee" to "עמלה נוכחית:",

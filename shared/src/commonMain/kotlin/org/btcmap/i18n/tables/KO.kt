@@ -69,6 +69,7 @@ internal val KO: Map<String, String> = mapOf(
         "companion_warning" to "결제를 하려면 동반 앱(%1\$s)이 필요합니다. 이 앱은 우리가 아는 한 개인 정보를 입력하도록 요구하지 않습니다. 그렇지 않다면 알려주시면 이 장소를 삭제하겠습니다.",
         "confirm_password" to "비밀번호 확인",
         "copied_to_clipboard" to "클립보드에 복사됨",
+        "could_not_reach_server" to "BTC Map에 연결할 수 없습니다. 다시 시도하세요.",
         "create_account" to "로그인",
         "create_account_subtitle" to "새 BTC Map 계정 만들기",
         "current_fee" to "현재 수수료:",

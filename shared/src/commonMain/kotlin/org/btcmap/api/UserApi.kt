@@ -128,13 +128,16 @@ suspend fun Api.signIn(
     val url = buildUrl("v4", "users", username, "tokens")
 
     val req = buildJsonObject {
+        // The password goes in the body rather than an Authorization header so
+        // every UTF-8 password can travel through browser fetch and the API.
+        put("password", password)
         put("label", label)
     }
 
     return call(
         method = HttpMethod.Post,
         url = url,
-        authorization = "Bearer $password",
+        withoutAuth = true,
         clearSessionOnUnauthorized = false,
         body = req,
     ) { body ->

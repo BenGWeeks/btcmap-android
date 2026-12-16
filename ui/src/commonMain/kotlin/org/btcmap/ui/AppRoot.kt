@@ -84,6 +84,14 @@ fun AppRoot(
     /** An event a deep link wants the root to open. */
     pendingEvent: Event? = null,
     onEventConsumed: () -> Unit = {},
+    /**
+     * A route requested by the host outside the app's own navigation, such as
+     * browser back/forward on the web. The map resets the stack; another route
+     * opens on a fresh map root. The host clears it through
+     * [onPendingRouteConsumed].
+     */
+    pendingRoute: AppRoute? = null,
+    onPendingRouteConsumed: () -> Unit = {},
     /** Gives the host a way to pop the root's stack for a system back press. */
     registerBack: ((() -> Boolean)) -> Unit = {},
     /**
@@ -136,6 +144,17 @@ fun AppRoot(
             val event = pendingEvent ?: return@LaunchedEffect
             nav.push(AppRoute.EventDetails(event))
             onEventConsumed()
+        }
+
+        LaunchedEffect(pendingRoute) {
+            val requested = pendingRoute ?: return@LaunchedEffect
+            // A browser history entry names a whole screen rather than adding
+            // to the app's stack, so rebuild the stack around it: the map is
+            // the root and an event sits on top of it, like an opened link.
+            nav.reset(AppRoute.Map)
+            selectedPlaceId = null
+            if (requested != AppRoute.Map) nav.push(requested)
+            onPendingRouteConsumed()
         }
 
         // The keyboard inset is applied to every screen except the map: the map
@@ -575,6 +594,7 @@ fun AppRoot(
                     showAuth = false
                     authReload++
                 },
+                onError = platform::logError,
             )
         }
     }

@@ -69,6 +69,7 @@ internal val FA: Map<String, String> = mapOf(
         "companion_warning" to "شما برای پرداخت به یک برنامه همراه (%1\$s) نیاز دارید. این برنامه به اطلاعات شخصی شما نیاز ندارد، بهترین اطلاع ما. لطفاً اگر اینطور نیست به ما اطلاع دهید و ما این مکان را حذف می‌کنیم.",
         "confirm_password" to "تأیید رمز عبور",
         "copied_to_clipboard" to "در کلیپ‌بورد کپی شد",
+        "could_not_reach_server" to "اتصال به BTC Map ممکن نشد. لطفاً دوباره تلاش کنید.",
         "create_account" to "ورود",
         "create_account_subtitle" to "یک حساب جدید BTC Map بسازید",
         "current_fee" to "کارمزد فعلی:",

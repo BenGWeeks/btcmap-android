@@ -69,6 +69,7 @@ internal val EL: Map<String, String> = mapOf(
         "companion_warning" to "Θα χρειαστείτε μια συνοδευτική εφαρμογή (%1\$s) για να κάνετε μια πληρωμή. Αυτή η εφαρμογή δεν απαιτεί να συμπληρώσετε προσωπικά δεδομένα, σύμφωνα με τη γνώση μας. Ενημερώστε μας αν δεν ισχύει και θα αφαιρέσουμε αυτό το μέρος.",
         "confirm_password" to "Επιβεβαίωση κωδικού πρόσβασης",
         "copied_to_clipboard" to "Έγινε αντιγραφή στο πρόχειρο",
+        "could_not_reach_server" to "Δεν ήταν δυνατή η σύνδεση με το BTC Map. Δοκιμάστε ξανά.",
         "create_account" to "Σύνδεση",
         "create_account_subtitle" to "Δημιουργία νέου λογαριασμού BTC Map",
         "current_fee" to "Τρέχουσα χρέωση:",

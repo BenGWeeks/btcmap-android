@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -32,6 +33,7 @@ import org.btcmap.auth.AuthValidation
 import org.btcmap.db.Database
 import org.btcmap.settings.Settings
 import org.btcmap.settings.authorized
+import org.btcmap.util.userFacingMessage
 
 /** Test tags so a test can drive the account form. */
 const val ACCOUNT_USERNAME_TAG = "account-username"
@@ -62,6 +64,14 @@ data class AccountLabels(
     val showPassword: String,
     /** Announced by a visible password's visibility toggle. */
     val hidePassword: String,
+    /** Shown under the login heading so existing accounts know they can sign in. */
+    val signInSubtitle: String = "",
+    /** Fallback when a sign-in fails for a reason with no server message. */
+    val failedToSignIn: String = "Failed to sign in",
+    /** Fallback when creating an account fails for a reason with no server message. */
+    val failedToCreateAccount: String = "Failed to create new account",
+    /** Shown when the server could not be reached at all. */
+    val networkError: String = "Couldn't connect to BTC Map. Please try again.",
 )
 
 /**
@@ -80,6 +90,7 @@ fun AccountScreen(
     tokenLabel: String,
     labels: AccountLabels,
     profile: @Composable (onLoggedOut: () -> Unit) -> Unit,
+    onError: (Throwable) -> Unit = {},
 ) {
     var authorized by remember { mutableStateOf(settings.authorized) }
     var signUp by remember { mutableStateOf(false) }
@@ -107,6 +118,13 @@ fun AccountScreen(
             text = if (signUp) labels.createAnAccount else labels.signIn,
             style = MaterialTheme.typography.headlineSmall,
         )
+        if (!signUp && labels.signInSubtitle.isNotBlank()) {
+            Text(
+                text = labels.signInSubtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         AccountAuthForm(
             signUp = signUp,
             username = username,
@@ -141,7 +159,7 @@ fun AccountScreen(
                                     api = api,
                                     db = db,
                                     prefs = settings,
-                                    username = username,
+                                    username = username.trim(),
                                     password = password,
                                     label = tokenLabel,
                                 )
@@ -150,7 +168,7 @@ fun AccountScreen(
                                     api = api,
                                     db = db,
                                     prefs = settings,
-                                    username = username,
+                                    username = username.trim(),
                                     password = password,
                                     label = tokenLabel,
                                 )
@@ -173,8 +191,17 @@ fun AccountScreen(
                                     error = labels.accountCreated
                                 }
 
-                                is AuthOutcome.Failed ->
-                                    error = outcome.error.message ?: outcome.error.toString()
+                                is AuthOutcome.Failed -> {
+                                    onError(outcome.error)
+                                    error = outcome.error.userFacingMessage(
+                                        fallback = if (signUp) {
+                                            labels.failedToCreateAccount
+                                        } else {
+                                            labels.failedToSignIn
+                                        },
+                                        transportFallback = labels.networkError,
+                                    )
+                                }
                             }
                         } finally {
                             busy = false
@@ -289,11 +316,16 @@ internal fun AccountAuthForm(
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
+                // Selectable so a failure can be copied and reported, notably on
+                // the web where canvas text is otherwise not selectable.
+                SelectionContainer(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
+                ) {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
         Button(

@@ -69,6 +69,7 @@ internal val SR: Map<String, String> = mapOf(
         "companion_warning" to "Требаће вам пратећа апликација (%1\$s) да бисте извршили плаћање. Ова апликација не захтева да унесете личне податке, по нашем најбољем сазнању. Молимо вас да нас обавестите ако то није случај и уклонићемо ово место.",
         "confirm_password" to "Потврдите лозинку",
         "copied_to_clipboard" to "Копирано у међумеморију",
+        "could_not_reach_server" to "Није могуће повезати се са BTC Map. Покушајте поново.",
         "create_account" to "Пријавите се",
         "create_account_subtitle" to "Направите нови BTC Map налог",
         "current_fee" to "Тренутна накнада:",

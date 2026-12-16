@@ -127,8 +127,12 @@ class WebAppPlatform(
 
     override fun showError(throwable: Throwable) {
         val message = throwable.userFacingMessage(Strings.current()["error"])
-        jsConsoleError(message)
+        logError(throwable)
         onMessage(message)
+    }
+
+    override fun logError(throwable: Throwable) {
+        jsConsoleError(throwable.stackTraceToString())
     }
 
     override fun openFeedItem(item: ActivityFeedItem) {

@@ -69,6 +69,7 @@ internal val JA: Map<String, String> = mapOf(
         "companion_warning" to "支払いを行うには、仲間アプリ（%1\$s）が必要です。このアプリが個人情報を入力させることは、私たちの知識に従ってありません。もしそうではない場合は、教えてください、私たちはこの場所を削除します。",
         "confirm_password" to "パスワードの確認",
         "copied_to_clipboard" to "クリップボードにコピーしました",
+        "could_not_reach_server" to "BTC Map に接続できませんでした。もう一度お試しください。",
         "create_account" to "ログイン",
         "create_account_subtitle" to "新しい BTC Map アカウントを作成",
         "current_fee" to "現在の料金:",

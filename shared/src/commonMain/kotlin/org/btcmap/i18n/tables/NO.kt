@@ -69,6 +69,7 @@ internal val NO: Map<String, String> = mapOf(
         "companion_warning" to "Du trenger en følgeapp (%1\$s) for å foreta en betaling. Denne appen krever ikke at du fyller ut personopplysninger, så langt vi vet. Vennligst gi beskjed hvis det ikke er tilfelle så fjerner vi dette stedet.",
         "confirm_password" to "Bekreft passord",
         "copied_to_clipboard" to "Kopiert til utklippstavlen",
+        "could_not_reach_server" to "Kunne ikke koble til BTC Map. Prøv igjen.",
         "create_account" to "Logg inn",
         "create_account_subtitle" to "Opprett en ny BTC Map-konto",
         "current_fee" to "Gjeldende gebyr:",

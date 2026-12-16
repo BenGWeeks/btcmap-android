@@ -69,6 +69,7 @@ internal val SV: Map<String, String> = mapOf(
         "companion_warning" to "Du behöver en följeslagarapp (%1\$s) för att göra en betalning. Denna app kräver inte att du fyller i personuppgifter, såvitt vi vet. Vänligen meddela oss om så inte är fallet så tar vi bort denna plats.",
         "confirm_password" to "Bekräfta lösenord",
         "copied_to_clipboard" to "Kopierat till urklipp",
+        "could_not_reach_server" to "Det gick inte att ansluta till BTC Map. Försök igen.",
         "create_account" to "Logga in",
         "create_account_subtitle" to "Skapa ett nytt BTC Map-konto",
         "current_fee" to "Nuvarande avgift:",

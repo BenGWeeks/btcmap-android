@@ -113,7 +113,7 @@ class ApiAuthorizationTest : ApiTestBase() {
     }
 
     @Test
-    fun signInSendsPasswordInsteadOfStoredToken() = runTest {
+    fun signInSendsPasswordInBodyWithoutStoredToken() = runTest {
         enqueueJson(
             """
             {"token":"new","user":{"id":1,"name":"n","roles":["user"],"saved_places":[],"saved_areas":[]}}
@@ -122,6 +122,8 @@ class ApiAuthorizationTest : ApiTestBase() {
 
         tokenApi().signIn(username = "n", password = "pw", label = "device")
 
-        Assert.assertEquals("Bearer pw", takeRequest().headers["Authorization"])
+        val request = takeRequest()
+        Assert.assertNull(request.headers["Authorization"])
+        Assert.assertEquals("""{"password":"pw","label":"device"}""", request.jsonBody())
     }
 }

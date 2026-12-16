@@ -69,6 +69,7 @@ internal val RU: Map<String, String> = mapOf(
         "companion_warning" to "Вам понадобится приложение-компаньон (%1\$s) для осуществления платежа. Это приложение, насколько нам известно, не требует ввода личных данных. Пожалуйста, сообщите нам, если это не так, и мы удалим это место.",
         "confirm_password" to "Подтвердите пароль",
         "copied_to_clipboard" to "Адрес скопирован в буфер обмена",
+        "could_not_reach_server" to "Не удалось подключиться к BTC Map. Попробуйте ещё раз.",
         "create_account" to "Войти",
         "create_account_subtitle" to "Создать новый аккаунт BTC Map",
         "current_fee" to "Комиссия:",

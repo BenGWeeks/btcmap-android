@@ -31,6 +31,14 @@ enum class AuthImeAction { Next, Done }
 /** Test tag prefix so instrumented tests can drive a field by its key. */
 const val AUTH_FIELD_TAG_PREFIX = "auth-field-"
 
+/**
+ * Drops line breaks from a single-line field value. The web text field keeps a
+ * pasted trailing newline even with [OutlinedTextField]'s `singleLine = true`,
+ * unlike a browser `<input>`, and an invisible newline in a password makes
+ * sign-in fail with "Invalid credentials".
+ */
+internal fun String.withoutLineBreaks(): String = replace("\r", "").replace("\n", "")
+
 /** One field of a credential form. */
 data class AuthField(
     val key: String,
@@ -89,7 +97,7 @@ fun AuthFormContent(
 
             OutlinedTextField(
                 value = field.value,
-                onValueChange = { onValueChange(field.key, it) },
+                onValueChange = { onValueChange(field.key, it.withoutLineBreaks()) },
                 label = { Text(field.label) },
                 isError = field.error != null,
                 supportingText = supporting,
