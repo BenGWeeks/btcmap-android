@@ -478,6 +478,8 @@ fun AppRoot(
                 onBack = back,
                 onOpenEvent = { event -> nav.push(AppRoute.EventDetails(event.toEvent())) },
                 onShowAuth = { showAuth = true },
+                onEditArea = { areaId -> nav.push(AppRoute.AreaAdmin(areaId)) },
+                authReload = authReload,
             )
 
             AppRoute.Settings -> ScreenPage(

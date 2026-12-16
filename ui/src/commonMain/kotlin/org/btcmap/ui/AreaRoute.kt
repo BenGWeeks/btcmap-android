@@ -56,9 +56,12 @@ internal fun AreaRoute(
     services: AppServices,
     platform: AppPlatform,
     labels: AppLabels,
-    route: AppRoute.Area,    onBack: () -> Unit,
+    route: AppRoute.Area,
+    onBack: () -> Unit,
     onOpenEvent: (GetEventsItem) -> Unit,
     onShowAuth: () -> Unit,
+    onEditArea: (Long) -> Unit,
+    authReload: Int = 0,
 ) {
     val scope = rememberCoroutineScope()
     var area by remember { mutableStateOf<Area?>(null) }
@@ -70,6 +73,7 @@ internal fun AreaRoute(
     var packed by remember { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    val canEdit = rememberCanManageArea(services.db, route.areaId, authReload)
 
     LaunchedEffect(route.areaId) {
         val loaded = withContext(ioDispatcher) { services.db.area.selectById(route.areaId) }
@@ -125,6 +129,15 @@ internal fun AreaRoute(
         onBack = onBack,
         backContentDescription = labels.back,
         actions = {
+            AreaEditAction(
+                contentDescription = labels.editArea,
+                onEdit = if (canEdit) {
+                    { onEditArea(loaded.id) }
+                } else {
+                    null
+                },
+            )
+
             IconButton(
                 onClick = {
                     if (!services.settings.authorized) {

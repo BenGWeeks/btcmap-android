@@ -341,6 +341,7 @@ fun appLabels(
     editGeofence = strings["edit_geofence"],
     geofenceSearch = strings["geofence_search"],
     geofenceNoMatches = strings["geofence_no_matches"],
+    editArea = strings["edit_area"],
     verifyArea = strings["btn_verify"],
     editName = strings["edit_name"],
     nameField = strings["name"],

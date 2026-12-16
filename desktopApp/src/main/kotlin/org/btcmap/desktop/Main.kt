@@ -57,6 +57,7 @@ import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.produceState
 import org.btcmap.account.AccountSession
+import org.btcmap.account.canManageArea
 import org.btcmap.account.canManageEvents
 import org.btcmap.account.isAdmin
 import org.btcmap.api.ActivityFeedItem
@@ -228,6 +229,7 @@ import org.btcmap.ui.SettingsPageLabels
 import org.btcmap.ui.StatsScreen
 import org.btcmap.ui.UserProfileLabels
 import org.btcmap.ui.AreaAdminPage
+import org.btcmap.ui.AreaEditAction
 import org.btcmap.ui.AreaScreen
 import org.btcmap.ui.AreaOfflineDialog
 import org.btcmap.ui.offlineBounds
@@ -1640,6 +1642,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                         selectedEvent = event
                                         nav.push(Route.Event)
                                     },
+                                    onEdit = { nav.push(Route.AreaAdmin) },
                                 )
                             }
                         }
@@ -1941,6 +1944,7 @@ private fun DesktopAreaScreen(
     onBack: () -> Unit,
     onOpenPlace: (Long) -> Unit,
     onOpenEvent: (Event) -> Unit,
+    onEdit: () -> Unit,
 ) {
     var area by remember(areaId) { mutableStateOf<Area?>(null) }
     var missing by remember(areaId) { mutableStateOf(false) }
@@ -1950,8 +1954,12 @@ private fun DesktopAreaScreen(
     var packed by remember(areaId) { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember(areaId) { mutableStateOf(false) }
     var showDeleteConfirm by remember(areaId) { mutableStateOf(false) }
+    var canEdit by remember(areaId) { mutableStateOf(false) }
 
     LaunchedEffect(areaId) {
+        canEdit = withContext(ioDispatcher) {
+            db.user.select()?.canManageArea(areaId) == true
+        }
         val loaded = withContext(ioDispatcher) { db.area.selectById(areaId) }
         if (loaded == null) {
             missing = true
@@ -1990,6 +1998,10 @@ private fun DesktopAreaScreen(
                 text = area?.getLocalizedName() ?: "Area",
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
+            )
+            AreaEditAction(
+                contentDescription = LABELS.editArea,
+                onEdit = if (canEdit) onEdit else null,
             )
             if (bounds != null) {
                 IconButton(

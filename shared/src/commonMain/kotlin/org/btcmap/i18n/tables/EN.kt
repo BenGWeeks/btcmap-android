@@ -140,6 +140,7 @@ internal val EN: Map<String, String> = mapOf(
         "discard_invoice_confirmation" to "Start over? If you have already paid this invoice, you will be charged again.",
         "downloading" to "Downloading…",
         "duration_with_price" to "%1\$s - %2\$s",
+        "edit_area" to "Edit area",
         "edit_description" to "Edit description",
         "edit_event" to "Edit event",
         "edit_geofence" to "Edit geofence",

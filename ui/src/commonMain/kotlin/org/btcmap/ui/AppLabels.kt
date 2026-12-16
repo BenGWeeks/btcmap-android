@@ -100,6 +100,8 @@ data class AppLabels(
     val geofenceSearch: String,
     /** Shown when the geofence search matches no area. */
     val geofenceNoMatches: String,
+    /** The area screen's edit action, opening the area admin screen. */
+    val editArea: String,
     /** The area admin screen's verify action. */
     val verifyArea: String,
     /** The area admin screen's name edit action and dialog title. */
