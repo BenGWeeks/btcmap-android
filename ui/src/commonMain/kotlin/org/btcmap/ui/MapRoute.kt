@@ -424,7 +424,22 @@ internal fun MapRoute(
             }
         },
         onSelectEvent = { sheetEvent = it },
-        onSelectArea = { areaId -> onNavigate(AppRoute.Area(areaId)) },
+        onSelectArea = { areaId ->
+            scope.launch {
+                val area = withContext(ioDispatcher) { services.db.area.selectById(areaId) }
+                onNavigate(
+                    if (area != null) {
+                        AppRoute.Area(
+                            areaId = area.id,
+                            areaName = area.getLocalizedName(),
+                            urlAlias = area.urlAlias,
+                        )
+                    } else {
+                        AppRoute.Area(areaId)
+                    },
+                )
+            }
+        },
         formatDistance = labels.formatDistance,
         nominatimSearch = services.nominatimSearch,
         nominatimHeader = labels.searchOpenStreetMap,

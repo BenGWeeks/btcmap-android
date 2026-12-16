@@ -60,6 +60,39 @@ class AreaApiTest : ApiTestBase() {
     }
 
     @Test
+    fun getArea_toAreaMapsTheSingleAreaFields() = runTest {
+        enqueueJson(
+            """
+            {
+                "id": 7,
+                "name": "Grand Paris",
+                "type": "community",
+                "url_alias": "grand-paris",
+                "icon": "https://static/icon.png",
+                "icon_wide": "https://static/wide.png",
+                "website_url": "https://btcmap.org/community/grand-paris",
+                "description": "Greater Paris",
+                "verified_at": "2026-01-06"
+            }
+            """.trimIndent()
+        )
+
+        val area = api().getArea("grand-paris").toArea()
+
+        Assert.assertEquals(7L, area.id)
+        Assert.assertEquals("Grand Paris", area.name)
+        Assert.assertEquals("community", area.type)
+        Assert.assertEquals("grand-paris", area.urlAlias)
+        Assert.assertEquals("https://static/icon.png", area.icon)
+        Assert.assertEquals("https://static/wide.png", area.iconWide)
+        Assert.assertEquals("https://btcmap.org/community/grand-paris", area.websiteUrl)
+        Assert.assertEquals("Greater Paris", area.description)
+        Assert.assertEquals("2026-01-06", area.verifiedAt)
+        Assert.assertNull(area.bboxWest)
+        Assert.assertNull(area.geoJson)
+    }
+
+    @Test
     fun getArea_sendsCurrentLocaleLanguage() = runTest {
         val previous = Locale.getDefault()
         Locale.setDefault(Locale.GERMAN)

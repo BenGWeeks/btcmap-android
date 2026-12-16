@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.area.areaOf
 import org.btcmap.util.toInstant
+import kotlin.time.Instant
 
 /**
  * The area row both the delta sync and the bundled seed store, so the two paths
@@ -27,6 +28,29 @@ internal fun GetAreasDeltaItem.toArea(): Area = areaOf(
     deletedAt = deletedAt?.toInstant(),
     localizedName = localizedName,
     localizedDescription = localizedDescription,
+    verifiedAt = verifiedAt?.toIsoDateOrNull(),
+)
+
+/**
+ * A lightweight area row from the single-area endpoint, used when a deep link
+ * names an area the local cache has not synced yet. The endpoint carries no
+ * geometry or bbox, so those stay null until the next sync fills them in.
+ */
+fun GetAreaItem.toArea(): Area = areaOf(
+    id = id,
+    name = name,
+    type = type,
+    urlAlias = urlAlias,
+    icon = icon,
+    iconWide = iconWide,
+    websiteUrl = websiteUrl,
+    description = description,
+    bboxWest = null,
+    bboxSouth = null,
+    bboxEast = null,
+    bboxNorth = null,
+    geoJson = null,
+    updatedAt = Instant.fromEpochSeconds(0),
     verifiedAt = verifiedAt?.toIsoDateOrNull(),
 )
 

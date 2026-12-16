@@ -35,6 +35,16 @@ class AppRouteUrlTest {
     }
 
     @Test
+    fun area_hasItsAreaPath() {
+        assertEquals("/area/7", AppRoute.Area(7L).urlPath())
+        assertEquals("/area/7", AppRoute.Area(7L, "Grand Paris").urlPath())
+        assertEquals(
+            "/areas/grand-paris",
+            AppRoute.Area(7L, "Grand Paris", "grand-paris").urlPath(),
+        )
+    }
+
+    @Test
     fun screensWithoutAnAddressUseTheRootPath() {
         assertEquals("/", AppRoute.Settings.urlPath())
         assertEquals("/", AppRoute.UserProfile.urlPath())

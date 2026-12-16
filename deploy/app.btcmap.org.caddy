@@ -6,15 +6,19 @@
     root * /srv/http/app.btcmap.org
     encode zstd gzip
 
-    # Paths the app resolves itself instead of fetching a file: an event page
-    # opened from a link, and a place selected by one.
-    @deepLink path /events/* /merchant/* /event/*
+    # Paths the app resolves itself instead of fetching a file: event, place
+    # and area pages opened from a link.
+    @deepLink path /events/* /merchant/* /event/* /area/* /areas/*
 
-    # Event and place pages carry their OpenGraph tags in the HTML, which
+    # Event, place and area pages carry their OpenGraph tags in the HTML, which
     # social scrapers read without running the app. The renderer serves the
     # same shell with the page's tags filled in.
     @detailPage path_regexp ^/(events?|merchant)/[0-9]+/?$
     handle @detailPage {
+        reverse_proxy 127.0.0.1:8765
+    }
+    @areaPage path_regexp ^/areas?/[^/]+/?$
+    handle @areaPage {
         reverse_proxy 127.0.0.1:8765
     }
 

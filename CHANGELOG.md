@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Fix missing images on the web app in Firefox: image requests carried the app's custom User-Agent header, which triggered a CORS preflight the static image host rejected, so area header images (and other Coil images) stayed blank; the web image loader now uses a client without that header
+
+- Support area URLs like `https://app.btcmap.org/areas/bitcoin-powerhouse` and `https://btcmap.org/area/7` the way place and event URLs already work: the shared parser recognizes `/areas/<alias>` and `/area/<id-or-alias>`, Android opens the area (including the manifest app links), the web app resolves it from the local cache or the API and mirrors the area's `/areas/<alias>` address and title, and Caddy serves the shell and OpenGraph preview page for area links
+
 - Keep mobile web map gestures responsive: Android Chrome can batch a swipe into one pointermove with a hundred coalesced samples, or deliver 200+ pointermove events a second during a two-finger pinch, and Compose replays each sample as a map pan/zoom and render; the web shell now keeps only the latest coalesced sample and queues touch moves to replay at most one pointer per animation frame, alternating fingers during a pinch
 - Serialize `Database.transaction` with a coroutine-aware mutex and per-coroutine nesting guard: on the browser a transaction suspends while the SQLite worker runs it, and the old thread-depth lock mistook another coroutine on the same thread for a nested transaction and threw `Database.transaction cannot be nested` during camera saves, sync or seeding
 - Fix two-finger map zoom on mobile web: Compose renders into a canvas inside a shadow root with an inline `touch-action: pan-y pinch-zoom` that the page stylesheet could not reach, so on iOS Safari the browser claimed the pinch and cancelled the map's pointer stream; the web host now locks every canvas to `touch-action: none` so pinch and pan reach MapLibre

@@ -44,6 +44,9 @@ class AppRootComposeView @JvmOverloads constructor(
     /** An event a deep link wants the root to open. */
     var pendingEvent: Event? by mutableStateOf(null)
 
+    /** A route a deep link wants the root to open. */
+    var pendingRoute: AppRoute? by mutableStateOf(null)
+
     private var navBack: (() -> Boolean)? = null
 
     /** Pops the root's stack for a system back press; false when it is empty. */
@@ -65,6 +68,8 @@ class AppRootComposeView @JvmOverloads constructor(
             onOpenPlaceConsumed = { openPlaceId = null },
             pendingEvent = pendingEvent,
             onEventConsumed = { pendingEvent = null },
+            pendingRoute = pendingRoute,
+            onPendingRouteConsumed = { pendingRoute = null },
             registerBack = { navBack = it },
             onLanguageChanged = onLanguageChanged,
         )

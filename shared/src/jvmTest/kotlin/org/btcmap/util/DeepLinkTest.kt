@@ -70,6 +70,38 @@ class DeepLinkTest {
     }
 
     @Test
+    fun areaUrl_returnsAreaDeepLink() {
+        Assert.assertEquals(
+            DeepLink.Area(42L),
+            "https://btcmap.org/area/42".toUrl().deepLink(),
+        )
+    }
+
+    @Test
+    fun areaUrlWithTrailingSlash_returnsAreaDeepLink() {
+        Assert.assertEquals(
+            DeepLink.Area(42L),
+            "https://btcmap.org/area/42/".toUrl().deepLink(),
+        )
+    }
+
+    @Test
+    fun appHostAreaUrl_returnsAreaDeepLink() {
+        Assert.assertEquals(
+            DeepLink.Area(42L),
+            "https://app.btcmap.org/area/42".toUrl().deepLink(),
+        )
+    }
+
+    @Test
+    fun areasAliasUrl_returnsAreaDeepLink() {
+        Assert.assertEquals(
+            DeepLink.Area(alias = "bitcoin-powerhouse"),
+            "https://app.btcmap.org/areas/bitcoin-powerhouse".toUrl().deepLink(),
+        )
+    }
+
+    @Test
     fun nonDeepLinkPath_returnsNull() {
         Assert.assertNull(
             "https://btcmap.org/community/prague".toUrl().deepLink(),
@@ -132,5 +164,39 @@ class DeepLinkTest {
     @Test
     fun pathNonNumericEventId_returnsNull() {
         Assert.assertNull(deepLinkForPath("/events/abc"))
+    }
+
+    @Test
+    fun pathArea_returnsAreaDeepLink() {
+        Assert.assertEquals(DeepLink.Area(5L), deepLinkForPath("/area/5"))
+    }
+
+    @Test
+    fun pathAreaWithTrailingSlash_returnsAreaDeepLink() {
+        Assert.assertEquals(DeepLink.Area(5L), deepLinkForPath("/area/5/"))
+    }
+
+    @Test
+    fun pathAreaAlias_returnsAreaDeepLink() {
+        Assert.assertEquals(
+            DeepLink.Area(alias = "bitcoin-powerhouse"),
+            deepLinkForPath("/areas/bitcoin-powerhouse"),
+        )
+        Assert.assertEquals(
+            DeepLink.Area(alias = "bitcoin-powerhouse"),
+            deepLinkForPath("/area/bitcoin-powerhouse"),
+        )
+    }
+
+    @Test
+    fun pathAreaWithoutId_returnsNull() {
+        Assert.assertNull(deepLinkForPath("/area"))
+        Assert.assertNull(deepLinkForPath("/areas"))
+    }
+
+    @Test
+    fun pathNestedArea_returnsNull() {
+        Assert.assertNull(deepLinkForPath("/area/5/extra"))
+        Assert.assertNull(deepLinkForPath("/areas/bitcoin-powerhouse/extra"))
     }
 }

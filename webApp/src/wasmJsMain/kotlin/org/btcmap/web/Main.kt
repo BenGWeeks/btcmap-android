@@ -44,8 +44,10 @@ import okio.Source
 import org.btcmap.account.AccountSession
 import org.btcmap.api.Api
 import org.btcmap.api.apiHttpClient
+import org.btcmap.api.getArea
 import org.btcmap.api.getEvent
 import org.btcmap.api.getPlace
+import org.btcmap.api.toArea
 import org.btcmap.api.toEvent
 import org.btcmap.api.toPlace
 import org.btcmap.bundle.BundledAreas
@@ -53,6 +55,7 @@ import org.btcmap.bundle.BundledComments
 import org.btcmap.bundle.BundledEvents
 import org.btcmap.bundle.BundledPlaces
 import org.btcmap.db.Database
+import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.place.Place
 import org.btcmap.i18n.Strings
@@ -189,6 +192,15 @@ private fun WebApp() {
                     }
                 }
 
+                is DeepLink.Area -> {
+                    val area = web.area(link.id, link.alias)
+                    if (area == null) {
+                        jsReplacePath("/")
+                    } else {
+                        pendingRoute = area.asRoute()
+                    }
+                }
+
                 null -> Unit
             }
             loaded = web
@@ -225,6 +237,16 @@ private fun WebApp() {
                     pendingRoute = AppRoute.Map
                 } else {
                     pendingRoute = AppRoute.Place(link.id, place.getLocalizedName())
+                }
+            }
+
+            is DeepLink.Area -> {
+                val area = web.area(link.id, link.alias)
+                if (area == null) {
+                    jsReplacePath("/")
+                    pendingRoute = AppRoute.Map
+                } else {
+                    pendingRoute = area.asRoute()
                 }
             }
 
@@ -345,8 +367,15 @@ private fun StartupMessage(title: String, body: String) {
 private fun titleFor(route: AppRoute): String = when (route) {
     is AppRoute.EventDetails -> "${route.event.name} - BTC Map"
     is AppRoute.Place -> route.placeName?.let { "$it - BTC Map" } ?: "BTC Map"
+    is AppRoute.Area -> route.areaName?.let { "$it - BTC Map" } ?: "BTC Map"
     else -> "BTC Map"
 }
+
+private fun Area.asRoute(): AppRoute.Area = AppRoute.Area(
+    areaId = id,
+    areaName = getLocalizedName(),
+    urlAlias = urlAlias,
+)
 
 /** The web host's services, built once the database worker has opened. */
 private class WebServices(
@@ -381,6 +410,24 @@ private class WebServices(
                 app.db.place.insert(listOf(place))
                 place
             }
+        } catch (t: Throwable) {
+            t.rethrowIfCancellation()
+            null
+        }
+    }
+
+    /**
+     * Resolves a deep-linked area by numeric id or URL alias, preferring the
+     * local cache and falling back to the API for one the database has not
+     * synced yet. An unknown or deleted area resolves to null, which leaves the
+     * app on the map.
+     */
+    suspend fun area(id: Long?, alias: String?): Area? = withContext(ioDispatcher) {
+        val key = id?.toString() ?: alias ?: return@withContext null
+        app.db.area.selectByIdOrAlias(key) ?: try {
+            val area = app.api.getArea(key).toArea()
+            app.db.area.insert(listOf(area))
+            area
         } catch (t: Throwable) {
             t.rethrowIfCancellation()
             null
@@ -446,9 +493,13 @@ private class WebServices(
                 },
             )
 
+            // Image requests omit the app's User-Agent header: on the browser
+            // it triggers a CORS preflight that the static image host does not
+            // answer, so Coil cannot load area icons in Firefox.
+            val imageHttp = apiHttpClient(userAgent = null)
             val imageLoader = ImageLoader.Builder(PlatformContext.INSTANCE)
                 .components {
-                    add(KtorNetworkFetcherFactory(http))
+                    add(KtorNetworkFetcherFactory(imageHttp))
                     // Community icons are SVGs; the JVM hosts pick this up
                     // through the library's service loader, the browser has to
                     // register it explicitly.

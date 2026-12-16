@@ -14,7 +14,7 @@ import io.ktor.http.HttpHeaders
  * it. This client only carries the transport settings that are the same for
  * every call.
  */
-fun apiHttpClient(userAgent: String): HttpClient {
+fun apiHttpClient(userAgent: String?): HttpClient {
     return HttpClient {
         expectSuccess = false
         install(HttpTimeout) {
@@ -22,8 +22,10 @@ fun apiHttpClient(userAgent: String): HttpClient {
             requestTimeoutMillis = 60_000
             socketTimeoutMillis = 60_000
         }
-        install(DefaultRequest) {
-            header(HttpHeaders.UserAgent, userAgent)
+        if (userAgent != null) {
+            install(DefaultRequest) {
+                header(HttpHeaders.UserAgent, userAgent)
+            }
         }
     }
 }

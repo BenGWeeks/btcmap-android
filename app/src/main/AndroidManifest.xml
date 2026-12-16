@@ -67,6 +67,26 @@
                     android:pathPrefix="/event/" />
             </intent-filter>
 
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="btcmap.org"
+                    android:pathPrefix="/area/" />
+            </intent-filter>
+
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="btcmap.org"
+                    android:pathPrefix="/areas/" />
+            </intent-filter>
+
         </activity>
 
         <!-- Hands the camera a writable location for a new evidence photo. The

@@ -65,6 +65,31 @@ class AreaQueries(private val conn: SQLiteConnection) {
         }
     }
 
+    suspend fun selectByAlias(alias: String): Area? {
+        conn.prepare(
+            """
+            SELECT ${FullProjection.COLUMNS}
+            FROM $TABLE
+            WHERE $URL_ALIAS = ?1 AND $DELETED_AT IS NULL;
+            """
+        ).use {
+            it.bindText(1, alias)
+            if (it.step()) {
+                return FullProjection.fromStatement(it)
+            }
+            return null
+        }
+    }
+
+    /**
+     * Resolves a numeric id or a URL alias the same way the API does: a
+     * numeric value names the id, anything else the alias.
+     */
+    suspend fun selectByIdOrAlias(idOrAlias: String): Area? {
+        val id = idOrAlias.toLongOrNull()
+        return if (id != null) selectById(id) else selectByAlias(idOrAlias)
+    }
+
     suspend fun selectBySearchString(searchString: String): List<SearchArea> {
         // The base name plus the raw `localized_name` JSON, so a query in any
         // cached language matches. The caller re-checks the parsed names, so

@@ -1,5 +1,6 @@
 package org.btcmap.ui
 
+import io.ktor.http.encodeURLPathPart
 import kotlinx.datetime.LocalDateTime
 import org.btcmap.db.table.event.Event
 
@@ -108,8 +109,16 @@ sealed interface AppRoute {
         val areaTypes: List<String>,
     ) : AppRoute
 
-    /** An area's description, offline panel and sections (see `AreaScreen`). */
-    data class Area(val areaId: Long) : AppRoute
+    /**
+     * An area's description, offline panel and sections (see `AreaScreen`).
+     * The optional name and url alias let the web host title a tab and mirror
+     * the area's `/areas/<alias>` address for a link.
+     */
+    data class Area(
+        val areaId: Long,
+        val areaName: String? = null,
+        val urlAlias: String? = null,
+    ) : AppRoute
 
     /** The settings list (see `SettingsPage`). */
     data object Settings : AppRoute
@@ -157,15 +166,18 @@ sealed interface AppRoute {
 }
 
 /**
- * The browser URL path for a route. Only the map, an event and a standalone
- * place have addresses of their own; every other screen maps to the app's root
- * so the address bar never keeps an earlier event's or place's URL while a
- * different screen is open.
+ * The browser URL path for a route. Only the map, an event, a standalone place
+ * and an area have addresses of their own; every other screen maps to the app's
+ * root so the address bar never keeps an earlier event's, place's or area's URL
+ * while a different screen is open.
  */
 fun AppRoute.urlPath(): String = when (this) {
     AppRoute.Map -> "/"
     is AppRoute.EventDetails -> "/events/${event.id}"
     is AppRoute.Place -> "/merchant/$placeId"
+    is AppRoute.Area -> urlAlias?.takeIf { it.isNotBlank() }
+        ?.let { "/areas/${it.encodeURLPathPart()}" }
+        ?: "/area/$areaId"
     else -> "/"
 }
 

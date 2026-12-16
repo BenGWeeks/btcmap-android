@@ -100,6 +100,7 @@ class Activity : AppCompatActivity() {
         when (deepLink) {
             is DeepLink.Place -> root.openPlace(deepLink.id)
             is DeepLink.Event -> root.openEventById(deepLink.id)
+            is DeepLink.Area -> root.openArea(deepLink.id, deepLink.alias)
         }
     }
 

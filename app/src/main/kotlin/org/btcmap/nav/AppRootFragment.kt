@@ -15,12 +15,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.btcmap.App
 import org.btcmap.api
+import org.btcmap.api.getArea
 import org.btcmap.api.getEvent
+import org.btcmap.api.toArea
 import org.btcmap.api.toEvent
 import org.btcmap.auth.authTokenLabel
 import org.btcmap.databinding.AppRootFragmentBinding
 import org.btcmap.db
 import org.btcmap.db.table.event.Event
+import org.btcmap.i18n.getLocalizedName
 import org.btcmap.platform.ioDispatcher
 import org.btcmap.settings.offlineStyleFamily
 import org.btcmap.settings.offlineStyleUrl
@@ -61,6 +64,8 @@ private const val ARG_FEED_IDS = "app_feed_ids"
 private const val ARG_FEED_NAMES = "app_feed_names"
 private const val ARG_FEED_TYPES = "app_feed_types"
 private const val ARG_AREA_ID = "app_area_id"
+private const val ARG_AREA_NAME = "app_area_name"
+private const val ARG_AREA_ALIAS = "app_area_alias"
 
 /**
  * Hosts the shared [org.btcmap.ui.AppRoot] for a single migrated screen. The
@@ -179,6 +184,29 @@ class AppRootFragment : Fragment() {
         }
     }
 
+    /** Opens an area named by numeric [id] or URL [alias], from cache or the API. */
+    fun openArea(id: Long? = null, alias: String? = null) {
+        val key = id?.toString() ?: alias ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val area = withContext(ioDispatcher) {
+                db().area.selectByIdOrAlias(key) ?: try {
+                    val fetched = api().getArea(key).toArea()
+                    db().area.insert(listOf(fetched))
+                    fetched
+                } catch (t: Throwable) {
+                    t.rethrowIfCancellation()
+                    null
+                }
+            } ?: return@launch
+
+            binding.appRoot.pendingRoute = AppRoute.Area(
+                areaId = area.id,
+                areaName = area.getLocalizedName(),
+                urlAlias = area.urlAlias,
+            )
+        }
+    }
+
     /** Whether this host was opened on [route], used to avoid re-opening a screen. */
     fun isShowing(route: AppRoute): Boolean = routeFromArgs(arguments) == route
 
@@ -269,7 +297,11 @@ private fun AppRoute.toArgs(): Bundle = Bundle().apply {
             putStringArrayList(ARG_FEED_TYPES, ArrayList(areaTypes))
         }
 
-        is AppRoute.Area -> putLong(ARG_AREA_ID, areaId)
+        is AppRoute.Area -> {
+            putLong(ARG_AREA_ID, areaId)
+            putString(ARG_AREA_NAME, areaName)
+            putString(ARG_AREA_ALIAS, urlAlias)
+        }
 
         is AppRoute.AreaAdmin -> putLong(ARG_AREA_ID, areaId)
 
@@ -361,7 +393,11 @@ private fun routeFromArgs(args: Bundle?): AppRoute = when (args?.getString(ARG_K
         areaTypes = args.getStringArrayList(ARG_FEED_TYPES).orEmpty(),
     )
 
-    "area" -> AppRoute.Area(areaId = args.getLong(ARG_AREA_ID))
+    "area" -> AppRoute.Area(
+        areaId = args.getLong(ARG_AREA_ID),
+        areaName = args.getString(ARG_AREA_NAME),
+        urlAlias = args.getString(ARG_AREA_ALIAS),
+    )
     "area-admin" -> AppRoute.AreaAdmin(areaId = args.getLong(ARG_AREA_ID))
 
     "settings" -> AppRoute.Settings

@@ -19,6 +19,7 @@ data class GetAreaItem(
     val iconWide: String?,
     val websiteUrl: String,
     val description: String?,
+    val verifiedAt: String? = null,
 )
 
 /**
@@ -88,6 +89,7 @@ suspend fun Api.getArea(
             iconWide = parsed.nonBlankStringOrNull("icon_wide"),
             websiteUrl = parsed.string("website_url"),
             description = parsed.nonBlankStringOrNull("description"),
+            verifiedAt = parsed.nonBlankStringOrNull("verified_at"),
         )
     }
 }

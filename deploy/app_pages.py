@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Serves the wasm app's event and place pages with OpenGraph tags in their HTML.
+"""Serves the wasm app's event, place and area pages with OpenGraph tags in their HTML.
 
 The app is a client-side program: Caddy serves one static `index.html` for every
 path and the browser builds the screen from the URL. Social scrapers do not run
-that program, so a shared event or place link only previews properly when the
-tags are in the HTML they fetch. Caddy sends `/events/<id>` (and `/event/<id>`)
-and `/merchant/<id>` here, everything else stays a static file.
+that program, so a shared event, place or area link only previews properly when
+the tags are in the HTML they fetch. Caddy sends `/events/<id>` (and
+`/event/<id>`), `/merchant/<id>` and `/area(s)/<id-or-alias>` here, everything
+else stays a static file.
 
 The service reads the shell from disk on every request, so replacing it on a
 deploy needs no restart. It keeps no state but a short cache of the pages it
-has fetched, and an unknown or deleted id is answered with the plain shell,
-which is the same screen the app shows for that id.
+has fetched, and an unknown or deleted area is answered with the plain shell,
+which is the same screen the app shows for it.
 """
 
 import html
@@ -21,6 +22,7 @@ import re
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -37,6 +39,7 @@ API_TIMEOUT_SECONDS = 3
 
 EVENT_PATH = re.compile(r"^/events?/(\d+)/?$")
 PLACE_PATH = re.compile(r"^/merchant/(\d+)/?$")
+AREA_PATH = re.compile(r"^/areas?/([^/]+)/?$")
 SHELL_TITLE = "<title>BTC Map</title>"
 FALLBACK_DESCRIPTION = "Find places to spend sats wherever you are."
 
@@ -49,6 +52,7 @@ log = logging.getLogger("btcmap-app-pages")
 
 _events = {}
 _places = {}
+_areas = {}
 _pages_lock = threading.Lock()
 
 
@@ -59,6 +63,11 @@ def event_title(event):
 
 def place_title(place):
     name = (place.get("name") or "").strip() or "Bitcoin place"
+    return f"{name} - BTC Map"
+
+
+def area_title(area):
+    name = (area.get("name") or "").strip() or "Bitcoin area"
     return f"{name} - BTC Map"
 
 
@@ -123,6 +132,21 @@ def place_head(place, place_id):
     return page_tags(title, description, url, image)
 
 
+def area_head(area, area_key):
+    """The tags that make a shared area link preview, one per line."""
+    title = area_title(area)
+    description = " ".join(plain_description(area.get("description") or "").split())
+    if not description:
+        description = FALLBACK_DESCRIPTION
+
+    alias = str(area.get("url_alias") or area_key)
+    encoded_alias = urllib.parse.quote(alias, safe="")
+    encoded_key = urllib.parse.quote(str(area_key), safe="")
+    url = f"{APP_URL}/areas/{encoded_alias}"
+    image = f"{API_URL}/v4/areas/{encoded_key}/image?type=wide&w=600&h=315"
+    return page_tags(title, description, url, image)
+
+
 def render(shell, head, title):
     """Returns [shell] with the title and tags filled in."""
     title_tag = f"<title>{html.escape(title, quote=False)}</title>"
@@ -180,6 +204,17 @@ def fetch_place(place_id):
     )
 
 
+def fetch_area(area_key):
+    """The area's JSON, or None when the API has no record for [area_key]."""
+    encoded_key = urllib.parse.quote(str(area_key), safe="")
+    return _fetch_cached(
+        _areas,
+        area_key,
+        f"{API_URL}/v4/areas/{encoded_key}",
+        "area",
+    )
+
+
 def _read_shell():
     with open(os.path.join(WEB_ROOT, SHELL_FILE), encoding="utf-8") as file:
         return file.read()
@@ -201,6 +236,14 @@ def place_page(place_id):
     return render(shell, place_head(place, place_id), place_title(place))
 
 
+def area_page(area_key):
+    shell = _read_shell()
+    area = fetch_area(area_key)
+    if not area:
+        return shell
+    return render(shell, area_head(area, area_key), area_title(area))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "btcmap-app-pages"
     protocol_version = "HTTP/1.1"
@@ -220,7 +263,8 @@ class Handler(BaseHTTPRequestHandler):
 
         event_match = EVENT_PATH.match(path)
         place_match = PLACE_PATH.match(path)
-        if not event_match and not place_match:
+        area_match = AREA_PATH.match(path)
+        if not event_match and not place_match and not area_match:
             self.send_body(404, "Not found\n", "text/plain; charset=utf-8", head)
             return
 
@@ -229,10 +273,14 @@ class Handler(BaseHTTPRequestHandler):
                 event_id = int(event_match.group(1))
                 body = event_page(event_id)
                 log.info("event %s", event_id)
-            else:
+            elif place_match:
                 place_id = int(place_match.group(1))
                 body = place_page(place_id)
                 log.info("place %s", place_id)
+            else:
+                area_key = urllib.parse.unquote(area_match.group(1))
+                body = area_page(area_key)
+                log.info("area %s", area_key)
         except OSError as error:
             log.error("could not read the shell: %s", error)
             self.send_body(500, "Internal error\n", "text/plain; charset=utf-8", head)

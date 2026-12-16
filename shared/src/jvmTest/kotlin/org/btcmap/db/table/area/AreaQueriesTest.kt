@@ -58,6 +58,35 @@ class AreaQueriesTest {
     }
 
     @Test
+    fun insert_and_selectByAlias() = runBlocking<Unit> {
+        val db = createDatabase()
+
+        db.area.insert(listOf(area(7L)))
+
+        val result = db.area.selectByAlias("grand-paris")!!
+        Assert.assertEquals(7L, result.id)
+        Assert.assertNull(db.area.selectByAlias("missing"))
+    }
+
+    @Test
+    fun selectByAlias_hidesTombstones() = runBlocking<Unit> {
+        val db = createDatabase()
+        db.area.insert(listOf(area(7L, deletedAt = Instant.parse("2024-02-01T00:00:00Z"))))
+
+        Assert.assertNull(db.area.selectByAlias("grand-paris"))
+        Assert.assertNull(db.area.selectByIdOrAlias("grand-paris"))
+    }
+
+    @Test
+    fun selectByIdOrAlias_resolvesNumericIdsAndAliases() = runBlocking<Unit> {
+        val db = createDatabase()
+        db.area.insert(listOf(area(7L)))
+
+        Assert.assertEquals(7L, db.area.selectByIdOrAlias("7")!!.id)
+        Assert.assertEquals(7L, db.area.selectByIdOrAlias("grand-paris")!!.id)
+    }
+
+    @Test
     fun insert_and_selectLocalizedMaps() = runBlocking<Unit> {
         val db = createDatabase()
         val nameTranslations =

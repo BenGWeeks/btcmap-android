@@ -15,6 +15,14 @@ PLACE = {
     "description": "Craft brewery and bar accepting bitcoin.",
 }
 
+AREA = {
+    "id": 671,
+    "name": "Phuket Bitcoin",
+    "type": "community",
+    "url_alias": "bitcoin-powerhouse",
+    "description": "Bitcoin meetups and merchants in Phuket.",
+}
+
 SHELL = """<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -46,6 +54,17 @@ class PlaceTitleTest(unittest.TestCase):
 
     def test_falls_back_when_the_name_is_blank(self):
         self.assertEqual("Bitcoin place - BTC Map", app_pages.place_title({"name": "  "}))
+
+
+class AreaTitleTest(unittest.TestCase):
+    def test_names_the_area_and_the_app(self):
+        self.assertEqual(
+            "Phuket Bitcoin - BTC Map",
+            app_pages.area_title(AREA),
+        )
+
+    def test_falls_back_when_the_name_is_blank(self):
+        self.assertEqual("Bitcoin area - BTC Map", app_pages.area_title({"name": "  "}))
 
 
 class PageHeadTest(unittest.TestCase):
@@ -157,6 +176,38 @@ class PageHeadTest(unittest.TestCase):
             head,
         )
 
+    def test_area_head_describes_the_area_and_points_at_its_image(self):
+        head = app_pages.area_head(AREA, "bitcoin-powerhouse")
+
+        self.assertIn(
+            '<meta property="og:title" content="Phuket Bitcoin - BTC Map">',
+            head,
+        )
+        self.assertIn(
+            '<meta name="description" content="Bitcoin meetups and merchants in Phuket.">',
+            head,
+        )
+        self.assertIn(
+            '<meta property="og:image" content="https://api.btcmap.org/v4/areas/bitcoin-powerhouse/image?type=wide&amp;w=600&amp;h=315">',
+            head,
+        )
+        self.assertIn(
+            '<link rel="canonical" href="https://app.btcmap.org/areas/bitcoin-powerhouse">',
+            head,
+        )
+        self.assertIn(
+            '<meta property="og:url" content="https://app.btcmap.org/areas/bitcoin-powerhouse">',
+            head,
+        )
+
+    def test_area_head_falls_back_when_the_api_has_no_description(self):
+        head = app_pages.area_head({"name": "Prague", "url_alias": "prague"}, 42)
+
+        self.assertIn(
+            '<meta name="description" content="Find places to spend sats wherever you are.">',
+            head,
+        )
+
 
 class RenderTest(unittest.TestCase):
     def test_replaces_the_title_and_inserts_the_tags(self):
@@ -196,6 +247,33 @@ class PlacePathTest(unittest.TestCase):
     def test_does_not_match_other_paths(self):
         for path in ("/", "/merchant", "/merchant/abc", "/merchant/1/extra", "/events/1"):
             self.assertIsNone(app_pages.PLACE_PATH.match(path), path)
+
+
+class AreaPathTest(unittest.TestCase):
+    def test_matches_area_paths_and_a_trailing_slash(self):
+        self.assertEqual("671", app_pages.AREA_PATH.match("/area/671").group(1))
+        self.assertEqual("671", app_pages.AREA_PATH.match("/area/671/").group(1))
+        self.assertEqual(
+            "bitcoin-powerhouse",
+            app_pages.AREA_PATH.match("/areas/bitcoin-powerhouse").group(1),
+        )
+        self.assertEqual(
+            "bitcoin-powerhouse",
+            app_pages.AREA_PATH.match("/areas/bitcoin-powerhouse/").group(1),
+        )
+
+    def test_does_not_match_other_paths(self):
+        for path in (
+            "/",
+            "/area",
+            "/areas",
+            "/area/671/extra",
+            "/areas/bitcoin-powerhouse/extra",
+            "/community/prague",
+            "/merchant/1",
+            "/events/1",
+        ):
+            self.assertIsNone(app_pages.AREA_PATH.match(path), path)
 
 
 if __name__ == "__main__":
