@@ -22,7 +22,6 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 WEB_ROOT = os.environ.get("BTCMAP_WEB_ROOT", "/srv/http/app.btcmap.org")
@@ -44,56 +43,10 @@ SHELL_TITLE = "<title>BTC Map</title>"
 # read as the raw syntax instead of the label.
 MARKDOWN_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
 
-MONTHS = (
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-)
-
 log = logging.getLogger("btcmap-app-pages")
 
 _events = {}
 _events_lock = threading.Lock()
-
-
-def parse_time(value):
-    """The timestamp as a datetime in its own offset, or None."""
-    if not value:
-        return None
-    try:
-        return datetime.fromisoformat(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def format_day(moment):
-    return f"{MONTHS[moment.month - 1]} {moment.day}, {moment.year}"
-
-
-def format_clock(moment):
-    hour = moment.hour % 12 or 12
-    meridiem = "AM" if moment.hour < 12 else "PM"
-    return f"{hour}:{moment.minute:02d} {meridiem}"
-
-
-def format_time(value):
-    """Formats an ISO timestamp in its own offset, or returns None."""
-    moment = parse_time(value)
-    if moment is None:
-        return None
-    return f"{format_day(moment)}, {format_clock(moment)}"
-
-
-def event_dates(event):
-    """The event's local date and time, e.g. 'Jan 16, 2027, 9:00 AM - 6:00 PM'."""
-    start = parse_time(event.get("starts_at"))
-    end = parse_time(event.get("ends_at"))
-    if start is None:
-        return format_time(event.get("ends_at"))
-    if end is None:
-        return f"{format_day(start)}, {format_clock(start)}"
-    if start.date() == end.date():
-        return f"{format_day(start)}, {format_clock(start)} - {format_clock(end)}"
-    return f"{format_day(start)}, {format_clock(start)} - {format_day(end)}, {format_clock(end)}"
 
 
 def event_title(event):
@@ -110,16 +63,15 @@ def page_head(event, event_id):
     """The tags that make a shared event link preview, one per line."""
     name = (event.get("name") or "").strip() or "Bitcoin event"
     title = event_title(event)
-    dates = event_dates(event)
     # The submitter's own text makes a better preview than the generic tagline;
     # its markdown links are reduced to their labels (scrapers show the tag's
     # text as-is) and its line breaks collapsed, because a meta description is
-    # one line.
+    # one line. Dates are deliberately left out: social apps keep a single
+    # cached copy of the preview, so a date formatted for one time zone would
+    # confuse everyone else.
     description = " ".join(plain_description(event.get("description") or "").split())
     if not description:
         description = "Find places to spend sats wherever you are."
-    if dates:
-        description = f"{name}, {dates}. {description}"
 
     url = f"{APP_URL}/events/{event_id}"
     image = f"{API_URL}/v4/events/{event_id}/og"

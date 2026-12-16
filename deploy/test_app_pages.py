@@ -20,51 +20,6 @@ SHELL = """<!DOCTYPE html>
 """
 
 
-class FormatTimeTest(unittest.TestCase):
-    def test_formats_the_events_own_wall_clock_time(self):
-        self.assertEqual(
-            "Jan 16, 2027, 9:00 PM",
-            app_pages.format_time("2027-01-16T21:00:00-05:00"),
-        )
-
-    def test_midnight_is_twelve_am(self):
-        self.assertEqual(
-            "Jan 17, 2027, 12:05 AM",
-            app_pages.format_time("2027-01-17T00:05:00+02:00"),
-        )
-
-    def test_missing_or_invalid_timestamp_is_none(self):
-        self.assertIsNone(app_pages.format_time(None))
-        self.assertIsNone(app_pages.format_time(""))
-        self.assertIsNone(app_pages.format_time("not a date"))
-
-
-class EventDatesTest(unittest.TestCase):
-    def test_range(self):
-        self.assertEqual(
-            "Jan 16, 2027, 9:00 AM - Jan 17, 2027, 6:00 AM",
-            app_pages.event_dates(EVENT),
-        )
-
-    def test_same_day_range_names_the_day_once(self):
-        self.assertEqual(
-            "Jan 16, 2027, 9:00 AM - 6:00 PM",
-            app_pages.event_dates({
-                "starts_at": "2027-01-16T09:00:00-05:00",
-                "ends_at": "2027-01-16T18:00:00-05:00",
-            }),
-        )
-
-    def test_start_only(self):
-        self.assertEqual(
-            "Jan 16, 2027, 9:00 PM",
-            app_pages.event_dates({"starts_at": "2027-01-16T21:00:00-05:00"}),
-        )
-
-    def test_missing(self):
-        self.assertIsNone(app_pages.event_dates({}))
-
-
 class EventTitleTest(unittest.TestCase):
     def test_names_the_event_and_the_app(self):
         self.assertEqual(
@@ -82,10 +37,6 @@ class PageHeadTest(unittest.TestCase):
 
         self.assertIn('<meta property="og:title" content="Bitcoin Day Naples - BTC Map">', head)
         self.assertIn(
-            "Bitcoin Day Naples, Jan 16, 2027, 9:00 AM - Jan 17, 2027, 6:00 AM.",
-            head,
-        )
-        self.assertIn(
             '<meta property="og:image" content="https://api.btcmap.org/v4/events/154/og">',
             head,
         )
@@ -96,6 +47,15 @@ class PageHeadTest(unittest.TestCase):
         self.assertIn('<meta name="twitter:card" content="summary_large_image">', head)
         self.assertIn('<meta property="og:site_name" content="BTC Map">', head)
 
+    def test_does_not_include_dates_in_the_description(self):
+        head = app_pages.page_head({**EVENT, "description": "Talks and workshops."}, 154)
+
+        self.assertIn(
+            '<meta name="description" content="Talks and workshops.">',
+            head,
+        )
+        self.assertNotIn("Jan 16, 2027", head)
+
     def test_escapes_the_name(self):
         head = app_pages.page_head({"name": 'Kiosk "87" <Berlin>'}, 7)
 
@@ -104,7 +64,7 @@ class PageHeadTest(unittest.TestCase):
             head,
         )
 
-    def test_omits_the_dates_when_the_api_has_none(self):
+    def test_falls_back_when_the_api_has_no_description(self):
         head = app_pages.page_head({"name": "Meetup"}, 8)
 
         self.assertIn(
@@ -119,9 +79,7 @@ class PageHeadTest(unittest.TestCase):
         )
 
         self.assertIn(
-            '<meta name="description" content="Bitcoin Day Naples, '
-            "Jan 16, 2027, 9:00 AM - Jan 17, 2027, 6:00 AM. "
-            'Talks and workshops, all welcome.">',
+            '<meta name="description" content="Talks and workshops, all welcome.">',
             head,
         )
 
