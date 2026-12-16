@@ -19,6 +19,7 @@ data class GetCommentsItem(
 
 data class CommentQuoteResponse(
     val quoteSat: Long,
+    val adminQuoteSat: Long,
 )
 
 data class AddCommentResponse(
@@ -42,8 +43,10 @@ suspend fun Api.getCommentQuote(): CommentQuoteResponse {
     return call(HttpMethod.Get, url) { body ->
         val parsed = body.toJsonObject()
 
+        val quoteSat = parsed.long("quote_sat")
         CommentQuoteResponse(
-            quoteSat = parsed.long("quote_sat"),
+            quoteSat = quoteSat,
+            adminQuoteSat = parsed.longOrNull("admin_quote_sat") ?: quoteSat,
         )
     }
 }

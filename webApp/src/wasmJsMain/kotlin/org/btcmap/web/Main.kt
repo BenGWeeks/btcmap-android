@@ -45,14 +45,18 @@ import org.btcmap.account.AccountSession
 import org.btcmap.api.Api
 import org.btcmap.api.apiHttpClient
 import org.btcmap.api.getEvent
+import org.btcmap.api.getPlace
 import org.btcmap.api.toEvent
+import org.btcmap.api.toPlace
 import org.btcmap.bundle.BundledAreas
 import org.btcmap.bundle.BundledComments
 import org.btcmap.bundle.BundledEvents
 import org.btcmap.bundle.BundledPlaces
 import org.btcmap.db.Database
 import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.place.Place
 import org.btcmap.i18n.Strings
+import org.btcmap.i18n.getLocalizedName
 import org.btcmap.note.Notes
 import org.btcmap.platform.ioDispatcher
 import org.btcmap.search.NominatimSearch
@@ -150,7 +154,15 @@ private fun WebApp() {
                     if (event == null) jsReplacePath("/")
                 }
 
-                is DeepLink.Place -> openPlaceId = link.id
+                is DeepLink.Place -> {
+                    val place = web.placeById(link.id)
+                    if (place == null) {
+                        jsReplacePath("/")
+                    } else {
+                        pendingRoute = AppRoute.Place(link.id, place.getLocalizedName())
+                    }
+                }
+
                 null -> Unit
             }
             loaded = web
@@ -181,8 +193,13 @@ private fun WebApp() {
             }
 
             is DeepLink.Place -> {
-                openPlaceId = link.id
-                pendingRoute = AppRoute.Map
+                val place = web.placeById(link.id)
+                if (place == null) {
+                    jsReplacePath("/")
+                    pendingRoute = AppRoute.Map
+                } else {
+                    pendingRoute = AppRoute.Place(link.id, place.getLocalizedName())
+                }
             }
 
             null -> pendingRoute = AppRoute.Map
@@ -230,17 +247,7 @@ private fun WebApp() {
                                 firstRoute = false
                             } else {
                                 val currentPath = window.location.pathname
-                                // The map also hosts the place sheet a
-                                // /merchant/<id> link opens; keep that address
-                                // while the sheet's screen is still on top.
-                                val path = if (
-                                    route == AppRoute.Map &&
-                                    currentPath.startsWith("/merchant/")
-                                ) {
-                                    currentPath
-                                } else {
-                                    route.urlPath()
-                                }
+                                val path = route.urlPath()
                                 if (path != currentPath) jsPushPath(path)
                             }
                         },
@@ -311,6 +318,7 @@ private fun StartupMessage(title: String, body: String) {
  */
 private fun titleFor(route: AppRoute): String = when (route) {
     is AppRoute.EventDetails -> "${route.event.name} - BTC Map"
+    is AppRoute.Place -> route.placeName?.let { "$it - BTC Map" } ?: "BTC Map"
     else -> "BTC Map"
 }
 
@@ -327,6 +335,26 @@ private class WebServices(
     suspend fun eventById(id: Long): Event? = withContext(ioDispatcher) {
         app.db.event.selectById(id) ?: try {
             app.api.getEvent(id).toEvent()
+        } catch (t: Throwable) {
+            t.rethrowIfCancellation()
+            null
+        }
+    }
+
+    /**
+     * Resolves a deep-linked place, preferring the local cache and falling back
+     * to the API for one the database has not synced yet. An unknown or deleted
+     * id resolves to null, which leaves the app on the map.
+     */
+    suspend fun placeById(id: Long): Place? = withContext(ioDispatcher) {
+        app.db.place.selectById(id) ?: try {
+            val place = app.api.getPlace(id).toPlace()
+            if (place.deletedAt != null) {
+                null
+            } else {
+                app.db.place.insert(listOf(place))
+                place
+            }
         } catch (t: Throwable) {
             t.rethrowIfCancellation()
             null

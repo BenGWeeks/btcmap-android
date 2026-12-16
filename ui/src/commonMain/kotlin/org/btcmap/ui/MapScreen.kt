@@ -410,6 +410,8 @@ fun MapScreen(
      */
     onPlaceDismissed: () -> Unit = {},
     onPlaceAction: (Place, PlaceAction) -> Unit,
+    /** Opens the place as its own full screen; null draws no expand action. */
+    onOpenPlaceFullScreen: ((Place) -> Unit)? = null,
     /**
      * Deletes a photo the signed-in user is allowed to remove; null when the
      * host does not offer deletion. The map closes the viewer after calling it.
@@ -1353,6 +1355,7 @@ fun MapScreen(
                     bookmarked = bookmarked,
                     strings = placeSheetStrings,
                     onAction = { onPlaceAction(place, it) },
+                    onOpenFullScreen = onOpenPlaceFullScreen?.let { open -> { open(place) } },
                     onDeletePhoto = onDeletePhoto,
                     addingPhoto = addingPhoto,
                     shareConfirmation = placeShareConfirmation,

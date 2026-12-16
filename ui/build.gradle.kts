@@ -88,9 +88,6 @@ kotlin {
         jvmCommonMain.dependencies {
             // Pinyin for the basemap POI sheet's Chinese names.
             implementation(libs.jpinyin)
-            // QR encoding for Lightning invoices. ZXing is plain JVM code, so the
-            // web target needs its own implementation.
-            implementation(libs.zxing.core)
         }
 
         getByName("wasmJsMain") {
@@ -108,6 +105,8 @@ kotlin {
 
         jvmTest.dependencies {
             implementation(kotlin("test"))
+            // Decodes the shared QR generator's output in QrCodeTest.
+            implementation(libs.zxing.core)
             // The shared search runs against a real database, so the tests open
             // one with the same driver the app uses on the JVM.
             implementation(libs.androidx.sqlite.bundled.jvm)

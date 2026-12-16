@@ -73,6 +73,7 @@ private const val MISSPELLED_TAG_NAME_PREFIX = "misspelled_tag_name:"
 /** The shared strings for the place sheet and standalone place body. */
 fun placeSheetStrings(strings: Strings): PlaceSheetStrings = PlaceSheetStrings(
     directions = strings["directions"],
+    openFullScreen = strings["event_open_full_screen"],
     share = strings["share"],
     viewOnBtcmap = strings["view_on_btcmap"],
     viewOnOsm = strings["view_on_osm"],
@@ -87,7 +88,7 @@ fun placeSheetStrings(strings: Strings): PlaceSheetStrings = PlaceSheetStrings(
     report = strings["btn_report"],
     boost = strings["boost"],
     commentsTitle = { count -> strings.format("comments_d", count) },
-    addComment = strings["add_comment"],
+    comment = strings["comment"],
     watch = strings["watch"],
     unwatch = strings["unwatch"],
     addPhoto = strings["add_photo"],

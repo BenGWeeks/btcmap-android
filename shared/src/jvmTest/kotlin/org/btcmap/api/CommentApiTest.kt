@@ -62,13 +62,24 @@ class CommentApiTest : ApiTestBase() {
 
     @Test
     fun getCommentQuote_parsesQuote() = runTest {
-        enqueueJson("""{"quote_sat":500}""")
+        enqueueJson("""{"quote_sat":500,"admin_quote_sat":1}""")
 
         val quote = api().getCommentQuote()
 
         val request = takeRequest()
         Assert.assertEquals("/v4/place-comments/quote", request.url.encodedPath)
         Assert.assertEquals(500L, quote.quoteSat)
+        Assert.assertEquals(1L, quote.adminQuoteSat)
+    }
+
+    @Test
+    fun getCommentQuote_fallsBackWhenAdminQuoteIsAbsent() = runTest {
+        enqueueJson("""{"quote_sat":500}""")
+
+        val quote = api().getCommentQuote()
+
+        Assert.assertEquals(500L, quote.quoteSat)
+        Assert.assertEquals(500L, quote.adminQuoteSat)
     }
 
     @Test

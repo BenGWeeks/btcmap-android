@@ -1159,6 +1159,13 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 onPay = { openUrl("lightning:$it") },
                                 onCopy = { copyToClipboard(it) },
                                 onBack = { nav.pop() },
+                                onPosted = {
+                                    try {
+                                        syncManager.syncComments()
+                                    } finally {
+                                        nav.pop()
+                                    }
+                                },
                             )
                         }
 

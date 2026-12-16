@@ -118,7 +118,29 @@ class PlaceSheetTest {
     }
 
     @Test
-    fun headerActions_offerDirectionsAndShare() {
+    fun headerExpand_opensFullScreen() {
+        var expanded = false
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    PlaceDetails(
+                        place = place(),
+                        comments = emptyList(),
+                        photos = emptyList(),
+                        bookmarked = false,
+                        strings = strings(),
+                        onAction = {},
+                        onOpenFullScreen = { expanded = true },
+                    )
+                }
+            }
+            onNodeWithTag(PLACE_FULL_SCREEN_TAG).performClick()
+        }
+        assertEquals(true, expanded)
+    }
+
+    @Test
+    fun headerActions_offerDirectionsSaveAndShare() {
         val actions = mutableListOf<PlaceAction>()
         runComposeUiTest {
             setContent {
@@ -134,9 +156,35 @@ class PlaceSheetTest {
                 }
             }
             onNodeWithTag(PLACE_DIRECTIONS_TAG).performClick()
+            onNodeWithTag(PLACE_WATCH_TAG).performClick()
             onNodeWithTag(PLACE_SHARE_TAG).performClick()
         }
-        assertEquals(listOf(PlaceAction.Directions, PlaceAction.Share), actions)
+        assertEquals(
+            listOf(PlaceAction.Directions, PlaceAction.ToggleBookmark, PlaceAction.Share),
+            actions,
+        )
+    }
+
+    @Test
+    fun commentAction_isTheBoostRowAction() {
+        val actions = mutableListOf<PlaceAction>()
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    PlaceDetails(
+                        place = place(),
+                        comments = emptyList(),
+                        photos = emptyList(),
+                        bookmarked = false,
+                        strings = strings(),
+                        onAction = { actions += it },
+                    )
+                }
+            }
+            onAllNodesWithTag(PLACE_ADD_COMMENT_TAG).assertCountEquals(1)
+            onNodeWithTag(PLACE_ADD_COMMENT_TAG).performClick()
+        }
+        assertEquals(listOf(PlaceAction.AddComment), actions)
     }
 
     @Test
@@ -217,6 +265,7 @@ class PlaceSheetTest {
 
     private fun strings() = PlaceSheetStrings(
         directions = "Directions",
+        openFullScreen = "Open full screen",
         share = "Share",
         viewOnBtcmap = "View on BTC Map",
         viewOnOsm = "View on OSM",
@@ -231,7 +280,7 @@ class PlaceSheetTest {
         report = "Report",
         boost = "Boost",
         commentsTitle = { "Comments ($it)" },
-        addComment = "Add comment",
+        comment = "Comment",
         watch = "Watch",
         unwatch = "Unwatch",
         addPhoto = "Add photo",

@@ -150,7 +150,7 @@ sealed interface AppRoute {
     data object UserProfile : AppRoute
 
     /** The standalone place screen, opened outside the map (see `PlaceDetails`). */
-    data class Place(val placeId: Long) : AppRoute
+    data class Place(val placeId: Long, val placeName: String? = null) : AppRoute
 
     /** The full-bleed map, the app's root screen (see `MapScreen`). */
     data object Map : AppRoute

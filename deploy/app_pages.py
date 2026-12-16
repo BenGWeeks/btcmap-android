@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Serves the wasm app's event pages with OpenGraph tags in their HTML.
+"""Serves the wasm app's event and place pages with OpenGraph tags in their HTML.
 
 The app is a client-side program: Caddy serves one static `index.html` for every
 path and the browser builds the screen from the URL. Social scrapers do not run
-that program, so a shared event link only previews properly when the tags are in
-the HTML they fetch. Caddy sends `/events/<id>` (and `/event/<id>`) here,
-everything else stays a static file.
+that program, so a shared event or place link only previews properly when the
+tags are in the HTML they fetch. Caddy sends `/events/<id>` (and `/event/<id>`)
+and `/merchant/<id>` here, everything else stays a static file.
 
 The service reads the shell from disk on every request, so replacing it on a
-deploy needs no restart. It keeps no state but a short cache of the events it
-has fetched, and an unknown or deleted event is answered with the plain shell,
+deploy needs no restart. It keeps no state but a short cache of the pages it
+has fetched, and an unknown or deleted id is answered with the plain shell,
 which is the same screen the app shows for that id.
 """
 
@@ -30,13 +30,15 @@ API_URL = os.environ.get("BTCMAP_API_URL", "https://api.btcmap.org").rstrip("/")
 APP_URL = os.environ.get("BTCMAP_APP_URL", "https://app.btcmap.org").rstrip("/")
 PORT = int(os.environ.get("BTCMAP_PAGES_PORT", "8765"))
 
-# How long an event is kept in memory before it is fetched again. The API is
-# cheap and cached, but a preview request should not wait on it twice.
-EVENT_CACHE_SECONDS = 60
+# How long an event or place is kept in memory before it is fetched again. The
+# API is cheap and cached, but a preview request should not wait on it twice.
+PAGE_CACHE_SECONDS = 60
 API_TIMEOUT_SECONDS = 3
 
 EVENT_PATH = re.compile(r"^/events?/(\d+)/?$")
+PLACE_PATH = re.compile(r"^/merchant/(\d+)/?$")
 SHELL_TITLE = "<title>BTC Map</title>"
+FALLBACK_DESCRIPTION = "Find places to spend sats wherever you are."
 
 # An inline markdown link, as the API's event descriptions carry them. Scrapers
 # show the tag's text verbatim, so a preview of `[Taste Bar](https://…)` would
@@ -46,11 +48,17 @@ MARKDOWN_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
 log = logging.getLogger("btcmap-app-pages")
 
 _events = {}
-_events_lock = threading.Lock()
+_places = {}
+_pages_lock = threading.Lock()
 
 
 def event_title(event):
     name = (event.get("name") or "").strip() or "Bitcoin event"
+    return f"{name} - BTC Map"
+
+
+def place_title(place):
+    name = (place.get("name") or "").strip() or "Bitcoin place"
     return f"{name} - BTC Map"
 
 
@@ -59,22 +67,8 @@ def plain_description(text):
     return MARKDOWN_LINK.sub(r"\1", text)
 
 
-def page_head(event, event_id):
-    """The tags that make a shared event link preview, one per line."""
-    name = (event.get("name") or "").strip() or "Bitcoin event"
-    title = event_title(event)
-    # The submitter's own text makes a better preview than the generic tagline;
-    # its markdown links are reduced to their labels (scrapers show the tag's
-    # text as-is) and its line breaks collapsed, because a meta description is
-    # one line. Dates are deliberately left out: social apps keep a single
-    # cached copy of the preview, so a date formatted for one time zone would
-    # confuse everyone else.
-    description = " ".join(plain_description(event.get("description") or "").split())
-    if not description:
-        description = "Find places to spend sats wherever you are."
-
-    url = f"{APP_URL}/events/{event_id}"
-    image = f"{API_URL}/v4/events/{event_id}/og"
+def page_tags(title, description, url, image):
+    """The tags that make a shared page preview as HTML, one per line."""
 
     def tag(attribute, key, value):
         return f'<meta {attribute}="{key}" content="{html.escape(value, quote=True)}">'
@@ -99,6 +93,36 @@ def page_head(event, event_id):
     return "\n".join(tags)
 
 
+def page_head(event, event_id):
+    """The tags that make a shared event link preview, one per line."""
+    title = event_title(event)
+    # The submitter's own text makes a better preview than the generic tagline;
+    # its markdown links are reduced to their labels (scrapers show the tag's
+    # text as-is) and its line breaks collapsed, because a meta description is
+    # one line. Dates are deliberately left out: social apps keep a single
+    # cached copy of the preview, so a date formatted for one time zone would
+    # confuse everyone else.
+    description = " ".join(plain_description(event.get("description") or "").split())
+    if not description:
+        description = FALLBACK_DESCRIPTION
+
+    url = f"{APP_URL}/events/{event_id}"
+    image = f"{API_URL}/v4/events/{event_id}/og"
+    return page_tags(title, description, url, image)
+
+
+def place_head(place, place_id):
+    """The tags that make a shared place link preview, one per line."""
+    title = place_title(place)
+    description = " ".join(plain_description(place.get("description") or "").split())
+    if not description:
+        description = FALLBACK_DESCRIPTION
+
+    url = f"{APP_URL}/merchant/{place_id}"
+    image = f"{API_URL}/v4/places/{place_id}/og"
+    return page_tags(title, description, url, image)
+
+
 def render(shell, head, title):
     """Returns [shell] with the title and tags filled in."""
     title_tag = f"<title>{html.escape(title, quote=False)}</title>"
@@ -109,40 +133,72 @@ def render(shell, head, title):
     return shell
 
 
-def fetch_event(event_id):
-    """The event's JSON, or None when the API has no live record for [event_id]."""
+def _fetch_cached(cache, key, url, label):
+    """Fetches [url] as JSON through [cache], or None when it has no record."""
     now = time.monotonic()
-    with _events_lock:
-        cached = _events.get(event_id)
+    with _pages_lock:
+        cached = cache.get(key)
         if cached and cached[0] > now:
             return cached[1]
 
-    event = None
+    value = None
     request = urllib.request.Request(
-        f"{API_URL}/v4/events/{event_id}",
+        url,
         headers={"Accept": "application/json", "User-Agent": "btcmap-app-pages"},
     )
     try:
         with urllib.request.urlopen(request, timeout=API_TIMEOUT_SECONDS) as response:
-            event = json.load(response)
+            value = json.load(response)
     except (urllib.error.URLError, OSError, ValueError) as error:
-        # A deleted event, or the API being unreachable, is not an error for the
-        # page: it falls back to the plain shell, exactly like the app would.
-        log.info("event %s: %s", event_id, error)
+        # A deleted record, or the API being unreachable, is not an error for
+        # the page: it falls back to the plain shell, exactly like the app would.
+        log.info("%s %s: %s", label, key, error)
 
-    with _events_lock:
-        _events[event_id] = (now + EVENT_CACHE_SECONDS, event)
-    return event
+    with _pages_lock:
+        cache[key] = (now + PAGE_CACHE_SECONDS, value)
+    return value
+
+
+def fetch_event(event_id):
+    """The event's JSON, or None when the API has no live record for [event_id]."""
+    return _fetch_cached(
+        _events,
+        event_id,
+        f"{API_URL}/v4/events/{event_id}",
+        "event",
+    )
+
+
+def fetch_place(place_id):
+    """The place's JSON, or None when the API has no record for [place_id]."""
+    fields = "id,name,description"
+    return _fetch_cached(
+        _places,
+        place_id,
+        f"{API_URL}/v4/places/{place_id}?fields={fields}",
+        "place",
+    )
+
+
+def _read_shell():
+    with open(os.path.join(WEB_ROOT, SHELL_FILE), encoding="utf-8") as file:
+        return file.read()
 
 
 def event_page(event_id):
-    with open(os.path.join(WEB_ROOT, SHELL_FILE), encoding="utf-8") as file:
-        shell = file.read()
-
+    shell = _read_shell()
     event = fetch_event(event_id)
     if not event:
         return shell
     return render(shell, page_head(event, event_id), event_title(event))
+
+
+def place_page(place_id):
+    shell = _read_shell()
+    place = fetch_place(place_id)
+    if not place:
+        return shell
+    return render(shell, place_head(place, place_id), place_title(place))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -162,20 +218,26 @@ class Handler(BaseHTTPRequestHandler):
             self.send_body(200, "ok\n", "text/plain; charset=utf-8", head)
             return
 
-        match = EVENT_PATH.match(path)
-        if not match:
+        event_match = EVENT_PATH.match(path)
+        place_match = PLACE_PATH.match(path)
+        if not event_match and not place_match:
             self.send_body(404, "Not found\n", "text/plain; charset=utf-8", head)
             return
 
-        event_id = int(match.group(1))
         try:
-            body = event_page(event_id)
+            if event_match:
+                event_id = int(event_match.group(1))
+                body = event_page(event_id)
+                log.info("event %s", event_id)
+            else:
+                place_id = int(place_match.group(1))
+                body = place_page(place_id)
+                log.info("place %s", place_id)
         except OSError as error:
             log.error("could not read the shell: %s", error)
             self.send_body(500, "Internal error\n", "text/plain; charset=utf-8", head)
             return
 
-        log.info("event %s", event_id)
         self.send_body(200, body, "text/html; charset=utf-8", head)
 
     def send_body(self, status, body, content_type, head):

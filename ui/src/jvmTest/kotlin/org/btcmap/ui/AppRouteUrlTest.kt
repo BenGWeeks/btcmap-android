@@ -31,6 +31,7 @@ class AppRouteUrlTest {
     @Test
     fun place_hasItsMerchantPath() {
         assertEquals("/merchant/6556", AppRoute.Place(6556L).urlPath())
+        assertEquals("/merchant/6556", AppRoute.Place(6556L, "Cafe").urlPath())
     }
 
     @Test

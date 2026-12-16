@@ -30,6 +30,9 @@ class ApiAuthorizationTest : ApiTestBase() {
         enqueueJson("[]")
         assertAuthorized { api.getPlaces(updatedSince = null, limit = 5) }
 
+        enqueueJson("""{"id":5,"lat":1.0,"lon":2.0,"icon":"store","updated_at":"2026-01-01T00:00:00Z"}""")
+        assertAuthorized { api.getPlace(5) }
+
         enqueueJson("""{"lat":1.0,"lon":2.0}""")
         assertAuthorized { api.getPlaceCoordinates(5) }
 

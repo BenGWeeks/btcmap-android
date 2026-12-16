@@ -72,12 +72,13 @@ import kotlinx.datetime.todayIn
 const val PLACE_VERIFY_TAG = "place-verify"
 const val PLACE_REPORT_TAG = "place-report"
 const val PLACE_BOOST_TAG = "place-boost"
-const val PLACE_WATCH_TAG = "place-watch"
 const val PLACE_ADD_COMMENT_TAG = "place-add-comment"
 const val PLACE_ADD_PHOTO_TAG = "place-add-photo"
 
-/** The place sheet header's directions and share actions. */
+/** The place sheet header's expand, directions, save and share actions. */
+const val PLACE_FULL_SCREEN_TAG = "place-full-screen"
 const val PLACE_DIRECTIONS_TAG = "place-directions"
+const val PLACE_WATCH_TAG = "place-watch"
 const val PLACE_SHARE_TAG = "place-share"
 
 /** The place sheet header's overflow action. */
@@ -108,6 +109,7 @@ fun PlaceSheet(
     onDismiss: () -> Unit,
     onDeletePhoto: ((PlacePhoto) -> Unit)? = null,
     previewMap: (@Composable () -> Unit)? = null,
+    onOpenFullScreen: (() -> Unit)? = null,
     addingPhoto: Boolean = false,
     /**
      * A transient confirmation shown under the header after the share action
@@ -134,6 +136,7 @@ fun PlaceSheet(
             onAction = onAction,
             onDeletePhoto = onDeletePhoto,
             previewMap = previewMap,
+            onOpenFullScreen = onOpenFullScreen,
             showHeader = true,
             addingPhoto = addingPhoto,
             shareConfirmation = shareConfirmation,
@@ -158,6 +161,8 @@ fun PlaceDetails(
     onAction: (PlaceAction) -> Unit,
     onDeletePhoto: ((PlacePhoto) -> Unit)? = null,
     previewMap: (@Composable () -> Unit)? = null,
+    /** Opens the place as its own screen; null draws no expand action. */
+    onOpenFullScreen: (() -> Unit)? = null,
     showHeader: Boolean = true,
     /** Whether a photo upload is running, so the add affordance is busy. */
     addingPhoto: Boolean = false,
@@ -174,6 +179,9 @@ fun PlaceDetails(
      * dropdown opens at the sheet's edge rather than under its button.
      */
     overflowInline: Boolean = false,
+    /** Whether the body scrolls itself; the standalone screen supplies its own scroll in compact layouts. */
+    scrollable: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     var overflowExpanded by remember { mutableStateOf(false) }
     var shareConfirmed by remember { mutableStateOf(false) }
@@ -187,9 +195,9 @@ fun PlaceDetails(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(bottom = 32.dp),
     ) {
         if (showHeader) {
@@ -204,8 +212,19 @@ fun PlaceDetails(
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.weight(1f),
                 )
-                // Directions and share are the two actions worth a toolbar tap;
-                // the rest stay in the overflow menu.
+                if (onOpenFullScreen != null) {
+                    IconButton(
+                        onClick = onOpenFullScreen,
+                        modifier = Modifier.testTag(PLACE_FULL_SCREEN_TAG),
+                    ) {
+                        MaterialSymbol(
+                            glyph = "open_in_full",
+                            contentDescription = strings.openFullScreen,
+                        )
+                    }
+                }
+                // Directions, save and share are the actions worth a toolbar
+                // tap; the rest stay in the overflow menu.
                 IconButton(
                     onClick = { onAction(PlaceAction.Directions) },
                     modifier = Modifier.testTag(PLACE_DIRECTIONS_TAG),
@@ -213,6 +232,15 @@ fun PlaceDetails(
                     MaterialSymbol(
                         glyph = "directions",
                         contentDescription = strings.directions,
+                    )
+                }
+                IconButton(
+                    onClick = { onAction(PlaceAction.ToggleBookmark) },
+                    modifier = Modifier.testTag(PLACE_WATCH_TAG),
+                ) {
+                    MaterialSymbol(
+                        glyph = if (bookmarked) "bookmark_remove" else "bookmark_add",
+                        contentDescription = if (bookmarked) strings.unwatch else strings.watch,
                     )
                 }
                 IconButton(
@@ -377,10 +405,10 @@ fun PlaceDetails(
             onStart = { onAction(PlaceAction.Boost) },
             startGlyph = "rocket_launch",
             startTag = PLACE_BOOST_TAG,
-            endLabel = if (bookmarked) strings.unwatch else strings.watch,
-            onEnd = { onAction(PlaceAction.ToggleBookmark) },
-            endGlyph = if (bookmarked) "bookmark_remove" else "bookmark_add",
-            endTag = PLACE_WATCH_TAG,
+            endLabel = strings.comment,
+            onEnd = { onAction(PlaceAction.AddComment) },
+            endGlyph = "comment",
+            endTag = PLACE_ADD_COMMENT_TAG,
             bottomPadding = 0.dp,
         )
 
@@ -481,15 +509,6 @@ fun PlaceDetails(
             comments.forEach { CommentRow(item = it) }
         }
 
-        OutlinedButton(
-            onClick = { onAction(PlaceAction.AddComment) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .testTag(PLACE_ADD_COMMENT_TAG),
-        ) {
-            Text(text = strings.addComment)
-        }
     }
 }
 

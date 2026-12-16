@@ -366,6 +366,10 @@ internal fun MapRoute(
             onSelectedPlaceIdChange(null)
             currentOpenPlaceId = null
         },
+        onOpenPlaceFullScreen = { place ->
+            onSelectedPlaceIdChange(null)
+            onNavigate(AppRoute.Place(place.id, place.getLocalizedName()))
+        },
         onPlaceAction = { place, action ->
             when (action) {
                 PlaceAction.Directions -> platform.openDirections(place.lat, place.lon)

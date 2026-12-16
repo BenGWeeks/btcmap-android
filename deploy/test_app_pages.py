@@ -9,6 +9,12 @@ EVENT = {
     "ends_at": "2027-01-17T06:00:00-05:00",
 }
 
+PLACE = {
+    "id": 20423,
+    "name": "Chit Hole Phuket Brewery",
+    "description": "Craft brewery and bar accepting bitcoin.",
+}
+
 SHELL = """<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -29,6 +35,17 @@ class EventTitleTest(unittest.TestCase):
 
     def test_falls_back_when_the_name_is_blank(self):
         self.assertEqual("Bitcoin event - BTC Map", app_pages.event_title({"name": "  "}))
+
+
+class PlaceTitleTest(unittest.TestCase):
+    def test_names_the_place_and_the_app(self):
+        self.assertEqual(
+            "Chit Hole Phuket Brewery - BTC Map",
+            app_pages.place_title(PLACE),
+        )
+
+    def test_falls_back_when_the_name_is_blank(self):
+        self.assertEqual("Bitcoin place - BTC Map", app_pages.place_title({"name": "  "}))
 
 
 class PageHeadTest(unittest.TestCase):
@@ -100,6 +117,46 @@ class PageHeadTest(unittest.TestCase):
         self.assertIn("Meet at Taste Bar tonight", head)
         self.assertNotIn("](https://example.com/t)", head)
 
+    def test_place_head_describes_the_place_and_points_at_its_image(self):
+        head = app_pages.place_head(PLACE, 20423)
+
+        self.assertIn(
+            '<meta property="og:title" content="Chit Hole Phuket Brewery - BTC Map">',
+            head,
+        )
+        self.assertIn(
+            '<meta name="description" content="Craft brewery and bar accepting bitcoin.">',
+            head,
+        )
+        self.assertIn(
+            '<meta property="og:image" content="https://api.btcmap.org/v4/places/20423/og">',
+            head,
+        )
+        self.assertIn(
+            '<link rel="canonical" href="https://app.btcmap.org/merchant/20423">',
+            head,
+        )
+        self.assertIn(
+            '<meta property="og:url" content="https://app.btcmap.org/merchant/20423">',
+            head,
+        )
+
+    def test_place_head_falls_back_when_the_api_has_no_description(self):
+        head = app_pages.place_head({"name": "Corner Cafe"}, 42)
+
+        self.assertIn(
+            '<meta name="description" content="Find places to spend sats wherever you are.">',
+            head,
+        )
+
+    def test_escapes_the_place_name(self):
+        head = app_pages.place_head({"name": 'Kiosk "87" <Berlin>'}, 7)
+
+        self.assertIn(
+            '<meta property="og:title" content="Kiosk &quot;87&quot; &lt;Berlin&gt; - BTC Map">',
+            head,
+        )
+
 
 class RenderTest(unittest.TestCase):
     def test_replaces_the_title_and_inserts_the_tags(self):
@@ -129,6 +186,16 @@ class EventPathTest(unittest.TestCase):
     def test_does_not_match_other_paths(self):
         for path in ("/", "/events", "/events/abc", "/events/1/extra", "/merchant/1"):
             self.assertIsNone(app_pages.EVENT_PATH.match(path), path)
+
+
+class PlacePathTest(unittest.TestCase):
+    def test_matches_a_trailing_slash(self):
+        self.assertEqual("20423", app_pages.PLACE_PATH.match("/merchant/20423").group(1))
+        self.assertEqual("20423", app_pages.PLACE_PATH.match("/merchant/20423/").group(1))
+
+    def test_does_not_match_other_paths(self):
+        for path in ("/", "/merchant", "/merchant/abc", "/merchant/1/extra", "/events/1"):
+            self.assertIsNone(app_pages.PLACE_PATH.match(path), path)
 
 
 if __name__ == "__main__":

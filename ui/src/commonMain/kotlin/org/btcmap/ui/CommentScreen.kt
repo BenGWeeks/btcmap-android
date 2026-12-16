@@ -54,7 +54,7 @@ fun CommentScreen(
     onPay: (bolt11: String) -> Unit,
     onCopy: (bolt11: String) -> Unit,
     onBack: () -> Unit,
-    onPosted: () -> Unit = {},
+    onPosted: suspend () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val flow = remember(api, placeId) {

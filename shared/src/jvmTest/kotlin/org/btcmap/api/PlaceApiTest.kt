@@ -149,6 +149,21 @@ class PlaceApiTest : ApiTestBase() {
     }
 
     @Test
+    fun getPlace_requestsAllFieldsAndParsesPlace() = runTest {
+        enqueueJson(FULL_PLACE_ARRAY.trim().removePrefix("[").removeSuffix("]").trim())
+
+        val place = api().getPlace(42)
+
+        val request = takeRequest()
+        Assert.assertEquals("GET", request.method)
+        Assert.assertEquals("/v4/places/42", request.url.encodedPath)
+        Assert.assertTrue(request.url.queryParameter("fields")!!.contains("localized_name"))
+        Assert.assertEquals(42L, place.id)
+        Assert.assertEquals("Cafe", place.name)
+        Assert.assertEquals("cafe", place.icon)
+    }
+
+    @Test
     fun getPlaceCoordinates_parsesLatLon() = runTest {
         enqueueJson("""{"id":5,"lat":47.55,"lon":8.72}""")
 

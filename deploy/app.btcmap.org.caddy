@@ -10,11 +10,11 @@
     # opened from a link, and a place selected by one.
     @deepLink path /events/* /merchant/* /event/*
 
-    # Event pages carry their OpenGraph tags in the HTML, which social scrapers
-    # read without running the app. The renderer serves the same shell with the
-    # event's tags filled in.
-    @eventPage path_regexp ^/events?/[0-9]+/?$
-    handle @eventPage {
+    # Event and place pages carry their OpenGraph tags in the HTML, which
+    # social scrapers read without running the app. The renderer serves the
+    # same shell with the page's tags filled in.
+    @detailPage path_regexp ^/(events?|merchant)/[0-9]+/?$
+    handle @detailPage {
         reverse_proxy 127.0.0.1:8765
     }
 

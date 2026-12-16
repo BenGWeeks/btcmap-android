@@ -28,7 +28,8 @@ import org.maplibre.spatialk.geojson.Position
 /**
  * The place's own preview map, non-interactive, ported from the `MapView` at the
  * top of `place_fragment.xml`. It shows the place's marker with the same bitmap
- * the main map draws.
+ * the main map draws, and drops MapLibre's logo and attribution pill because the
+ * main map carries the attribution.
  */
 @Composable
 fun PlacePreviewMap(
@@ -96,6 +97,10 @@ fun PlacePreviewMap(
         state = state,
         interactions = MapInteractions.None,
         uiOptions = MapUiOptions.None,
+        // The place preview is a detail view, not the main map: drop the
+        // MapLibre logo and expanding attribution pill. `overlay` is what
+        // removes them, not `MapUiOptions`.
+        overlay = {},
     )
 }
 

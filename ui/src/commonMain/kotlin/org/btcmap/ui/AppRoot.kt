@@ -276,8 +276,15 @@ fun AppRoot(
                     onCopy = { platform.copyBolt11(labels.commentPaymentRequest, it) },
                     onBack = back,
                     onPosted = {
-                        platform.showMessage(labels.addComment.posted)
-                        back()
+                        // The invoice poll publishes the comment server-side
+                        // before returning, so pull it into the local cache
+                        // before returning to the place screen.
+                        try {
+                            services.syncController.syncComments()
+                        } finally {
+                            platform.showMessage(labels.addComment.posted)
+                            back()
+                        }
                     },
                 )
             }

@@ -73,6 +73,14 @@ suspend fun Api.getPlaces(updatedSince: Instant?, limit: Long): List<GetPlacesIt
     return call(HttpMethod.Get, url) { it.toGetPlacesItems() }
 }
 
+suspend fun Api.getPlace(id: Long): GetPlacesItem {
+    val url = buildUrl("v4", "places", "$id") {
+        parameters.append("fields", placeFields.joinToString(separator = ","))
+    }
+
+    return call(HttpMethod.Get, url) { it.toJsonObject().toGetPlacesItem() }
+}
+
 suspend fun Api.getPlaceCoordinates(id: Long): PlaceCoordinates {
     val url = buildUrl("v4", "places", "$id") {
         parameters.append("fields", "lat,lon")
