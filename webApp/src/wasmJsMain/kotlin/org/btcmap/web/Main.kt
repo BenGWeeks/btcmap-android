@@ -93,6 +93,31 @@ private external fun jsPushPath(path: String)
 @JsFun("(path) => { window.history.replaceState(window.history.state, '', path); }")
 private external fun jsReplacePath(path: String)
 
+/**
+ * Compose renders into a canvas inside an open shadow root and sets an inline
+ * `touch-action: pan-y pinch-zoom` on it, which the shell's `canvas` rule
+ * cannot reach across the shadow boundary. iOS Safari ignores root-level
+ * `touch-action` for page pinch, so without this the browser takes a
+ * two-finger gesture and cancels the map's pointer stream instead of letting
+ * MapLibre zoom. Lock every canvas, including shadow-root ones, to
+ * `touch-action: none`.
+ */
+@JsFun(
+    """() => {
+        const lock = (root) => {
+            for (const el of root.querySelectorAll("*")) {
+                if (el.tagName === "CANVAS") {
+                    el.style.setProperty("touch-action", "none", "important");
+                }
+                if (el.shadowRoot) lock(el.shadowRoot);
+            }
+        };
+        const app = document.getElementById("app");
+        if (app) lock(app);
+    }""",
+)
+private external fun lockCanvasTouchAction()
+
 /** The snapshot at [name], fetched from the same CDN origin as the app shell. */
 private suspend fun bundleSource(http: HttpClient, name: String): Source {
     val base = document.baseURI.substringBeforeLast('/')
@@ -119,6 +144,7 @@ private fun WebApp() {
         // composed frame so the blank canvas is never visible, and mark the app
         // as started so the shell does not show its "taking too long" message.
         withFrameNanos { }
+        lockCanvasTouchAction()
         document.documentElement?.setAttribute("data-app-ready", "true")
         document.getElementById("startup")?.remove()
     }

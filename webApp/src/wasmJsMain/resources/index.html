@@ -38,6 +38,9 @@
             display: block;
             touch-action: none;
         }
+        /* Compose's own canvas lives in a shadow root and is locked to
+           touch-action: none from Main.kt, where the shadow boundary can be
+           crossed. */
 
         /* ComposeViewport empties its container, so it gets its own element and
            the startup screen stays a sibling that survives until painted. */
@@ -125,8 +128,152 @@
 <script>
     // iOS Safari ignores user-scalable=no and zooms the page on a pinch. The
     // map handles the gesture itself, so suppress Safari's non-standard ones.
+    // The Compose canvas itself is locked to touch-action: none in Main.kt.
     for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
         document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+    }
+</script>
+<script>
+    // Android Chrome batches high-rate touch samples into one pointermove with
+    // up to a hundred coalesced events. Compose replays every sample
+    // synchronously and each replay drives a map pan/render, so a swipe grows
+    // into hundreds of map updates in one task and the page stops responding.
+    // Keep only the latest sample; the browser already coalesces per frame,
+    // which is all the map needs.
+    if (window.PointerEvent && PointerEvent.prototype.getCoalescedEvents) {
+        var getCoalescedEvents = PointerEvent.prototype.getCoalescedEvents;
+        PointerEvent.prototype.getCoalescedEvents = function () {
+            var events = getCoalescedEvents.call(this);
+            return events.length > 1 ? [this] : events;
+        };
+    }
+</script>
+<script>
+    // Android Chrome can deliver pointermove events for every raw touchscreen
+    // sample (over 200 a second with two fingers). Each one reaches the map's
+    // pinch/pan handler and triggers a camera update and render, which starves
+    // the frame loop and makes pinch zoom crawl. Queue touch moves and replay at
+    // most one pointer per animation frame, so the map gets one update per
+    // frame, alternating between fingers for a pinch. Pointerdown/up stay live.
+    if (window.PointerEvent && window.requestAnimationFrame) {
+        (function () {
+            var pointers = new Map();
+            var order = [];
+            var frame = 0;
+            var lastIndex = -1;
+            var synthetic = new WeakSet();
+
+            function snapshot(event) {
+                return {
+                    clientX: event.clientX,
+                    clientY: event.clientY,
+                    screenX: event.screenX,
+                    screenY: event.screenY,
+                    pressure: event.pressure,
+                    width: event.width,
+                    height: event.height,
+                    buttons: event.buttons,
+                    pointerType: event.pointerType,
+                    isPrimary: event.isPrimary,
+                    target: event.composedPath ? event.composedPath()[0] : event.target,
+                    dirty: true
+                };
+            }
+
+            function send(record, id) {
+                var target = record.target;
+                if (!target || !target.isConnected) return;
+                var event = new PointerEvent("pointermove", {
+                    pointerId: id,
+                    pointerType: record.pointerType || "touch",
+                    isPrimary: record.isPrimary,
+                    clientX: record.clientX,
+                    clientY: record.clientY,
+                    screenX: record.screenX,
+                    screenY: record.screenY,
+                    pressure: record.pressure,
+                    width: record.width,
+                    height: record.height,
+                    buttons: record.buttons,
+                    button: -1,
+                    bubbles: true,
+                    cancelable: true,
+                    composed: true,
+                    view: window
+                });
+                synthetic.add(event);
+                target.dispatchEvent(event);
+            }
+
+            function schedule() {
+                if (!frame) frame = requestAnimationFrame(flush);
+            }
+
+            function flush() {
+                frame = 0;
+                if (order.length > 0) {
+                    for (var n = 0; n < order.length; n++) {
+                        var index = (lastIndex + 1 + n) % order.length;
+                        var id = order[index];
+                        var record = pointers.get(id);
+                        if (!record || !record.dirty) continue;
+                        record.dirty = false;
+                        lastIndex = index;
+                        send(record, id);
+                        break;
+                    }
+                }
+                for (var record of pointers.values()) {
+                    if (record.dirty) {
+                        schedule();
+                        break;
+                    }
+                }
+            }
+
+            window.addEventListener("pointerdown", function (event) {
+                if (event.pointerType !== "touch" || synthetic.has(event)) return;
+                var record = snapshot(event);
+                record.dirty = false;
+                if (!pointers.has(event.pointerId)) order.push(event.pointerId);
+                pointers.set(event.pointerId, record);
+            }, true);
+
+            window.addEventListener("pointermove", function (event) {
+                if (event.pointerType !== "touch" || synthetic.has(event)) return;
+                var record = pointers.get(event.pointerId);
+                if (!record) return;
+                event.stopImmediatePropagation();
+                Object.assign(record, snapshot(event));
+                schedule();
+            }, true);
+
+            window.addEventListener("pointerup", function (event) {
+                if (event.pointerType !== "touch" || synthetic.has(event)) return;
+                var record = pointers.get(event.pointerId);
+                if (!record) return;
+                if (record.dirty) {
+                    record.dirty = false;
+                    send(record, event.pointerId);
+                }
+                pointers.delete(event.pointerId);
+                var index = order.indexOf(event.pointerId);
+                if (index >= 0) {
+                    order.splice(index, 1);
+                    if (index <= lastIndex) lastIndex--;
+                }
+            }, true);
+
+            window.addEventListener("pointercancel", function (event) {
+                if (event.pointerType !== "touch" || synthetic.has(event)) return;
+                pointers.delete(event.pointerId);
+                var index = order.indexOf(event.pointerId);
+                if (index >= 0) {
+                    order.splice(index, 1);
+                    if (index <= lastIndex) lastIndex--;
+                }
+            }, true);
+        })();
     }
 </script>
 <script>

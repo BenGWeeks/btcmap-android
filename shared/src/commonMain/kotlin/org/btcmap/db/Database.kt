@@ -1,6 +1,11 @@
 package org.btcmap.db
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.execSQL
@@ -14,7 +19,6 @@ import org.btcmap.db.table.place.PlaceQueries
 import org.btcmap.db.table.preference.PreferenceQueries
 import org.btcmap.db.table.user.UserStore
 import org.btcmap.io.platformFileSystem
-import org.btcmap.platform.PlatformLock
 
 class Database(driver: SQLiteDriver, val path: String) {
     companion object {
@@ -105,12 +109,12 @@ class Database(driver: SQLiteDriver, val path: String) {
         private set
 
     /**
-     * Guards [transaction] against reentrancy on the calling thread. It is a
-     * dedicated lock rather than the connection's, so an open statement on the
-     * same thread (which holds the connection lock) does not look like a nested
-     * transaction.
+     * Serializes [transaction]s across coroutines. On the browser a transaction
+     * suspends while the worker executes its statements, so a thread-bound lock
+     * cannot protect it: another coroutine on the same thread would either
+     * interleave with the open transaction or be mistaken for a nested call.
      */
-    private val transactionLock = PlatformLock()
+    private val transactionMutex = Mutex()
 
     /** Serializes opening the connection so two concurrent callers cannot race. */
     private val connectMutex = kotlinx.coroutines.sync.Mutex()
@@ -574,20 +578,26 @@ class Database(driver: SQLiteDriver, val path: String) {
      * The connection's serialization lock is held for the whole block (see
      * [LockingSQLiteConnection.transaction]), so no other statement — on this or
      * any other thread — can interleave with the transaction. Concurrent
-     * transactions from different threads are therefore serialized instead of
+     * transactions from different coroutines are therefore serialized instead of
      * racing for the connection.
      *
-     * Nesting is not supported: a second [transaction] on the same thread throws
-     * instead of silently reusing the outer transaction.
+     * Nesting is not supported: a second [transaction] in the same coroutine
+     * throws instead of silently reusing the outer transaction.
      */
     suspend fun transaction(block: suspend () -> Unit) {
-        check(!transactionLock.isHeldByCurrentThread()) { "Database.transaction cannot be nested" }
-        transactionLock.lock()
-        try {
-            withTransaction(conn, block)
-        } finally {
-            transactionLock.unlock()
+        check(currentCoroutineContext()[TransactionMarker] == null) {
+            "Database.transaction cannot be nested"
         }
+        transactionMutex.withLock {
+            withContext(TransactionMarker()) {
+                withTransaction(conn, block)
+            }
+        }
+    }
+
+    private class TransactionMarker :
+        AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<TransactionMarker>
     }
 
     /** Closes the underlying connection. The app holds one for the process. */

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Keep mobile web map gestures responsive: Android Chrome can batch a swipe into one pointermove with a hundred coalesced samples, or deliver 200+ pointermove events a second during a two-finger pinch, and Compose replays each sample as a map pan/zoom and render; the web shell now keeps only the latest coalesced sample and queues touch moves to replay at most one pointer per animation frame, alternating fingers during a pinch
+- Serialize `Database.transaction` with a coroutine-aware mutex and per-coroutine nesting guard: on the browser a transaction suspends while the SQLite worker runs it, and the old thread-depth lock mistook another coroutine on the same thread for a nested transaction and threw `Database.transaction cannot be nested` during camera saves, sync or seeding
+- Fix two-finger map zoom on mobile web: Compose renders into a canvas inside a shadow root with an inline `touch-action: pan-y pinch-zoom` that the page stylesheet could not reach, so on iOS Safari the browser claimed the pinch and cancelled the map's pointer stream; the web host now locks every canvas to `touch-action: none` so pinch and pan reach MapLibre
+
 - Strip pasted line breaks from the single-line sign-in, sign-up and change-password fields: the Compose web text field kept a trailing newline that a browser `<input>` (such as the Event Admin login) drops, so a password copied from a terminal password manager signed in there but produced "Invalid credentials" in the app (`/` and other password characters were not the cause)
 
 - Fix REST sign-in for passwords outside printable ASCII: `POST /v4/users/{username}/tokens` now accepts the password in its JSON body, so the client sends every password through that REST endpoint instead of an `Authorization: Bearer <password>` header that a browser's `fetch` rejects for non-ISO-8859-1 characters and the API cannot parse for non-ASCII bytes; the API keeps accepting the legacy header for older clients, and its request logger now redacts password fields (`password`, `old_password`, `new_password`) from stored JSON bodies

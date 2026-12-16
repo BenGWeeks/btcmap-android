@@ -37,10 +37,11 @@
     }
     header @immutable Cache-Control "public, max-age=31536000, immutable"
 
-    # The loader, database worker and SQLite wasm keep stable names; let the
-    # edge hold them briefly and purge them on deploy.
+    # The loader, database worker and SQLite wasm keep stable names, so a
+    # browser cache longer than the deploy gap can mix an old loader or worker
+    # with a new shell and wasm binary. Revalidate them on every load instead.
     @scripts path *.js *.mjs /sqlite3.wasm
-    header @scripts Cache-Control "public, max-age=300"
+    header @scripts Cache-Control "no-cache"
 
     # The offline snapshots change only when they are rebound; a fresh install
     # fetches them once and the delta sync covers anything newer.
