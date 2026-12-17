@@ -229,6 +229,46 @@ class SettingsPageTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun manageCommentsRow_isShownToAreaManagersAndOpensTheScreen() {
+        signIn(roles = listOf("area_manager"))
+        var opened = false
+        runComposeUiTest {
+            setContent {
+                SettingsPage(
+                    settings,
+                    db,
+                    TEST_SETTINGS_PAGE_LABELS,
+                    onOpenAccount = {},
+                    onOpenColors = {},
+                    onOpenDbStats = {},
+                    onOpenManageComments = { opened = true },
+                )
+            }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Click to see your profile").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNode(hasScrollAction()).performScrollToNode(hasText("Manage comments"))
+            onNodeWithText("Manage comments").performClick()
+        }
+        assertTrue(opened)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun manageCommentsRow_isHiddenFromRegularUsers() {
+        signIn(roles = listOf("user"))
+        runComposeUiTest {
+            setContent { SettingsPage(settings, db, TEST_SETTINGS_PAGE_LABELS, onOpenAccount = {}, onOpenColors = {}, onOpenDbStats = {}) }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Click to see your profile").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNode(hasScrollAction()).performScrollToNode(hasText("Image cache"))
+            onAllNodesWithText("Manage comments").assertCountEquals(0)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun managePlaceImagesRow_isShownToAdminsAndOpensTheScreen() {
         signIn(roles = listOf("admin"))
         var opened = false

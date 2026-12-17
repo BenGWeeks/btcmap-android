@@ -1,9 +1,14 @@
 package org.btcmap.comment
 
 import kotlin.time.Instant
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import org.btcmap.db.table.comment.Comment
 import org.btcmap.platform.currentLanguage
+import org.btcmap.util.rethrowIfCancellation
 
 /** Formats a comment's created instant for display. */
 fun interface CommentDateFormatter {
@@ -29,12 +34,70 @@ expect fun commentDateFormatter(
  * the device zone before formatting; otherwise a comment posted late in the day
  * could be shown with the previous day's date.
  */
-fun Comment.toAdapterItem(formatter: CommentDateFormatter): CommentsAdapterItem =
+fun Comment.toAdapterItem(
+    formatter: CommentDateFormatter,
+    authorName: String? = null,
+): CommentsAdapterItem =
     CommentsAdapterItem(
         id = id,
         comment = comment,
         localizedDate = formatter.format(createdAt),
+        authorId = authorId,
+        authorName = authorName,
     )
+
+/**
+ * Maps a place's comments to list items immediately, leaving the public
+ * author names unresolved so callers can render the comments while the names
+ * are fetched.
+ */
+fun List<Comment>.toAdapterItems(
+    formatter: CommentDateFormatter,
+): List<CommentsAdapterItem> = map { it.toAdapterItem(formatter) }
+
+/**
+ * Resolves the public usernames for each distinct [Comment.authorId] and
+ * reports every resolved name through [onResolved] as soon as it arrives.
+ *
+ * Lookups run concurrently so one slow author does not hold up the others.
+ * Failures are ignored so the comment still renders, while coroutine
+ * cancellation propagates.
+ */
+suspend fun List<Comment>.resolveAuthorNames(
+    loadAuthorName: suspend (Long) -> String?,
+    onResolved: suspend (authorId: Long, name: String) -> Unit,
+): Unit = coroutineScope {
+    val authorIds = mapNotNull { it.authorId }.distinct()
+    if (authorIds.isEmpty()) return@coroutineScope
+
+    val resolved = Channel<Pair<Long, String>>(Channel.UNLIMITED)
+    val lookups = authorIds.map { id ->
+        launch {
+            val name = try {
+                loadAuthorName(id)
+            } catch (t: Throwable) {
+                t.rethrowIfCancellation()
+                null
+            }
+            if (!name.isNullOrBlank()) resolved.send(id to name)
+        }
+    }
+    launch {
+        for ((id, name) in resolved) {
+            onResolved(id, name)
+        }
+    }
+    lookups.joinAll()
+    resolved.close()
+}
+
+/** Fills [name] into the list items whose public author is [authorId]. */
+fun List<CommentsAdapterItem>.withAuthorName(
+    authorId: Long,
+    name: String,
+): List<CommentsAdapterItem> = map { item ->
+    if (item.authorId == authorId) item.copy(authorName = name) else item
+}
 
 /**
  * Maps a stored comment to its list item.

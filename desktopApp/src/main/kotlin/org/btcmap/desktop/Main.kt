@@ -35,17 +35,24 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
@@ -65,20 +72,31 @@ import org.btcmap.api.getActivity
 import org.btcmap.api.getDashboard
 import org.btcmap.api.getPendingEvents
 import org.btcmap.api.revokeEvent
+import org.btcmap.api.deleteComment
 import org.btcmap.api.deleteEvent
 import org.btcmap.api.editEvent
 import org.btcmap.api.setEventStatus
 import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.getPlaceImages
+import org.btcmap.api.getPublicUser
 import org.btcmap.api.getRecentPlaceImages
+import org.btcmap.api.restoreComment
+import org.btcmap.api.searchComments
 import org.btcmap.api.placeImageUrl
 import org.btcmap.api.searchUsers
 import org.btcmap.api.updateUser
 import org.btcmap.feed.feedKey
 import org.btcmap.feed.iconGlyph
 import org.btcmap.map.MapAreasController
+import org.btcmap.comment.commentDateFormatter
+import org.btcmap.comment.resolveAuthorNames
+import org.btcmap.comment.toAdapterItems
+import org.btcmap.comment.withAuthorName
+import org.btcmap.place.btcmapUrl
 import org.btcmap.place.canDeletePlaceImage
+import org.btcmap.place.osmEditUrl as placeOsmEditUrl
+import org.btcmap.place.osmUrl as placeOsmUrl
 import org.btcmap.i18n.Strings
 import org.btcmap.platform.currentLocale
 import org.btcmap.ui.ActivityFeedRow
@@ -90,8 +108,11 @@ import org.btcmap.ui.ActivityFeedState
 import org.btcmap.ui.MaterialSymbol
 import org.btcmap.ui.map.AddLocationLabels
 import org.btcmap.ui.map.AreaPreviewMap
+import org.btcmap.ui.map.CommentMapPoint
+import org.btcmap.ui.map.CommentsMap
 import org.btcmap.ui.map.EventMiniMap
 import org.btcmap.ui.map.MapContextMenuLabels
+import org.btcmap.ui.map.PlacePreviewMap
 import org.btcmap.ui.map.MarkerKind
 import org.btcmap.ui.map.MapLibreOfflinePacks
 import org.btcmap.ui.map.OfflinePacks
@@ -101,6 +122,7 @@ import org.btcmap.ui.map.visibleMarkerKinds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -126,6 +148,7 @@ import org.btcmap.ui.PlaceAction
 import org.btcmap.ui.PLACE_PHOTO_FULL_SIZE
 import org.btcmap.ui.PLACE_PHOTO_THUMBNAIL_SIZE
 import org.btcmap.ui.PendingEventUi
+import org.btcmap.ui.PlaceDetails
 import org.btcmap.ui.PlacePhoto
 import org.btcmap.ui.toPlacePhoto
 import org.btcmap.api.apiHttpClient
@@ -169,7 +192,9 @@ import org.btcmap.settings.mapTiltEnabled
 import org.btcmap.settings.mapZoom
 import org.btcmap.settings.offlineDownloadStyleUrl
 import org.btcmap.settings.offlineStyleFamily
+import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.resource.MapResourceProvider
+import org.maplibre.spatialk.geojson.Position
 import org.btcmap.settings.showAttribution
 import org.btcmap.settings.verifiedFilterMinVerifiedAt
 import org.btcmap.sync.SyncState
@@ -193,6 +218,7 @@ import org.btcmap.ui.ColorsPage
 import org.btcmap.ui.ColorsPageLabels
 import org.btcmap.ui.CommentScreen
 import org.btcmap.ui.CommentScreenLabels
+import org.btcmap.ui.CONTENT_MAX_WIDTH
 import org.btcmap.ui.DEFAULT_NOTE_ICON
 import org.btcmap.ui.DbStatsPage
 import org.btcmap.ui.DbStatsPageLabels
@@ -207,6 +233,8 @@ import org.btcmap.ui.InvoicePaymentSection
 import org.btcmap.ui.InvoicePaymentSectionLabels
 import org.btcmap.ui.MapScreen
 import org.btcmap.ui.ManageAreasScreen
+import org.btcmap.ui.ManageCommentUi
+import org.btcmap.ui.ManageCommentsScreen
 import org.btcmap.ui.ManagePlaceImageUi
 import org.btcmap.ui.ManagePlaceImagesScreen
 import org.btcmap.ui.CallerRoles
@@ -265,6 +293,7 @@ import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.event.Event
 import org.btcmap.event.withoutEventWebsitePlaceholder
 import org.btcmap.db.table.place.Place
+import org.btcmap.db.table.place.toMarker
 import org.btcmap.i18n.getLocalizedDescription
 import org.btcmap.i18n.getLocalizedName
 import org.btcmap.map.toEventGeoJson
@@ -467,6 +496,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                     // The place the sheet is showing, and whether the account has
                     // it saved, which is what the sheet's Save row renders.
                     var selectedPlaceId by remember { mutableStateOf<Long?>(null) }
+                    var fullPlaceId by remember { mutableStateOf<Long?>(null) }
                     // The place and reason a report was opened with, if any.
                     var reportPlace by remember { mutableStateOf<Pair<Long, String>?>(null) }
                     var reportType by remember { mutableStateOf<String?>(null) }
@@ -700,6 +730,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             // under the header (a snackbar would sit behind it).
                             placeShareConfirmation = STRINGS["place_link_copied"],
                             placeOverflowInline = true,
+                            placeSheetActive = route == Route.Map,
                             noteSheetLabels = LABELS.noteSheet,
                             poiSheetLabels = LABELS.poiSheet,
                             onEditNote = { id, text ->
@@ -782,11 +813,18 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 // seen; do not reopen it when the map returns.
                                 feedPlaceId = null
                             },
+                            onOpenPlaceFullScreen = { place ->
+                                selectedPlaceId = null
+                                fullPlaceId = place.id
+                                nav.push(Route.Place)
+                            },
+                            loadCommentAuthor = { id -> api.getPublicUser(id).name },
                             onPlaceAction = { place, action ->
                                 when (action) {
                                     // Verify and Report are the same form, one
                                     // with the reason already chosen.
                                     PlaceAction.Verify, PlaceAction.Report -> {
+                                        selectedPlaceId = null
                                         if (settings.authorized) {
                                             reportPlace = place.id to place.name.orEmpty()
                                             reportType = if (action == PlaceAction.Verify) {
@@ -809,6 +847,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                                 bookmarked = SavedItems.isPlaceSaved(db, place.id)
                                             }
                                         } else {
+                                            selectedPlaceId = null
                                             nav.push(Route.Account)
                                         }
                                     }
@@ -817,11 +856,13 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     // payment screens; no session is needed, the
                                     // Lightning payment is the gate.
                                     PlaceAction.Boost -> {
+                                        selectedPlaceId = null
                                         paymentPlace = place.id to place.name.orEmpty()
                                         nav.push(Route.Boost)
                                     }
 
                                     PlaceAction.AddComment -> {
+                                        selectedPlaceId = null
                                         paymentPlace = place.id to place.name.orEmpty()
                                         nav.push(Route.AddComment)
                                     }
@@ -831,6 +872,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     // the link-only handlePlaceAction.
                                     PlaceAction.AddPhoto -> {
                                         if (!settings.authorized) {
+                                            selectedPlaceId = null
                                             nav.push(Route.Account)
                                         } else {
                                             // Mark busy before launching so the
@@ -1275,6 +1317,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 onOpenDbStats = { nav.push(Route.DbStats) },
                                 onOpenManageUsers = { nav.push(Route.ManageUsers) },
                                 onOpenManageAreas = { nav.push(Route.ManageAreas) },
+                                onOpenManageComments = { nav.push(Route.ManageComments) },
                                 onOpenManagePlaceImages = { nav.push(Route.ManagePlaceImages) },
                             )
                         }
@@ -1365,6 +1408,62 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     geofence = geofence,
                                 )
                             }
+                        }
+
+                        Route.ManageComments -> ScreenPage(
+                            title = LABELS.manageCommentsTitle,
+                            onBack = { nav.pop() },
+                        ) {
+                            val commentsLabels = LABELS.manageComments
+                            ManageCommentsScreen(
+                                labels = commentsLabels,
+                                load = { offset, limit ->
+                                    withContext(ioDispatcher) {
+                                        api.searchComments(
+                                            includeDeleted = true,
+                                            limit = limit,
+                                            offset = offset,
+                                        ).map { comment ->
+                                            val place = db.place.selectById(comment.placeId)
+                                            ManageCommentUi(
+                                                id = comment.id,
+                                                placeId = comment.placeId,
+                                                placeName = place?.getLocalizedName()
+                                                    ?: commentsLabels.unknownPlace(comment.placeId),
+                                                text = comment.comment,
+                                                createdAt = comment.createdAt,
+                                                deleted = comment.deletedAt != null,
+                                                placeMarker = place?.toMarker(),
+                                            )
+                                        }
+                                    }
+                                },
+                                delete = { comment -> api.deleteComment(comment.id) },
+                                restore = { comment -> api.restoreComment(comment.id) },
+                                overviewMap = { comments, fitComments, selectedId, onSelect, onDeselect, mapModifier ->
+                                    CommentsMap(
+                                        points = comments.mapNotNull { comment ->
+                                            comment.placeMarker?.let { CommentMapPoint(comment.id, it) }
+                                        },
+                                        fitPoints = fitComments.mapNotNull { comment ->
+                                            comment.placeMarker?.let { CommentMapPoint(comment.id, it) }
+                                        },
+                                        selectedId = selectedId,
+                                        styleUrl = HOSTED_STYLE_URL,
+                                        styleJson = styleJson,
+                                        palette = markerPalette(settings),
+                                        onSelect = onSelect,
+                                        onDeselect = onDeselect,
+                                        fallbackCamera = CameraPosition(
+                                            center = Position(settings.mapCenterLon, settings.mapCenterLat),
+                                            zoom = settings.mapZoom,
+                                            bearing = settings.mapBearing,
+                                            pitch = settings.mapTilt,
+                                        ),
+                                        modifier = mapModifier,
+                                    )
+                                },
+                            )
                         }
 
                         Route.ManagePlaceImages -> ScreenPage(
@@ -1649,6 +1748,45 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
 
                         // An event opened from an area row or an event search
                         // result: its own map, dates and website.
+                        Route.Place -> {
+                            val placeId = fullPlaceId
+                            if (placeId == null) {
+                                LaunchedEffect(Unit) { nav.pop() }
+                            } else {
+                                DesktopPlaceScreen(
+                                    placeId = placeId,
+                                    api = api,
+                                    db = db,
+                                    settings = settings,
+                                    syncManager = syncManager,
+                                    styleUrl = HOSTED_STYLE_URL,
+                                    styleJson = styleJson,
+                                    iconFont = iconFont,
+                                    pickPhotos = placePhotoPicker(window),
+                                    onBack = { nav.pop() },
+                                    onShowAuth = { nav.push(Route.Account) },
+                                    onVerify = { place ->
+                                        reportPlace = place.id to place.name.orEmpty()
+                                        reportType = "verified"
+                                        nav.push(Route.Report)
+                                    },
+                                    onReport = { place ->
+                                        reportPlace = place.id to place.name.orEmpty()
+                                        reportType = null
+                                        nav.push(Route.Report)
+                                    },
+                                    onBoost = { place ->
+                                        paymentPlace = place.id to place.name.orEmpty()
+                                        nav.push(Route.Boost)
+                                    },
+                                    onAddComment = { place ->
+                                        paymentPlace = place.id to place.name.orEmpty()
+                                        nav.push(Route.AddComment)
+                                    },
+                                )
+                            }
+                        }
+
                         Route.Event -> {
                             val event = selectedEvent
                             if (event == null) {
@@ -1928,6 +2066,348 @@ private fun StartupScreen(error: String?) {
 }
 
 /**
+ * The full-screen place view: the shared [PlaceDetails] body beside the place's
+ * preview map on a wide window, under the standard top bar with the directions,
+ * save, share and overflow actions.
+ */
+@Composable
+private fun DesktopPlaceScreen(
+    placeId: Long,
+    api: Api,
+    db: Database,
+    settings: Settings,
+    syncManager: SyncManager,
+    styleUrl: String,
+    styleJson: String?,
+    iconFont: FontFamily?,
+    pickPhotos: suspend () -> List<ByteArray>,
+    onBack: () -> Unit,
+    onShowAuth: () -> Unit,
+    onVerify: (Place) -> Unit,
+    onReport: (Place) -> Unit,
+    onBoost: (Place) -> Unit,
+    onAddComment: (Place) -> Unit,
+) {
+    var place by remember(placeId) { mutableStateOf<Place?>(null) }
+    var comments by remember(placeId) { mutableStateOf<List<org.btcmap.comment.CommentsAdapterItem>>(emptyList()) }
+    var photos by remember(placeId) { mutableStateOf<List<PlacePhoto>>(emptyList()) }
+    var bookmarked by remember(placeId) { mutableStateOf(false) }
+    var addingPhoto by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableStateOf(0) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    suspend fun loadPhotos(): List<PlacePhoto> = try {
+        withContext(ioDispatcher) {
+            val user = db.user.select()
+            api.getPlaceImages(placeId).map {
+                api.toPlacePhoto(it, canDelete = user?.canDeletePlaceImage(it) ?: false)
+            }
+        }
+    } catch (t: Throwable) {
+        t.rethrowIfCancellation()
+        emptyList()
+    }
+
+    LaunchedEffect(placeId, reloadKey) {
+        val loaded = withContext(ioDispatcher) { db.place.selectById(placeId) }
+            ?: return@LaunchedEffect
+        place = loaded
+        val storedComments = withContext(ioDispatcher) {
+            db.comment.selectByPlaceId(loaded.id)
+        }
+        comments = storedComments.toAdapterItems(commentDateFormatter())
+        launch {
+            storedComments.resolveAuthorNames(
+                loadAuthorName = { id -> api.getPublicUser(id).name },
+            ) { id, name ->
+                comments = comments.withAuthorName(id, name)
+            }
+        }
+        photos = loadPhotos()
+        bookmarked = SavedItems.isPlaceSaved(db, loaded.id)
+    }
+
+    LaunchedEffect(placeId) {
+        syncManager.events.collect { event ->
+            if (event == SyncEvent.PlacesChanged || event == SyncEvent.CommentsChanged) {
+                reloadKey++
+            }
+        }
+    }
+
+    val loaded = place ?: return Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        CircularProgressIndicator()
+    }
+
+    val name = loaded.getLocalizedName()
+    val shareUrl = loaded.btcmapUrl()
+    val osmUrl = loaded.placeOsmUrl()
+    val osmEditUrl = loaded.placeOsmEditUrl()
+
+    fun toggleSaved() {
+        if (!settings.authorized) {
+            onShowAuth()
+            return
+        }
+        scope.launch {
+            try {
+                SavedItems.togglePlace(api, db, loaded.id, name)
+                bookmarked = SavedItems.isPlaceSaved(db, loaded.id)
+            } catch (t: Throwable) {
+                t.rethrowIfCancellation()
+                println("desktop: could not toggle saved place: ${t.message}")
+            }
+        }
+    }
+
+    fun addPhoto() {
+        if (!settings.authorized) {
+            onShowAuth()
+            return
+        }
+        scope.launch {
+            addingPhoto = true
+            try {
+                pickPhotos().firstOrNull()?.let { bytes ->
+                    try {
+                        api.addPlaceImage(loaded.id, bytes)
+                    } catch (t: Throwable) {
+                        t.rethrowIfCancellation()
+                        println("desktop: could not add photo: ${t.message}")
+                    }
+                    photos = loadPhotos()
+                }
+            } finally {
+                addingPhoto = false
+            }
+        }
+    }
+
+    val previewMap: @Composable (Modifier) -> Unit = { mapModifier ->
+        PlacePreviewMap(
+            lat = loaded.lat,
+            lon = loaded.lon,
+            marker = loaded.toMarker(),
+            styleUrl = styleUrl,
+            styleJson = styleJson,
+            palette = markerPalette(settings),
+            usingOpenFreeMap = true,
+            iconFont = iconFont,
+            modifier = mapModifier,
+        )
+    }
+    val details: @Composable (Modifier, Boolean) -> Unit = { detailsModifier, scrollable ->
+        PlaceDetails(
+            place = loaded,
+            comments = comments,
+            photos = photos,
+            bookmarked = bookmarked,
+            strings = PLACE_SHEET_STRINGS,
+            onAction = { action ->
+                when (action) {
+                    PlaceAction.Verify -> {
+                        if (settings.authorized) onVerify(loaded) else onShowAuth()
+                    }
+
+                    PlaceAction.Report -> {
+                        if (settings.authorized) onReport(loaded) else onShowAuth()
+                    }
+
+                    PlaceAction.Boost -> onBoost(loaded)
+                    PlaceAction.AddComment -> onAddComment(loaded)
+                    PlaceAction.AddPhoto -> addPhoto()
+                    PlaceAction.ToggleBookmark -> toggleSaved()
+                    PlaceAction.Phone -> loaded.phone?.let { openUrl("tel:$it") }
+                    else -> handlePlaceAction(loaded, action)
+                }
+            },
+            onDeletePhoto = { photo ->
+                scope.launch {
+                    try {
+                        api.deletePlaceImage(photo.placeId, photo.imageId)
+                    } catch (t: Throwable) {
+                        t.rethrowIfCancellation()
+                        println("desktop: could not delete photo: ${t.message}")
+                    }
+                    photos = loadPhotos()
+                }
+            },
+            showHeader = false,
+            addingPhoto = addingPhoto,
+            scrollable = scrollable,
+            modifier = detailsModifier,
+        )
+    }
+
+    ScreenPage(
+        title = name,
+        onBack = onBack,
+        backContentDescription = LABELS.back,
+        actions = {
+            IconButton(onClick = { handlePlaceAction(loaded, PlaceAction.Directions) }) {
+                MaterialSymbol(
+                    glyph = "directions",
+                    contentDescription = PLACE_SHEET_STRINGS.directions,
+                )
+            }
+            IconButton(onClick = { toggleSaved() }) {
+                MaterialSymbol(
+                    glyph = if (bookmarked) "bookmark_remove" else "bookmark_add",
+                    contentDescription = LABELS.save,
+                )
+            }
+            IconButton(onClick = { handlePlaceAction(loaded, PlaceAction.Share) }) {
+                MaterialSymbol(
+                    glyph = "share",
+                    contentDescription = PLACE_SHEET_STRINGS.share,
+                )
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    MaterialSymbol(
+                        glyph = "more_vert",
+                        contentDescription = LABELS.moreActions,
+                    )
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(PLACE_SHEET_STRINGS.viewOnBtcmap) },
+                        onClick = {
+                            menuOpen = false
+                            handlePlaceAction(loaded, PlaceAction.ViewOnBtcmap)
+                        },
+                    )
+                    if (osmUrl != null) {
+                        DropdownMenuItem(
+                            text = { Text(PLACE_SHEET_STRINGS.viewOnOsm) },
+                            onClick = {
+                                menuOpen = false
+                                handlePlaceAction(loaded, PlaceAction.ViewOnOsm)
+                            },
+                        )
+                    }
+                    if (osmEditUrl != null) {
+                        DropdownMenuItem(
+                            text = { Text(PLACE_SHEET_STRINGS.editOnOsm) },
+                            onClick = {
+                                menuOpen = false
+                                handlePlaceAction(loaded, PlaceAction.EditOnOsm)
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        overflowActions = { dismiss ->
+            DropdownMenuItem(
+                text = { Text(PLACE_SHEET_STRINGS.directions) },
+                onClick = {
+                    dismiss()
+                    handlePlaceAction(loaded, PlaceAction.Directions)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(LABELS.save) },
+                onClick = {
+                    dismiss()
+                    toggleSaved()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(PLACE_SHEET_STRINGS.share) },
+                onClick = {
+                    dismiss()
+                    handlePlaceAction(loaded, PlaceAction.Share)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(PLACE_SHEET_STRINGS.viewOnBtcmap) },
+                onClick = {
+                    dismiss()
+                    handlePlaceAction(loaded, PlaceAction.ViewOnBtcmap)
+                },
+            )
+            if (osmUrl != null) {
+                DropdownMenuItem(
+                    text = { Text(PLACE_SHEET_STRINGS.viewOnOsm) },
+                    onClick = {
+                        dismiss()
+                        handlePlaceAction(loaded, PlaceAction.ViewOnOsm)
+                    },
+                )
+            }
+            if (osmEditUrl != null) {
+                DropdownMenuItem(
+                    text = { Text(PLACE_SHEET_STRINGS.editOnOsm) },
+                    onClick = {
+                        dismiss()
+                        handlePlaceAction(loaded, PlaceAction.EditOnOsm)
+                    },
+                )
+            }
+        },
+        overflowContentDescription = LABELS.moreActions,
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val availableWidth = maxWidth
+            if (availableWidth >= 1024.dp) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(bottom = 24.dp),
+                    ) {
+                        previewMap(Modifier.fillMaxSize())
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(
+                                (availableWidth * 0.4f)
+                                    .coerceIn(360.dp, 520.dp),
+                            )
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        details(
+                            Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = 16.dp),
+                            true,
+                        )
+                    }
+                }
+            } else {
+                val compact = maxWidth < CONTENT_MAX_WIDTH
+                val mapHeight = if (compact) {
+                    240.dp
+                } else {
+                    (maxWidth / 2).coerceAtMost(360.dp)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    previewMap(Modifier.fillMaxWidth().height(mapHeight))
+                    details(
+                        Modifier
+                            .widthIn(max = CONTENT_MAX_WIDTH)
+                            .fillMaxWidth(),
+                        false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * The area screen: the shared [AreaScreen] body under a back affordance, with
  * the area and its boosted merchant, event and issue sections loaded from the
  * shared cache and API. The desktop has no offline packs, so the offline panel
@@ -2106,7 +2586,7 @@ private fun DesktopAreaScreen(
 private const val JOIN_US_URL = "https://btcmap.org/join-us"
 
 /** The desktop app's full-window pages. */
-private enum class Route { Map, Area, AreaAdmin, Event, EditEvent, Feed, Settings, Colors, DbStats, ManageUsers, UserAdmin, ManageAreas, ManagePlaceImages, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
+private enum class Route { Map, Area, AreaAdmin, Place, Event, EditEvent, Feed, Settings, Colors, DbStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
 
 /**
  * What the add-event screen opens with. From the map it is just the centre; from
@@ -2196,6 +2676,13 @@ private fun renderScreen(spec: String) {
                     "manageareas" -> ManageAreasScreen(
                         labels = LABELS.manageAreas,
                         load = { runBlocking { db.area.selectAll() } },
+                    )
+
+                    "managecomments" -> ManageCommentsScreen(
+                        labels = LABELS.manageComments,
+                        load = { _, _ -> emptyList() },
+                        delete = {},
+                        restore = {},
                     )
 
                     "manageplaceimages" -> ManagePlaceImagesScreen(

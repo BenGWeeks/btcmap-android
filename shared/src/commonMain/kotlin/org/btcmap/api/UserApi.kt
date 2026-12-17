@@ -21,6 +21,12 @@ data class User(
     val geofence: List<Long> = emptyList(),
 )
 
+/** A user's public display record, for labelling public comments. */
+data class PublicUser(
+    val id: Long,
+    val name: String,
+)
+
 /** One user returned by the admin/root user search. */
 data class UserSearchResult(
     val id: Long,
@@ -53,6 +59,51 @@ suspend fun Api.getUser(): User {
     val url = buildUrl("v4", "users", "me")
 
     return call(HttpMethod.Get, url) { body -> body.toJsonObject().toUser() }
+}
+
+/**
+ * Fetches a user's public display record (`GET /v4/users/{id}`), used to label
+ * public comments by their `user_id`. Unknown or deleted users return 404.
+ *
+ * Results are cached in memory per API instance and base URL for the rest of
+ * the session; a 404 is cached too so a comment by a deleted user does not
+ * trigger a request on every screen open. Other failures are not cached.
+ */
+suspend fun Api.getPublicUser(id: Long): PublicUser {
+    val base = url
+    when (val cached = readPublicUserCache(base, id)) {
+        is PublicUserCacheEntry.Found -> return cached.user
+        is PublicUserCacheEntry.Missing ->
+            throw ApiException(code = 404, message = cached.message, errorCode = cached.errorCode)
+
+        null -> Unit
+    }
+
+    val requestUrl = buildUrl("v4", "users", "$id")
+    val user = try {
+        call(HttpMethod.Get, requestUrl) { body ->
+            val parsed = body.toJsonObject()
+            PublicUser(
+                id = parsed.long("id"),
+                name = parsed.string("name"),
+            )
+        }
+    } catch (e: ApiException) {
+        if (e.code == 404) {
+            writePublicUserCache(
+                baseUrl = base,
+                id = id,
+                entry = PublicUserCacheEntry.Missing(
+                    message = e.message ?: "User $id not found",
+                    errorCode = e.errorCode,
+                ),
+            )
+        }
+        throw e
+    }
+
+    writePublicUserCache(base, id, PublicUserCacheEntry.Found(user))
+    return user
 }
 
 /**
@@ -100,13 +151,21 @@ suspend fun Api.updateUser(
 }
 
 suspend fun Api.updateUsername(username: String): User {
-    val url = buildUrl("v4", "users", "me", "username")
+    val base = url
+    val requestUrl = buildUrl("v4", "users", "me", "username")
 
     val req = buildJsonObject {
         put("username", username)
     }
 
-    return call(HttpMethod.Put, url, body = req) { body -> body.toJsonObject().toUser() }
+    val user = call(HttpMethod.Put, requestUrl, body = req) { body -> body.toJsonObject().toUser() }
+    // Keep a cached public record for the same user from showing the old name.
+    writePublicUserCache(
+        baseUrl = base,
+        id = user.id,
+        entry = PublicUserCacheEntry.Found(PublicUser(id = user.id, name = user.name)),
+    )
+    return user
 }
 
 suspend fun Api.updatePassword(oldPassword: String, newPassword: String) {

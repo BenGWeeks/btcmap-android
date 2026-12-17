@@ -14,6 +14,8 @@ import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import okio.IOException
@@ -37,6 +39,14 @@ sealed class ApiError(
      */
     abstract val retryable: Boolean
 }
+
+/** A cached public user lookup: a resolved user or a remembered 404. */
+internal sealed interface PublicUserCacheEntry {
+    data class Found(val user: PublicUser) : PublicUserCacheEntry
+    data class Missing(val message: String, val errorCode: String?) : PublicUserCacheEntry
+}
+
+private data class PublicUserCacheKey(val baseUrl: String, val id: Long)
 
 /** The server answered with a non-2xx status. */
 class ApiException(
@@ -80,8 +90,28 @@ class Api(
      */
     val userAgent: String = "BTC Map",
 ) {
+    private val publicUserCache = mutableMapOf<PublicUserCacheKey, PublicUserCacheEntry>()
+    private val publicUserCacheMutex = Mutex()
+
     internal val url: Url
         get() = baseUrl()
+
+    internal suspend fun readPublicUserCache(
+        baseUrl: Url,
+        id: Long,
+    ): PublicUserCacheEntry? = publicUserCacheMutex.withLock {
+        publicUserCache[PublicUserCacheKey(baseUrl.toString(), id)]
+    }
+
+    internal suspend fun writePublicUserCache(
+        baseUrl: Url,
+        id: Long,
+        entry: PublicUserCacheEntry,
+    ) {
+        publicUserCacheMutex.withLock {
+            publicUserCache[PublicUserCacheKey(baseUrl.toString(), id)] = entry
+        }
+    }
 
     internal fun buildUrl(
         vararg segments: String,

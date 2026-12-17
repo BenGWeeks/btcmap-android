@@ -52,6 +52,36 @@ class CommentQueriesTest {
     }
 
     @Test
+    fun insert_and_selectByPlaceId_preservesAuthorId() = runBlocking<Unit> {
+        val db = createDatabase()
+        val created = Instant.parse("2024-01-01T10:00:00Z")
+        db.comment.insert(
+            listOf(
+                Comment(
+                    id = 1L,
+                    placeId = 100L,
+                    comment = "Named",
+                    createdAt = created,
+                    updatedAt = created,
+                    authorId = 42L,
+                ),
+                Comment(
+                    id = 2L,
+                    placeId = 100L,
+                    comment = "Anonymous",
+                    createdAt = created,
+                    updatedAt = created,
+                ),
+            )
+        )
+
+        val results = db.comment.selectByPlaceId(100L)
+
+        Assert.assertEquals(42L, results.first { it.id == 1L }.authorId)
+        Assert.assertNull(results.first { it.id == 2L }.authorId)
+    }
+
+    @Test
     fun insert_replacesAnExistingComment() = runBlocking<Unit> {
         val db = createDatabase()
         val original = Comment(

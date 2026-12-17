@@ -62,6 +62,23 @@ class BundledCommentsTest {
     }
 
     @Test
+    fun readBundledComment_parsesPublicAuthorId() {
+        val json = """
+            {
+              "id": 42,
+              "place_id": 7,
+              "text": "Bitcoin accepted here",
+              "anonymous": false,
+              "user_id": 9,
+              "created_at": "2026-01-01T00:00:00Z",
+              "updated_at": "2026-03-01T12:00:00Z"
+            }
+        """.trimIndent()
+
+        Assert.assertEquals(9L, parseBundledComment(json).authorId)
+    }
+
+    @Test
     fun readBundledComment_rejectsMissingRequiredFields() {
         val full = mapOf(
             "place_id" to """"place_id":7""",

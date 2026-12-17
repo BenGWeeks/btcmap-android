@@ -12,6 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ const val COMMENT_MAX_LENGTH = 500
 
 /** Test tags so the instrumented tests can drive the form. */
 const val COMMENT_FIELD_TAG = "add-comment-field"
+const val COMMENT_ANONYMOUS_TAG = "add-comment-anonymous"
 const val COMMENT_CONTINUE_TAG = "add-comment-continue"
 
 data class AddCommentLabels(
@@ -36,6 +38,10 @@ data class AddCommentLabels(
     val currentFee: String,
     val comment: String,
     val placeholder: String,
+    /** The anonymous switch's title. */
+    val anonymous: String,
+    /** The caption explaining what the anonymous switch does. */
+    val anonymousDescription: String,
     val continueLabel: String,
     val emptyComment: String,
     val failedToLoad: String,
@@ -54,17 +60,20 @@ data class AddCommentUiState(
 )
 
 /**
- * The add-comment form: the disclosure, the current fee, the comment field and
- * the continue button. The invoice block beneath it is still a Views include.
+ * The add-comment form: the disclosure, the current fee, the comment field, the
+ * anonymous switch and the continue button. Comments are public by default; the
+ * switch opts into posting anonymously. The invoice block beneath it is still a
+ * Views include.
  */
 @Composable
 fun AddCommentForm(
     state: AddCommentUiState,
     onRetry: () -> Unit,
-    onContinue: (comment: String) -> Unit,
+    onContinue: (comment: String, anonymous: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var comment by rememberSaveable { mutableStateOf("") }
+    var anonymous by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -142,6 +151,32 @@ fun AddCommentForm(
                 .testTag(COMMENT_FIELD_TAG),
         )
 
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                Text(
+                    text = state.labels.anonymous,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = state.labels.anonymousDescription,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Switch(
+                checked = anonymous,
+                onCheckedChange = { anonymous = it },
+                enabled = state.inputEnabled,
+                modifier = Modifier.testTag(COMMENT_ANONYMOUS_TAG),
+            )
+        }
+
         if (state.showContinue) {
             Button(
                 onClick = {
@@ -149,7 +184,7 @@ fun AddCommentForm(
                     if (text.isEmpty()) {
                         error = state.labels.emptyComment
                     } else {
-                        onContinue(text)
+                        onContinue(text, anonymous)
                     }
                 },
                 enabled = state.actionsEnabled,

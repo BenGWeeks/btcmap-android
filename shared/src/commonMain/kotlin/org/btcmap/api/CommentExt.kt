@@ -15,4 +15,5 @@ internal fun GetCommentsItem.toComment(): Comment = commentOf(
     createdAt = createdAt.toInstant(),
     updatedAt = updatedAt.toInstant(),
     deletedAt = deletedAt?.toInstant(),
+    authorId = authorId,
 )

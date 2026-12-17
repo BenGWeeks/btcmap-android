@@ -403,6 +403,7 @@ private fun routeFromArgs(args: Bundle?): AppRoute = when (args?.getString(ARG_K
     "settings" -> AppRoute.Settings
     "manage-users" -> AppRoute.ManageUsers
     "manage-areas" -> AppRoute.ManageAreas
+    "manage-comments" -> AppRoute.ManageComments
     "manage-place-images" -> AppRoute.ManagePlaceImages
     "user-profile" -> AppRoute.UserProfile
     "place" -> AppRoute.Place(placeId = args.getLong(ARG_PLACE_ID))

@@ -143,6 +143,12 @@ sealed interface AppRoute {
     data object ManageAreas : AppRoute
 
     /**
+     * The moderator-only place-comments list (see `ManageCommentsScreen`),
+     * reached from the settings row shown to area managers, admins and roots.
+     */
+    data object ManageComments : AppRoute
+
+    /**
      * The admin-only recent place-image moderation list (see
      * `ManagePlaceImagesScreen`), reached from the settings row shown to admins
      * and roots.
@@ -202,6 +208,7 @@ fun AppRoute.key(): String = when (this) {
     is AppRoute.ManageUsers -> "manage-users"
     is AppRoute.UserAdmin -> "user-admin"
     is AppRoute.ManageAreas -> "manage-areas"
+    is AppRoute.ManageComments -> "manage-comments"
     is AppRoute.ManagePlaceImages -> "manage-place-images"
     is AppRoute.AreaAdmin -> "area-admin"
     is AppRoute.UserProfile -> "user-profile"

@@ -218,6 +218,18 @@ private const val VERSION_110_NOTE_CREATE = """
     );
 """
 
+/** The `comment` table as it shipped through schema version 113, without user_id. */
+private const val VERSION_113_COMMENT_CREATE = """
+    CREATE TABLE comment (
+        id INTEGER PRIMARY KEY NOT NULL,
+        place_id INTEGER NOT NULL,
+        comment TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+"""
+
 class DatabaseTest {
 
     @Test
@@ -495,6 +507,31 @@ class DatabaseTest {
     }
 
     @Test
+    fun version113Database_isMigratedWithTheCommentAuthorNameColumn() = runBlocking<Unit> {
+        val path = existingPath()
+        // Reproduces the last schema before comments cached their public
+        // author's user id: version 113 with comments but without the column.
+        createVersion113Database(path)
+
+        val db = Database(BundledSQLiteDriver(), path).apply { connect() }
+
+        try {
+            // Migration 113 adds the column and rewinds the comment delta
+            // cursor, so the next sync re-reads every comment and fills the
+            // public author ids for comments cached before this version.
+            Assert.assertEquals(Database.VERSION, userVersion(db.conn))
+            Assert.assertTrue(commentColumns(db.conn).contains("user_id"))
+            Assert.assertEquals(
+                Instant.parse("2000-01-01T00:00:00Z"),
+                db.comment.selectMaxUpdatedAt(),
+            )
+            Assert.assertEquals("Great place!", db.comment.selectByPlaceId(100L).single().comment)
+        } finally {
+            db.conn.close()
+        }
+    }
+
+    @Test
     fun newerDatabase_isDiscardedAndRecreated() = runBlocking<Unit> {
         val path = existingPath()
         createStaleDatabase(path, version = Database.VERSION + 1)
@@ -680,7 +717,7 @@ class DatabaseTest {
         try {
             conn.execSQL(VERSION_106_PLACE_CREATE)
             conn.execSQL(VERSION_104_EVENT_CREATE)
-            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
             conn.execSQL(
                 "INSERT INTO place (id, updated_at, lat, lon, icon) " +
@@ -709,7 +746,7 @@ class DatabaseTest {
         try {
             conn.execSQL(VERSION_106_PLACE_CREATE)
             conn.execSQL(VERSION_104_EVENT_CREATE)
-            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(VERSION_101_AREA_CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
             conn.execSQL(
@@ -732,7 +769,7 @@ class DatabaseTest {
         try {
             conn.execSQL(VERSION_102_PLACE_CREATE)
             conn.execSQL(VERSION_104_EVENT_CREATE)
-            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(VERSION_105_AREA_CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
             conn.execSQL(
@@ -754,7 +791,7 @@ class DatabaseTest {
         try {
             conn.execSQL(VERSION_106_PLACE_CREATE)
             conn.execSQL(VERSION_104_EVENT_CREATE)
-            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(VERSION_105_AREA_CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
             conn.execSQL(org.btcmap.db.table.comment.CREATE_INDEX_PLACE_ID_CREATED_AT)
@@ -778,7 +815,7 @@ class DatabaseTest {
         try {
             conn.execSQL(VERSION_106_PLACE_CREATE)
             conn.execSQL(VERSION_104_EVENT_CREATE)
-            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(VERSION_105_AREA_CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
             conn.execSQL(org.btcmap.db.table.comment.CREATE_INDEX_PLACE_ID_CREATED_AT)
@@ -809,7 +846,7 @@ class DatabaseTest {
         try {
             conn.execSQL(VERSION_106_PLACE_CREATE)
             conn.execSQL(VERSION_110_EVENT_CREATE)
-            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(VERSION_105_AREA_CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
             conn.execSQL(org.btcmap.db.table.comment.CREATE_INDEX_PLACE_ID_CREATED_AT)
@@ -840,7 +877,7 @@ class DatabaseTest {
         try {
             conn.execSQL(VERSION_106_PLACE_CREATE)
             conn.execSQL(VERSION_110_EVENT_CREATE)
-            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(VERSION_107_AREA_CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
             conn.execSQL(org.btcmap.db.table.comment.CREATE_INDEX_PLACE_ID_CREATED_AT)
@@ -863,6 +900,38 @@ class DatabaseTest {
     }
 
     /**
+     * The schema as of version 113: the current tables, with the comment table
+     * still missing its `user_id` column.
+     */
+    private fun createVersion113Database(path: String) {
+        val conn = BundledSQLiteDriver().open(path)
+        try {
+            conn.execSQL(org.btcmap.db.table.place.CREATE)
+            conn.execSQL(org.btcmap.db.table.event.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
+            conn.execSQL(org.btcmap.db.table.area.CREATE)
+            conn.execSQL(org.btcmap.db.table.preference.CREATE)
+            conn.execSQL(org.btcmap.db.table.note.CREATE)
+            conn.execSQL(org.btcmap.db.table.comment.CREATE_INDEX_PLACE_ID_CREATED_AT)
+            conn.execSQL(org.btcmap.db.table.comment.CREATE_INDEX_UPDATED_AT)
+            conn.execSQL(org.btcmap.db.table.place.CREATE_INDEX_UPDATED_AT)
+            conn.execSQL(org.btcmap.db.table.place.CREATE_INDEX_OSM_ID)
+            conn.execSQL(org.btcmap.db.table.place.CREATE_INDEX_BOUNDS)
+            conn.execSQL(org.btcmap.db.table.event.CREATE_INDEX_UPDATED_AT)
+            conn.execSQL(org.btcmap.db.table.event.CREATE_INDEX_BOUNDS)
+            conn.execSQL(org.btcmap.db.table.area.CREATE_INDEX_UPDATED_AT)
+            conn.execSQL(
+                "INSERT INTO comment (id, place_id, comment, created_at, updated_at) " +
+                    "VALUES (1, 100, 'Great place!', '2024-01-01T10:00:00Z', " +
+                    "'2024-01-01T10:00:00Z');"
+            )
+            conn.execSQL("PRAGMA user_version=113;")
+        } finally {
+            conn.close()
+        }
+    }
+
+    /**
      * The schema as of version 112: the current tables, with the event table
      * still missing its `description` column.
      */
@@ -871,7 +940,7 @@ class DatabaseTest {
         try {
             conn.execSQL(VERSION_106_PLACE_CREATE)
             conn.execSQL(VERSION_111_EVENT_CREATE)
-            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(org.btcmap.db.table.area.CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
             conn.execSQL(org.btcmap.db.table.note.CREATE)
@@ -904,7 +973,7 @@ class DatabaseTest {
         try {
             conn.execSQL(VERSION_106_PLACE_CREATE)
             conn.execSQL(VERSION_110_EVENT_CREATE)
-            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(org.btcmap.db.table.area.CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
             conn.execSQL(org.btcmap.db.table.note.CREATE)
@@ -937,7 +1006,7 @@ class DatabaseTest {
         try {
             conn.execSQL(VERSION_106_PLACE_CREATE)
             conn.execSQL(VERSION_110_EVENT_CREATE)
-            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(VERSION_107_AREA_CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
             conn.execSQL(VERSION_110_NOTE_CREATE)
@@ -963,6 +1032,9 @@ class DatabaseTest {
 
     private fun eventColumns(conn: SQLiteConnection): List<String> =
         columns(conn, "event")
+
+    private fun commentColumns(conn: SQLiteConnection): List<String> =
+        columns(conn, "comment")
 
     private fun placeColumns(conn: SQLiteConnection): List<String> =
         columns(conn, "place")

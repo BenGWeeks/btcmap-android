@@ -188,6 +188,41 @@ class PlaceSheetTest {
     }
 
     @Test
+    fun comments_showPublicAuthorNames() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    PlaceDetails(
+                        place = place(),
+                        comments = listOf(
+                            org.btcmap.comment.CommentsAdapterItem(
+                                id = 1L,
+                                comment = "Named comment",
+                                localizedDate = "Jan 1, 2026",
+                                authorName = "satoshi",
+                            ),
+                            org.btcmap.comment.CommentsAdapterItem(
+                                id = 2L,
+                                comment = "Anonymous comment",
+                                localizedDate = "Jan 2, 2026",
+                            ),
+                        ),
+                        photos = emptyList(),
+                        bookmarked = false,
+                        strings = strings(),
+                        onAction = {},
+                    )
+                }
+            }
+            onNodeWithText("Named comment").assertExists()
+            onNodeWithText("satoshi").assertExists()
+            onNodeWithText("Anonymous comment").assertExists()
+            onNodeWithText("Jan 1, 2026").assertExists()
+            onNodeWithText("Jan 2, 2026").assertExists()
+        }
+    }
+
+    @Test
     fun inlineOverflow_revealsTheItemsUnderTheHeader() {
         runComposeUiTest {
             setContent {

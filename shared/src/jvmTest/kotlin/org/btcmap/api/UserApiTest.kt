@@ -66,6 +66,87 @@ class UserApiTest : ApiTestBase() {
     }
 
     @Test
+    fun getPublicUser_parsesIdAndName() = runTest {
+        enqueueJson("""{"id":124,"name":"natinfosec"}""")
+
+        val user = api().getPublicUser(124L)
+
+        val request = takeRequest()
+        Assert.assertEquals("GET", request.method)
+        Assert.assertEquals("/v4/users/124", request.url.encodedPath)
+        Assert.assertEquals(124L, user.id)
+        Assert.assertEquals("natinfosec", user.name)
+    }
+
+    @Test
+    fun getPublicUser_cachesSuccessfulLookups() = runTest {
+        enqueueJson("""{"id":124,"name":"natinfosec"}""")
+        val api = api()
+
+        val first = api.getPublicUser(124L)
+        val second = api.getPublicUser(124L)
+
+        Assert.assertEquals(first, second)
+        Assert.assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun getPublicUser_cachesNotFound() = runTest {
+        enqueueJson("""{"message":"not found"}""", code = 404)
+        val api = api()
+
+        try {
+            api.getPublicUser(124L)
+            Assert.fail("Expected ApiException")
+        } catch (e: ApiException) {
+            Assert.assertEquals(404, e.code)
+            Assert.assertEquals("not found", e.message)
+        }
+
+        try {
+            api.getPublicUser(124L)
+            Assert.fail("Expected ApiException")
+        } catch (e: ApiException) {
+            Assert.assertEquals(404, e.code)
+            Assert.assertEquals("not found", e.message)
+        }
+
+        Assert.assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun getPublicUser_doesNotCacheTransientFailures() = runTest {
+        enqueueJson("""{"message":"boom"}""", code = 500)
+        enqueueJson("""{"id":124,"name":"natinfosec"}""")
+        val api = api()
+
+        try {
+            api.getPublicUser(124L)
+            Assert.fail("Expected ApiException")
+        } catch (e: ApiException) {
+            Assert.assertEquals(500, e.code)
+        }
+
+        val user = api.getPublicUser(124L)
+
+        Assert.assertEquals("natinfosec", user.name)
+        Assert.assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun updateUsername_refreshesCachedPublicUser() = runTest {
+        enqueueJson("""{"id":124,"name":"OldName"}""")
+        enqueueJson("""{"id":124,"name":"NewName","roles":["user"]}""")
+        val api = api()
+        Assert.assertEquals("OldName", api.getPublicUser(124L).name)
+
+        api.updateUsername("NewName")
+
+        Assert.assertEquals("NewName", api.getPublicUser(124L).name)
+        Assert.assertEquals(2, server.requestCount)
+    }
+
+    @Test
     fun searchUsers_sendsQueryAndLimitAndParsesResults() = runTest {
         enqueueJson(
             """

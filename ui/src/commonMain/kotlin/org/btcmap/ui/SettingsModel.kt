@@ -33,6 +33,8 @@ data class SettingsStrings(
     val manageUsersSecondary: String,
     val manageAreas: String,
     val manageAreasSecondary: String,
+    val manageComments: String,
+    val manageCommentsSecondary: String,
     val managePlaceImages: String,
     val managePlaceImagesSecondary: String,
     val sectionGeneral: String,
@@ -60,9 +62,10 @@ data class SettingsStrings(
  * cached user, which is read off the main thread.
  *
  * [includeImageStats] is false on the desktop, which has no image-cache
- * telemetry to show. [includeManageUsers], [includeManageAreas] and
- * [includeManagePlaceImages] are set by the page from the cached user's roles;
- * the shared "Admin" header is added only when at least one of their rows is.
+ * telemetry to show. [includeManageUsers], [includeManageAreas],
+ * [includeManageComments] and [includeManagePlaceImages] are set by the page
+ * from the cached user's roles; the shared "Admin" header is added only when
+ * at least one of their rows is.
  * [includeAbout] adds the "About" group with the running version and a manual
  * update check; only a host with an update channel (the Android beta) sets it.
  */
@@ -74,6 +77,7 @@ fun settingsItems(
     includeImageStats: Boolean = true,
     includeManageUsers: Boolean = false,
     includeManageAreas: Boolean = false,
+    includeManageComments: Boolean = false,
     includeManagePlaceImages: Boolean = false,
     includeAbout: Boolean = false,
 ): List<SettingsItem> = buildList {
@@ -165,7 +169,12 @@ fun settingsItems(
             )
         )
     }
-    if (includeManageUsers || includeManageAreas || includeManagePlaceImages) {
+    if (
+        includeManageUsers ||
+        includeManageAreas ||
+        includeManageComments ||
+        includeManagePlaceImages
+    ) {
         add(SettingsItem.Header("headerAdmin", strings.sectionAdmin))
         if (includeManageUsers) {
             add(
@@ -184,6 +193,16 @@ fun settingsItems(
                     strings.manageAreas,
                     strings.manageAreasSecondary,
                     icon = "travel_explore",
+                )
+            )
+        }
+        if (includeManageComments) {
+            add(
+                SettingsItem.Action(
+                    "manageComments",
+                    strings.manageComments,
+                    strings.manageCommentsSecondary,
+                    icon = "comment",
                 )
             )
         }

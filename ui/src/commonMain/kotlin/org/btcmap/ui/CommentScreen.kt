@@ -123,10 +123,14 @@ fun CommentScreen(
                 quoteFailed = false
                 flow.loadQuote()
             },
-            onContinue = { text ->
+            onContinue = { text, anonymous ->
                 error = null
                 flow.order {
-                    val response = api.addComment(placeId = placeId, comment = text)
+                    val response = api.addComment(
+                        placeId = placeId,
+                        comment = text,
+                        anonymous = anonymous,
+                    )
                     PaymentInvoice(id = response.invoiceId, bolt11 = response.invoice)
                 }
             },

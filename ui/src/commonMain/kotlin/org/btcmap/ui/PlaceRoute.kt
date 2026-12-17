@@ -35,9 +35,12 @@ import kotlinx.coroutines.withContext
 import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.getPlaceImages
+import org.btcmap.api.getPublicUser
 import org.btcmap.comment.CommentsAdapterItem
 import org.btcmap.comment.commentDateFormatter
-import org.btcmap.comment.toAdapterItem
+import org.btcmap.comment.resolveAuthorNames
+import org.btcmap.comment.toAdapterItems
+import org.btcmap.comment.withAuthorName
 import org.btcmap.db.table.place.Place
 import org.btcmap.db.table.place.toMarker
 import org.btcmap.i18n.getLocalizedName
@@ -101,9 +104,16 @@ internal fun PlaceRoute(
         val loaded = withContext(ioDispatcher) { services.db.place.selectById(route.placeId) }
             ?: return@LaunchedEffect
         place = loaded
-        comments = withContext(ioDispatcher) {
-            val formatter = commentDateFormatter()
-            services.db.comment.selectByPlaceId(loaded.id).map { it.toAdapterItem(formatter) }
+        val storedComments = withContext(ioDispatcher) {
+            services.db.comment.selectByPlaceId(loaded.id)
+        }
+        comments = storedComments.toAdapterItems(commentDateFormatter())
+        launch {
+            storedComments.resolveAuthorNames(
+                loadAuthorName = { id -> services.api.getPublicUser(id).name },
+            ) { id, name ->
+                comments = comments.withAuthorName(id, name)
+            }
         }
         photos = loadPhotos(services, loaded.id)
         bookmarked = SavedItems.isPlaceSaved(services.db, loaded.id)

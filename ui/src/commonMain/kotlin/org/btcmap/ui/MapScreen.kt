@@ -59,7 +59,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import org.btcmap.comment.CommentsAdapterItem
 import org.btcmap.comment.commentDateFormatter
-import org.btcmap.comment.toAdapterItem
+import org.btcmap.comment.resolveAuthorNames
+import org.btcmap.comment.toAdapterItems
+import org.btcmap.comment.withAuthorName
 import org.btcmap.db.Database
 import org.btcmap.platform.currentLanguage
 import org.btcmap.platform.ioDispatcher
@@ -362,6 +364,12 @@ fun MapScreen(
      */
     placeSheet: Boolean = true,
     /**
+     * Whether the place sheet may be shown. A host that keeps the map composed
+     * behind other screens sets this false while another screen is on top, so a
+     * sheet opened before navigating does not linger over the new screen.
+     */
+    placeSheetActive: Boolean = true,
+    /**
      * A transient confirmation shown under the place sheet's header right after
      * the share action fires (the desktop copies the link, so it confirms it).
      * Null shows nothing, which is the case on Android, where share opens the
@@ -404,6 +412,11 @@ fun MapScreen(
     /** Whether a photo upload is running for the shown place. */
     addingPhoto: Boolean = false,
     onPlaceSelected: (Place) -> Unit = {},
+    /**
+     * Resolves a public comment author's username by user id, or null when the
+     * host cannot look it up. Null disables author-name resolution.
+     */
+    loadCommentAuthor: (suspend (Long) -> String?)? = null,
     /**
      * Called when the map closes its own place sheet, so a host that remembers
      * the selection (to reopen it after the view is recreated) can forget it.
@@ -500,12 +513,16 @@ fun MapScreen(
 
     LaunchedEffect(shownPlace) {
         val place = shownPlace
-        selectedComments = if (place == null) {
-            emptyList()
+        if (place == null) {
+            selectedComments = emptyList()
         } else {
-            withContext(ioDispatcher) {
-                val formatter = commentDateFormatter()
-                db.comment.selectByPlaceId(place.id).map { it.toAdapterItem(formatter) }
+            val stored = withContext(ioDispatcher) { db.comment.selectByPlaceId(place.id) }
+            val formatter = commentDateFormatter()
+            selectedComments = stored.toAdapterItems(formatter)
+            loadCommentAuthor?.let { loadAuthor ->
+                stored.resolveAuthorNames(loadAuthor) { id, name ->
+                    selectedComments = selectedComments.withAuthorName(id, name)
+                }
             }
         }
     }
@@ -701,6 +718,15 @@ fun MapScreen(
     // the result arrives on the map scope. The dismissal callback goes through a
     // live state so a changed host lambda is still the one called.
     val currentOnPlaceDismissed by rememberUpdatedState(onPlaceDismissed)
+
+    // Leaving the map closes any sheet the map kept open, so a host that keeps
+    // the map composed behind another screen does not leave a dialog over it.
+    LaunchedEffect(placeSheetActive) {
+        if (!placeSheetActive && selectedPlace != null) {
+            selectedPlace = null
+            currentOnPlaceDismissed()
+        }
+    }
     // The right-click menu's actions are read live, so a new host lambda is the
     // one called without rebuilding the interactions.
     val currentOnAddPlace by rememberUpdatedState(onAddPlace)
@@ -1347,7 +1373,7 @@ fun MapScreen(
                     onDismiss = { locationError = null },
                 )
             }
-            if (placeSheet) shownPlace?.let { place ->
+            if (placeSheet && placeSheetActive) shownPlace?.let { place ->
                 PlaceSheet(
                     place = place,
                     comments = selectedComments,

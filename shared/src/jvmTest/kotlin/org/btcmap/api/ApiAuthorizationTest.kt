@@ -78,7 +78,7 @@ class ApiAuthorizationTest : ApiTestBase() {
         val api = tokenApi()
 
         enqueueJson("""{"invoice_id":"i","invoice":"l"}""")
-        assertAuthorized { api.addComment(placeId = 5, comment = "x") }
+        assertAuthorized { api.addComment(placeId = 5, comment = "x", anonymous = false) }
 
         enqueueJson("""{"invoice_id":"i","invoice":"l"}""")
         assertAuthorized { api.boostPlace(placeId = 5, days = 30) }

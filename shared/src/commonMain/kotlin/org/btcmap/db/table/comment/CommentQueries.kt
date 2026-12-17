@@ -3,6 +3,7 @@ package org.btcmap.db.table.comment
 import androidx.sqlite.SQLiteConnection
 import org.btcmap.db.bindInstant
 import org.btcmap.db.bindInstantOrNull
+import org.btcmap.db.bindLongOrNull
 import org.btcmap.db.getInstantOrNull
 import kotlin.time.Instant
 import kotlin.use
@@ -17,8 +18,8 @@ class CommentQueries(private val conn: SQLiteConnection) {
         // with a primary-key conflict.
         conn.prepare(
             """
-            INSERT OR REPLACE INTO $TABLE ($ID, $PLACE_ID, $COMMENT, $CREATED_AT, $UPDATED_AT, $DELETED_AT)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6);
+            INSERT OR REPLACE INTO $TABLE ($ID, $PLACE_ID, $COMMENT, $CREATED_AT, $UPDATED_AT, $DELETED_AT, $AUTHOR_ID)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7);
             """
         ).use {
             rows.forEach { row ->
@@ -28,6 +29,7 @@ class CommentQueries(private val conn: SQLiteConnection) {
                 it.bindInstant(4, row.createdAt)
                 it.bindInstant(5, row.updatedAt)
                 it.bindInstantOrNull(6, row.deletedAt)
+                it.bindLongOrNull(7, row.authorId)
                 it.step()
                 it.reset()
             }

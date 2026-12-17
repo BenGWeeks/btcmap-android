@@ -87,6 +87,9 @@ data class AppLabels(
     val manageUsers: ManageUsersLabels,
     val manageAreasTitle: String,
     val manageAreas: ManageAreasLabels,
+    /** The manage-comments screen's title, shared by both hosts. */
+    val manageCommentsTitle: String,
+    val manageComments: ManageCommentsLabels,
     /** The manage-place-images screen's title, shared by both hosts. */
     val managePlaceImagesTitle: String,
     val managePlaceImages: ManagePlaceImagesLabels,

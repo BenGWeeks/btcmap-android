@@ -33,7 +33,7 @@ class Database(driver: SQLiteDriver, val path: String) {
          * project's history, so the stale file can be told apart from ours by
          * the pragma alone (see [initialize]).
          */
-        const val VERSION = 113
+        const val VERSION = 114
 
         /**
          * The first version this app is responsible for upgrading. Anything
@@ -561,6 +561,24 @@ class Database(driver: SQLiteDriver, val path: String) {
                     conn.execSQL(
                         "UPDATE ${org.btcmap.db.table.event.TABLE} " +
                             "SET ${org.btcmap.db.table.event.UPDATED_AT} = " +
+                            "'2000-01-01T00:00:00Z';"
+                    )
+                }
+
+                113 -> {
+                    // Comments now cache the user id of a public comment's
+                    // author, so place screens can resolve the username through
+                    // the users endpoint. Add the column and rewind the delta
+                    // cursor so the next sync fills it for comments cached
+                    // before this version; the delta only reports rows changed
+                    // after the cursor.
+                    conn.execSQL(
+                        "ALTER TABLE ${org.btcmap.db.table.comment.TABLE} " +
+                            "ADD COLUMN ${org.btcmap.db.table.comment.AUTHOR_ID} INTEGER;"
+                    )
+                    conn.execSQL(
+                        "UPDATE ${org.btcmap.db.table.comment.TABLE} " +
+                            "SET ${org.btcmap.db.table.comment.UPDATED_AT} = " +
                             "'2000-01-01T00:00:00Z';"
                     )
                 }

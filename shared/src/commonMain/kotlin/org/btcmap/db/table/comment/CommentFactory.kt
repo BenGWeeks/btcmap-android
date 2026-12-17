@@ -14,6 +14,7 @@ internal fun commentOf(
     createdAt: Instant,
     updatedAt: Instant,
     deletedAt: Instant? = null,
+    authorId: Long? = null,
 ): Comment = Comment(
     id = id,
     placeId = placeId,
@@ -21,4 +22,5 @@ internal fun commentOf(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
+    authorId = authorId,
 )

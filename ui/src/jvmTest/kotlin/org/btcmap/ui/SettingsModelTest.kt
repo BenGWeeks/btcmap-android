@@ -92,6 +92,30 @@ class SettingsModelTest {
     }
 
     @Test
+    fun settingsItems_includeManageCommentsOnlyWhenAsked() {
+        val items = settingsItems(
+            strings(),
+            showAttribution = true,
+            mapRotationEnabled = false,
+            mapTiltEnabled = false,
+            includeManageComments = true,
+        )
+
+        assertEquals("manageComments", items.last().key)
+        assertEquals(
+            "manage-comments",
+            (items.last() as SettingsItem.Action).title,
+        )
+        // The shared Admin header appears with the row.
+        assertTrue(items.any { it.key == "headerAdmin" })
+
+        assertTrue(
+            settingsItems(strings(), showAttribution = true, mapRotationEnabled = false, mapTiltEnabled = false)
+                .none { it.key == "manageComments" },
+        )
+    }
+
+    @Test
     fun settingsItems_includeManageUsersOnlyWhenAsked() {
         val items = settingsItems(
             strings(),
@@ -124,13 +148,14 @@ class SettingsModelTest {
             mapTiltEnabled = false,
             includeManageUsers = true,
             includeManageAreas = true,
+            includeManageComments = true,
             includeManagePlaceImages = true,
         )
 
         assertEquals(1, items.count { it.key == "headerAdmin" })
         assertEquals(
-            listOf("manageUsers", "manageAreas", "managePlaceImages"),
-            items.takeLast(3).map { it.key },
+            listOf("manageUsers", "manageAreas", "manageComments", "managePlaceImages"),
+            items.takeLast(4).map { it.key },
         )
     }
 
@@ -255,6 +280,8 @@ class SettingsModelTest {
         manageUsersSecondary = "manage-users-secondary",
         manageAreas = "manage-areas",
         manageAreasSecondary = "manage-areas-secondary",
+        manageComments = "manage-comments",
+        manageCommentsSecondary = "manage-comments-secondary",
         managePlaceImages = "manage-place-images",
         managePlaceImagesSecondary = "manage-place-images-secondary",
         sectionMap = "section-map",

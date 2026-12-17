@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.withContext
+import org.btcmap.api.deleteComment
 import org.btcmap.api.deleteEvent
 import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.editEvent
@@ -28,6 +29,8 @@ import org.btcmap.api.getDashboard
 import org.btcmap.api.createNote
 import org.btcmap.api.getPendingEvents
 import org.btcmap.api.getRecentPlaceImages
+import org.btcmap.api.restoreComment
+import org.btcmap.api.searchComments
 import org.btcmap.api.placeImageUrl
 import org.btcmap.api.revokeEvent
 import org.btcmap.api.searchUsers
@@ -41,6 +44,7 @@ import org.btcmap.api.toEvent
 import org.btcmap.api.verifyArea
 import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.place.toMarker
 import org.btcmap.event.withoutEventWebsitePlaceholder
 import org.btcmap.dbstats.BundleStats
 import org.btcmap.i18n.getLocalizedName
@@ -49,14 +53,23 @@ import org.btcmap.place.submitReport
 import org.btcmap.platform.ioDispatcher
 import org.btcmap.settings.authorized
 import org.btcmap.settings.isDark
+import org.btcmap.settings.mapBearing
+import org.btcmap.settings.mapCenterLat
+import org.btcmap.settings.mapCenterLon
+import org.btcmap.settings.mapTilt
+import org.btcmap.settings.mapZoom
 import org.btcmap.settings.mapStyle
 import org.btcmap.sync.SyncEvent
 import org.btcmap.sync.SyncState
 import org.btcmap.ui.map.AreaPreviewMap
+import org.btcmap.ui.map.CommentMapPoint
+import org.btcmap.ui.map.CommentsMap
 import org.btcmap.ui.map.EventMiniMap
 import org.btcmap.ui.map.MarkerKind
 import org.btcmap.ui.map.VISIBLE_MARKER_KINDS_SAVER
 import org.btcmap.ui.map.visibleMarkerKinds
+import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.spatialk.geojson.Position
 
 /**
  * The shared application root: the app's navigation, owned by `:ui` so it no
@@ -504,6 +517,7 @@ fun AppRoot(
                     onOpenImageStats = { nav.push(AppRoute.ImageStats) },
                     onOpenManageUsers = { nav.push(AppRoute.ManageUsers) },
                     onOpenManageAreas = { nav.push(AppRoute.ManageAreas) },
+                    onOpenManageComments = { nav.push(AppRoute.ManageComments) },
                     onOpenManagePlaceImages = { nav.push(AppRoute.ManagePlaceImages) },
                     onLanguageChanged = onLanguageChanged,
                     reloadKey = authReload,
@@ -531,6 +545,12 @@ fun AppRoot(
                 labels = labels,
                 onBack = back,
                 onOpenArea = { area -> nav.push(AppRoute.AreaAdmin(area.id)) },
+            )
+
+            AppRoute.ManageComments -> ManageCommentsRoute(
+                services = services,
+                labels = labels,
+                onBack = back,
             )
 
             AppRoute.ManagePlaceImages -> ManagePlaceImagesRoute(
@@ -973,6 +993,79 @@ private fun ManageAreasRoute(
             load = { withContext(ioDispatcher) { services.db.area.selectAll() } },
             onAreaClick = onOpenArea,
             geofence = geofence,
+        )
+    }
+}
+
+/**
+ * The manage-comments route: the shared [ManageCommentsScreen] under the
+ * standard top bar, listing place comments across the areas the signed-in
+ * moderator may see, including deleted ones so they can be restored. Only the
+ * settings row (itself hidden from non-moderators) opens it; the server scopes
+ * the search and moderation calls to the moderator's geofence.
+ */
+@Composable
+private fun ManageCommentsRoute(
+    services: AppServices,
+    labels: AppLabels,
+    onBack: () -> Unit,
+) {
+    val commentsLabels = labels.manageComments
+    val mapStyle = services.rememberMapStyle()
+
+    ScreenPage(
+        title = labels.manageCommentsTitle,
+        onBack = onBack,
+        backContentDescription = labels.back,
+    ) {
+        ManageCommentsScreen(
+            labels = commentsLabels,
+            load = { offset, limit ->
+                withContext(ioDispatcher) {
+                    services.api.searchComments(
+                        includeDeleted = true,
+                        limit = limit,
+                        offset = offset,
+                    ).map { comment ->
+                        val place = services.db.place.selectById(comment.placeId)
+                        ManageCommentUi(
+                            id = comment.id,
+                            placeId = comment.placeId,
+                            placeName = place?.getLocalizedName()
+                                ?: commentsLabels.unknownPlace(comment.placeId),
+                            text = comment.comment,
+                            createdAt = comment.createdAt,
+                            deleted = comment.deletedAt != null,
+                            placeMarker = place?.toMarker(),
+                        )
+                    }
+                }
+            },
+            delete = { comment -> services.api.deleteComment(comment.id) },
+            restore = { comment -> services.api.restoreComment(comment.id) },
+            overviewMap = { comments, fitComments, selectedId, onSelect, onDeselect, mapModifier ->
+                CommentsMap(
+                    points = comments.mapNotNull { comment ->
+                        comment.placeMarker?.let { CommentMapPoint(comment.id, it) }
+                    },
+                    fitPoints = fitComments.mapNotNull { comment ->
+                        comment.placeMarker?.let { CommentMapPoint(comment.id, it) }
+                    },
+                    selectedId = selectedId,
+                    styleUrl = mapStyle.url,
+                    styleJson = mapStyle.json,
+                    palette = markerPalette(services.settings),
+                    onSelect = onSelect,
+                    onDeselect = onDeselect,
+                    fallbackCamera = CameraPosition(
+                        center = Position(services.settings.mapCenterLon, services.settings.mapCenterLat),
+                        zoom = services.settings.mapZoom,
+                        bearing = services.settings.mapBearing,
+                        pitch = services.settings.mapTilt,
+                    ),
+                    modifier = mapModifier,
+                )
+            },
         )
     }
 }

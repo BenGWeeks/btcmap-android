@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import org.btcmap.platform.ioDispatcher
 import kotlinx.coroutines.withContext
 import org.btcmap.account.canManageAreas
+import org.btcmap.account.canModerateComments
 import org.btcmap.account.isAdmin
 import org.btcmap.db.Database
 import org.btcmap.dbstats.BundleStats
@@ -107,6 +108,8 @@ data class SettingsPageLabels(
     val manageUsersSecondary: String,
     val manageAreas: String,
     val manageAreasSecondary: String,
+    val manageComments: String,
+    val manageCommentsSecondary: String,
     val managePlaceImages: String,
     val managePlaceImagesSecondary: String,
     val sectionMap: String,
@@ -157,6 +160,7 @@ fun SettingsPage(
     onOpenImageStats: () -> Unit = {},
     onOpenManageUsers: () -> Unit = {},
     onOpenManageAreas: () -> Unit = {},
+    onOpenManageComments: () -> Unit = {},
     onOpenManagePlaceImages: () -> Unit = {},
     onLanguageChanged: () -> Unit = {},
     reloadKey: Int = 0,
@@ -179,11 +183,11 @@ fun SettingsPage(
     // observe on its own.
     var accountTitle by remember { mutableStateOf(labels.account) }
     var accountSecondary by remember { mutableStateOf(labels.logIn) }
-    // The manage-users, manage-areas and manage-place-images rows are only shown
-    // to the roles that may use them, resolved from the same cached user as the
-    // account row.
+    // The admin and moderation rows are only shown to the roles that may use
+    // them, resolved from the same cached user as the account row.
     var canManageUsers by remember { mutableStateOf(false) }
     var canManageAreas by remember { mutableStateOf(false) }
+    var canManageComments by remember { mutableStateOf(false) }
     var canManagePlaceImages by remember { mutableStateOf(false) }
     LaunchedEffect(reloadKey) {
         val user = withContext(ioDispatcher) {
@@ -203,6 +207,7 @@ fun SettingsPage(
         accountSecondary = if (user != null) labels.openProfile else labels.logIn
         canManageUsers = user?.isAdmin() == true
         canManageAreas = user?.canManageAreas() == true
+        canManageComments = user?.canModerateComments() == true
         canManagePlaceImages = user?.isAdmin() == true
     }
 
@@ -235,6 +240,8 @@ fun SettingsPage(
                 manageUsersSecondary = labels.manageUsersSecondary,
                 manageAreas = labels.manageAreas,
                 manageAreasSecondary = labels.manageAreasSecondary,
+                manageComments = labels.manageComments,
+                manageCommentsSecondary = labels.manageCommentsSecondary,
                 managePlaceImages = labels.managePlaceImages,
                 managePlaceImagesSecondary = labels.managePlaceImagesSecondary,
                 sectionMap = labels.sectionMap,
@@ -253,6 +260,7 @@ fun SettingsPage(
             includeImageStats = includeImageStats,
             includeManageUsers = canManageUsers,
             includeManageAreas = canManageAreas,
+            includeManageComments = canManageComments,
             includeManagePlaceImages = canManagePlaceImages,
             includeAbout = versionLabel != null,
         ),
@@ -267,6 +275,7 @@ fun SettingsPage(
                 "imageStats" -> onOpenImageStats()
                 "manageUsers" -> onOpenManageUsers()
                 "manageAreas" -> onOpenManageAreas()
+                "manageComments" -> onOpenManageComments()
                 "managePlaceImages" -> onOpenManagePlaceImages()
                 "checkForUpdates" -> {
                     updateMessage = null

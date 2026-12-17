@@ -21,6 +21,7 @@ import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.getPendingEvents
 import org.btcmap.api.getPlaceCoordinates
 import org.btcmap.api.getPlaceImages
+import org.btcmap.api.getPublicUser
 import org.btcmap.api.revokeEvent
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.place.Place
@@ -362,12 +363,14 @@ internal fun MapRoute(
             onSelectedPlaceIdChange(place.id)
             refreshSheet(place)
         },
+        loadCommentAuthor = { id -> services.api.getPublicUser(id).name },
         onPlaceDismissed = {
             onSelectedPlaceIdChange(null)
             currentOpenPlaceId = null
         },
         onOpenPlaceFullScreen = { place ->
             onSelectedPlaceIdChange(null)
+            currentOpenPlaceId = null
             onNavigate(AppRoute.Place(place.id, place.getLocalizedName()))
         },
         onPlaceAction = { place, action ->
@@ -388,6 +391,8 @@ internal fun MapRoute(
                 PlaceAction.ToggleBookmark -> toggleBookmark(place)
                 PlaceAction.AddPhoto -> addPhoto(place)
                 PlaceAction.Verify -> {
+                    onSelectedPlaceIdChange(null)
+                    currentOpenPlaceId = null
                     if (services.settings.authorized) {
                         onNavigate(AppRoute.Report(place.id, place.getLocalizedName(), "verified"))
                     } else {
@@ -396,6 +401,8 @@ internal fun MapRoute(
                 }
 
                 PlaceAction.Report -> {
+                    onSelectedPlaceIdChange(null)
+                    currentOpenPlaceId = null
                     if (services.settings.authorized) {
                         onNavigate(AppRoute.Report(place.id, place.getLocalizedName(), null))
                     } else {
@@ -403,11 +410,17 @@ internal fun MapRoute(
                     }
                 }
 
-                PlaceAction.Boost ->
+                PlaceAction.Boost -> {
+                    onSelectedPlaceIdChange(null)
+                    currentOpenPlaceId = null
                     onNavigate(AppRoute.Boost(place.id, place.getLocalizedName()))
+                }
 
-                PlaceAction.AddComment ->
+                PlaceAction.AddComment -> {
+                    onSelectedPlaceIdChange(null)
+                    currentOpenPlaceId = null
                     onNavigate(AppRoute.AddComment(place.id, place.getLocalizedName()))
+                }
 
                 else -> {}
             }

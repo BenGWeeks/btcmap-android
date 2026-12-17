@@ -8,6 +8,7 @@ const val COMMENT = "comment"
 const val CREATED_AT = "created_at"
 const val UPDATED_AT = "updated_at"
 const val DELETED_AT = "deleted_at"
+const val AUTHOR_ID = "user_id"
 
 const val CREATE = """
     CREATE TABLE $TABLE (
@@ -16,7 +17,8 @@ const val CREATE = """
         $COMMENT TEXT NOT NULL,
         $CREATED_AT TEXT NOT NULL,
         $UPDATED_AT TEXT NOT NULL,
-        $DELETED_AT TEXT
+        $DELETED_AT TEXT,
+        $AUTHOR_ID INTEGER
     );
  """
 

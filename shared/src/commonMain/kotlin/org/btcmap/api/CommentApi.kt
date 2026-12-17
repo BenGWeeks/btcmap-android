@@ -15,6 +15,8 @@ data class GetCommentsItem(
     val createdAt: String,
     val updatedAt: String,
     val deletedAt: String?,
+    /** The public comment author's user id, or null when anonymous. */
+    val authorId: Long? = null,
 )
 
 data class CommentQuoteResponse(
@@ -37,6 +39,44 @@ suspend fun Api.getComments(updatedSince: Instant?, limit: Long): List<GetCommen
     return call(HttpMethod.Get, url) { it.toGetCommentsItems() }
 }
 
+/**
+ * Moderation search across place comments (`GET /v4/place-comments/search`),
+ * newest updated first. Restricted to area managers, admins and roots; a
+ * geofenced moderator only sees comments inside their fence unless [areaIds]
+ * names areas within it, which the server enforces.
+ */
+suspend fun Api.searchComments(
+    includeDeleted: Boolean = false,
+    areaIds: List<Long> = emptyList(),
+    limit: Int = 100,
+    offset: Int = 0,
+): List<GetCommentsItem> {
+    val url = buildUrl("v4", "place-comments", "search") {
+        if (includeDeleted) parameters.append("include_deleted", "true")
+        if (areaIds.isNotEmpty()) {
+            parameters.append("area_ids", areaIds.joinToString(","))
+        }
+        parameters.append("limit", "$limit")
+        parameters.append("offset", "$offset")
+    }
+
+    return call(HttpMethod.Get, url) { it.toGetCommentsItems() }
+}
+
+/** Soft-deletes a comment (`DELETE /v4/place-comments/{id}`). */
+suspend fun Api.deleteComment(id: Long): GetCommentsItem {
+    val url = buildUrl("v4", "place-comments", "$id")
+
+    return call(HttpMethod.Delete, url) { it.toJsonObject().toGetCommentsItem() }
+}
+
+/** Restores a soft-deleted comment (`POST /v4/place-comments/{id}/restore`). */
+suspend fun Api.restoreComment(id: Long): GetCommentsItem {
+    val url = buildUrl("v4", "place-comments", "$id", "restore")
+
+    return call(HttpMethod.Post, url) { it.toJsonObject().toGetCommentsItem() }
+}
+
 suspend fun Api.getCommentQuote(): CommentQuoteResponse {
     val url = buildUrl("v4", "place-comments", "quote")
 
@@ -51,12 +91,22 @@ suspend fun Api.getCommentQuote(): CommentQuoteResponse {
     }
 }
 
-suspend fun Api.addComment(placeId: Long, comment: String): AddCommentResponse {
+/**
+ * Orders a comment for [placeId]. [anonymous] controls whether the published
+ * comment exposes the signed-in author's identity; the server records the
+ * author for authorized requests either way but only exposes it when public.
+ */
+suspend fun Api.addComment(
+    placeId: Long,
+    comment: String,
+    anonymous: Boolean,
+): AddCommentResponse {
     val url = buildUrl("v4", "place-comments")
 
     val req = buildJsonObject {
         put("place_id", placeId.toString())
         put("comment", comment)
+        put("anonymous", anonymous)
     }
 
     return call(HttpMethod.Post, url, body = req) { it.toAddCommentResponse() }
@@ -74,6 +124,7 @@ internal fun JsonObject.toGetCommentsItem(): GetCommentsItem {
         createdAt = string("created_at"),
         updatedAt = string("updated_at"),
         deletedAt = nonBlankStringOrNull("deleted_at"),
+        authorId = longOrNull("user_id"),
     )
 }
 
