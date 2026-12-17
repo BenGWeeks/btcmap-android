@@ -75,6 +75,7 @@ import org.btcmap.ui.AppTheme
 import org.btcmap.ui.AppRoute
 import org.btcmap.ui.AppServices
 import org.btcmap.ui.MapStyleSpec
+import org.btcmap.ui.map.configureWebMapRuntime
 import org.btcmap.ui.appLabels
 import org.btcmap.ui.formatBytes
 import org.btcmap.ui.urlPath
@@ -131,6 +132,9 @@ private suspend fun bundleSource(http: HttpClient, name: String): Source {
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    // The browser runtime needs the location puck plugin registered before the
+    // first map is created.
+    configureWebMapRuntime()
     // Compose empties its container when it starts, so it mounts in #app while
     // the shell's startup screen (index.html) sits beside it and stays up until
     // Compose has painted a frame.

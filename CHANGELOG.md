@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Upgrade to Kotlin 2.5.0 and MapLibre Compose 0.22.0: shared maps now render through the new Rust engine (`mln-rs`) on Android, desktop and web, which replaces MapLibre Native and GL JS with one engine and brings globe, terrain, plugins and updated style APIs; the app migrates to builder-based layers, `GestureOptions`, focus-based camera framing, location puck plugin registration and the new per-platform desktop runtime artifacts
+
 - Fix missing images on the web app in Firefox: image requests carried the app's custom User-Agent header, which triggered a CORS preflight the static image host rejected, so area header images (and other Coil images) stayed blank; the web image loader now uses a client without that header
 
 - Support area URLs like `https://app.btcmap.org/areas/bitcoin-powerhouse` and `https://btcmap.org/area/7` the way place and event URLs already work: the shared parser recognizes `/areas/<alias>` and `/area/<id-or-alias>`, Android opens the area (including the manifest app links), the web app resolves it from the local cache or the API and mirrors the area's `/areas/<alias>` address and title, and Caddy serves the shell and OpenGraph preview page for area links

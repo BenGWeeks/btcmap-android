@@ -1,6 +1,6 @@
 package org.btcmap.ui.map
 
-import org.maplibre.compose.util.VisibleBounds
+import org.maplibre.compose.camera.VisibleBounds
 
 /**
  * The viewport expanded so markers just off screen are preloaded, ported from

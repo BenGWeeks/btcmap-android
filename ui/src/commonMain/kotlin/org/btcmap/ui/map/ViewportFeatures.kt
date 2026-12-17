@@ -19,7 +19,7 @@ import org.btcmap.platform.ioDispatcher
 import org.btcmap.platform.runsOnSingleThread
 import org.maplibre.compose.map.MapEvent
 import org.maplibre.compose.map.MapState
-import org.maplibre.compose.map.StyleLoadState
+import org.maplibre.compose.style.StyleLoadState
 
 /**
  * Keeps the rows fetched for the map's viewport up to date while the camera
@@ -85,7 +85,7 @@ fun <T : Any> rememberViewportData(
                     CAMERA_PREFETCH_MS
                 }
                 while (true) {
-                    if (state.isCameraMoving) {
+                    if (state.cameraMotion.inProgress) {
                             requests.trySend(Unit)
                         delay(interval)
                     } else {
@@ -102,7 +102,7 @@ fun <T : Any> rememberViewportData(
                     // then for a quiet moment, so the query is for the viewport
                     // the user is looking at instead of one the camera has
                     // already left.
-                    while (state.isCameraMoving) delay(CAMERA_SETTLE_POLL_MS)
+                    while (state.cameraMotion.inProgress) delay(CAMERA_SETTLE_POLL_MS)
                     delay(CAMERA_SETTLE_MS)
                     requests.trySend(Unit)
                 }
@@ -118,7 +118,8 @@ fun <T : Any> rememberViewportData(
                 // for it instead of bailing, so the features around the initial
                 // camera load without the user having to move the map.
                 val viewport = state.viewport ?: state.awaitViewport()
-                val bounds = ViewportBounds(viewport.visibleBounds)
+                val visible = viewport.visibleBounds() ?: continue
+                val bounds = ViewportBounds(visible)
                 val rows = withContext(ioDispatcher) { latestFetch(bounds) }
 
                 // The camera may have moved while the query ran. While it is
@@ -126,7 +127,8 @@ fun <T : Any> rememberViewportData(
                 // the pins that did arrive beats leaving the map bare mid-pan;
                 // once it has stopped, only an exact match is published.
                 val current = state.viewport
-                val moved = current != null && ViewportBounds(current.visibleBounds) != bounds
+                val currentVisible = current?.visibleBounds()
+                val moved = currentVisible != null && ViewportBounds(currentVisible) != bounds
                 if (moved) {
                     // Drop it and wait for the next refresh: asking again right
                     // away would spawn a query per completion, and the worker

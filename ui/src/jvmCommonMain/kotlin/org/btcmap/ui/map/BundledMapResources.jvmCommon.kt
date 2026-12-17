@@ -5,7 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLDecoder
 import java.util.concurrent.ConcurrentHashMap
-import org.maplibre.compose.resource.MapResourceProvider
+import org.maplibre.compose.network.MapResourceProvider
 
 /**
  * The URL scheme the bundled map resources are served under. The app's styles

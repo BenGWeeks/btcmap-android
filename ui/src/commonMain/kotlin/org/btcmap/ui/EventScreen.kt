@@ -200,13 +200,13 @@ fun EventScreen(
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
             ) {
                 FilledTonalIconButton(
-                    onClick = { mapState?.zoomBy(1.0) },
+                    onClick = { mapState?.zoomMapBy(1.0) },
                     modifier = Modifier.testTag(EVENT_ZOOM_IN_TAG),
                 ) {
                     MaterialSymbol(glyph = "add", contentDescription = labels.zoomIn)
                 }
                 FilledTonalIconButton(
-                    onClick = { mapState?.zoomBy(-1.0) },
+                    onClick = { mapState?.zoomMapBy(-1.0) },
                     modifier = Modifier.testTag(EVENT_ZOOM_OUT_TAG),
                 ) {
                     MaterialSymbol(glyph = "remove", contentDescription = labels.zoomOut)
@@ -495,7 +495,7 @@ private fun WebsiteRow(
     }
 }
 
-private fun MapState.zoomBy(delta: Double) {
+private fun MapState.zoomMapBy(delta: Double) {
     val camera = cameraPosition
-    setCameraPosition(camera.copy(zoom = camera.zoom + delta))
+    moveCamera(camera.copy(zoom = camera.zoom + delta).toCameraUpdate())
 }

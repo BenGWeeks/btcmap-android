@@ -22,22 +22,21 @@ import org.btcmap.db.table.place.Marker
 import org.btcmap.map.MAP_OBJECT_KIND_MERCHANT
 import org.btcmap.map.toMarkerGeoJson
 import org.btcmap.ui.LocalIconFont
-import org.maplibre.compose.camera.CameraMoveReason
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
-import org.maplibre.compose.expressions.dsl.Feature
-import org.maplibre.compose.expressions.dsl.all
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToString
-import org.maplibre.compose.expressions.dsl.eq
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToString
+import org.maplibre.compose.expression.dsl.eq
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
-import org.maplibre.compose.layers.CircleLayer
+import org.maplibre.compose.layer.CircleLayer
 import org.maplibre.compose.map.MapEvent
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Position
 
@@ -127,15 +126,16 @@ fun CommentsMap(
             CircleLayer(
                 id = COMMENTS_SELECTION_HALO_LAYER_ID,
                 source = source,
+            ) {
                 filter = all(
-                    Feature.get("kind").convertToString().eq(const(MAP_OBJECT_KIND_MERCHANT)),
-                    Feature.get("id").convertToString().eq(const(selectedId?.toString().orEmpty())),
-                ),
-                visible = selectedId != null,
-                color = const(palette.markerBackground),
-                opacity = const(0.3f),
-                radius = const(COMMENTS_SELECTION_HALO_RADIUS),
-            )
+                    feature["kind"].convertToString().eq(const(MAP_OBJECT_KIND_MERCHANT)),
+                    feature["id"].convertToString().eq(const(selectedId?.toString().orEmpty())),
+                )
+                visible = selectedId != null
+                color = const(palette.markerBackground)
+                opacity = const(0.3f)
+                radius = const(COMMENTS_SELECTION_HALO_RADIUS)
+            }
 
             MerchantMarkerLayers(
                 source = source,
@@ -159,22 +159,16 @@ fun CommentsMap(
         val currentOnDeselect by rememberUpdatedState(onDeselect)
         val interactions = remember {
             MapInteractions {
-                callbacks {
-                    click {
-                        onUnhandled {
-                            currentOnDeselect()
-                            ClickResult.Consume
-                        }
-                    }
+                onUnhandledClick {
+                    currentOnDeselect()
+                    ClickResult.Consume
                 }
             }
         }
 
         LaunchedEffect(state) {
             state.events.collect { event ->
-                if (event is MapEvent.CameraMoveEnded &&
-                    state.cameraMoveReason == CameraMoveReason.Gesture
-                ) {
+                if (event is MapEvent.GestureStarted) {
                     cameraTakenOver = true
                 }
             }
@@ -190,7 +184,7 @@ fun CommentsMap(
                         events = fitPoints.map { EventsMapPoint(it.id, it.marker.lat, it.marker.lon) },
                         width = size.width,
                         height = size.height,
-                    )?.let(state::setCameraPosition)
+                    )?.let { state.moveCamera(it.toCameraUpdate()) }
                 }
         }
 

@@ -72,11 +72,9 @@ fun LocationPickerMap(
 
     LaunchedEffect(state, moveTo) {
         val target = moveTo ?: return@LaunchedEffect
-        state.cameraPosition.let { current ->
-            state.setCameraPosition(
-                current.copy(center = Position(target.lon, target.lat)),
-            )
-        }
+        state.moveCamera(
+            state.cameraPosition.copy(center = Position(target.lon, target.lat)).toCameraUpdate(),
+        )
     }
 
     val textMeasurer = rememberTextMeasurer()

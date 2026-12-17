@@ -12,9 +12,9 @@ import org.btcmap.map.EXCHANGE_MARKER_ICON_PREFIX
 import org.btcmap.map.MAX_COMMENT_BADGE
 import org.btcmap.map.MERCHANT_MARKER_IMAGE_PREFIX
 import org.maplibre.compose.map.MapState
-import org.maplibre.compose.map.MissingImageRequest
-import org.maplibre.compose.map.MissingImageResolver
-import org.maplibre.compose.map.ResolvedStyleImage
+import org.maplibre.compose.style.MissingImageRequest
+import org.maplibre.compose.style.MissingImageResolver
+import org.maplibre.compose.style.ResolvedStyleImage
 
 /**
  * Supplies the marker images the style asks for.
@@ -62,9 +62,12 @@ private class MarkerImageResolver(
         images[request.id]?.let { return it }
 
         // Building a bitmap parses the pin outline, measures the glyph and
-        // rasterizes it, so it runs off the UI thread.
-        val bitmap = withContext(Dispatchers.Default) { bitmapFor(request.id) } ?: return null
-        return ResolvedStyleImage.fromBitmap(bitmap).also { images[request.id] = it }
+        // rasterizes it, and 0.22 copies those pixels into a prepared image on
+        // the calling thread, so both run off the UI thread.
+        val resolved = withContext(Dispatchers.Default) {
+            bitmapFor(request.id)?.let(ResolvedStyleImage::fromBitmap)
+        } ?: return null
+        return resolved.also { images[request.id] = it }
     }
 
     private fun bitmapFor(id: String): ImageBitmap? = when {

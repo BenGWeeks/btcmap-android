@@ -210,9 +210,6 @@ private fun DownloadProgress.toAreaState(metadata: OfflineRegionMetadata): Offli
 
         is DownloadProgress.Error -> OfflineAreaState.Failed(message.ifBlank { reason.value })
 
-        is DownloadProgress.TileLimitExceeded ->
-            OfflineAreaState.Failed("Tile limit exceeded: $limit")
-
         // The pack was deleted while observed (by another screen or the
         // manager): the area no longer has anything on disk, and the manager's
         // next emission drops the state.

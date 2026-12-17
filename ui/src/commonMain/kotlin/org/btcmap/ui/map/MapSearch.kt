@@ -151,7 +151,7 @@ fun rememberSearchResults(
         // only a ranking boost, which a generic term ignores in favour of
         // globally-named features, so the request is bounded to turn "cafe" into
         // the cafes around the map rather than any feature named "Cafe".
-        val viewbox = state.viewport?.visibleBounds?.let { visible ->
+        val viewbox = state.viewport?.visibleBounds()?.let { visible ->
             val bounds = ViewportBounds.expand(ViewportBounds(visible), scaleFactor = 1.0)
             NominatimViewbox(
                 west = bounds.west,

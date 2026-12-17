@@ -6,30 +6,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.btcmap.map.MAX_COMMENT_BADGE
 import org.btcmap.map.MAP_OBJECT_KIND_MERCHANT
-import org.maplibre.compose.expressions.ast.Expression
-import org.maplibre.compose.expressions.dsl.Feature
-import org.maplibre.compose.expressions.dsl.all
-import org.maplibre.compose.expressions.dsl.condition
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToBoolean
-import org.maplibre.compose.expressions.dsl.convertToNumber
-import org.maplibre.compose.expressions.dsl.convertToString
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.gt
-import org.maplibre.compose.expressions.dsl.gte
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.neq
-import org.maplibre.compose.expressions.dsl.plus
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.value.NumberValue
-import org.maplibre.compose.expressions.value.StringValue
-import org.maplibre.compose.expressions.value.SymbolAnchor
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.LayerDefaults
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonSource
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.expression.Expression
+import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.branch
+import org.maplibre.compose.expression.dsl.case
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToBoolean
+import org.maplibre.compose.expression.dsl.convertToNumber
+import org.maplibre.compose.expression.dsl.convertToString
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.gt
+import org.maplibre.compose.expression.dsl.gte
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.neq
+import org.maplibre.compose.expression.dsl.plus
+import org.maplibre.compose.expression.value.StringValue
+import org.maplibre.compose.expression.value.SymbolAnchor
+import org.maplibre.compose.layer.CircleLayer
+import org.maplibre.compose.layer.LayerDefaults
+import org.maplibre.compose.layer.SymbolLayer
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.GeoJsonSource
+import org.maplibre.compose.source.rememberGeoJsonSource
 
 const val MERCHANT_CLUSTER_BACKGROUND_LAYER_ID = "merchant_cluster_background"
 const val MERCHANT_CLUSTER_COUNT_LAYER_ID = "merchant_cluster_count"
@@ -60,23 +59,25 @@ fun MerchantLayers(
     CircleLayer(
         id = MERCHANT_CLUSTER_BACKGROUND_LAYER_ID,
         source = source,
-        filter = Feature.has("point_count"),
-        color = const(clusterBackgroundColor),
-        radius = const(23.dp),
-    )
+    ) {
+        filter = feature.has("point_count")
+        color = const(clusterBackgroundColor)
+        radius = const(23.dp)
+    }
 
     SymbolLayer(
         id = MERCHANT_CLUSTER_COUNT_LAYER_ID,
         source = source,
-        textField = Feature.get("point_count").convertToString().cast(),
-        textSize = const(18.sp),
-        textColor = const(clusterTextColor),
+    ) {
+        textField = feature["point_count"].convertToString().cast()
+        textSize = const(18.sp)
+        textColor = const(clusterTextColor)
         textFont = if (usingOpenFreeMap) {
             const(listOf("Noto Sans Bold"))
         } else {
             LayerDefaults.FontNames
-        },
-    )
+        }
+    }
 
     if (showMarkers) {
         MerchantMarkerLayers(source = source, onMarkerClick = onMarkerClick)
@@ -96,21 +97,27 @@ internal fun MerchantMarkerLayers(
     SymbolLayer(
         id = MERCHANT_MARKER_LAYER_ID,
         source = source,
+    ) {
         filter = all(
-            Feature.get("cluster").neq(const(true)),
-            Feature.get("kind").convertToString().eq(const(MAP_OBJECT_KIND_MERCHANT)),
-        ),
-        sortKey = Feature.get("sortKey").convertToNumber().cast(),
-        iconImage = image(markerImageName()),
-        iconAnchor = const(SymbolAnchor.Bottom),
-        iconAllowOverlap = const(true),
-        iconIgnorePlacement = const(true),
-        iconOpacity = switch(
-            condition(Feature.get("outdated").convertToBoolean(), const(0.85f)),
+            feature["cluster"].neq(const(true)),
+            feature["kind"].convertToString().eq(const(MAP_OBJECT_KIND_MERCHANT)),
+        )
+        sortKey = feature["sortKey"].convertToNumber().cast()
+        iconImage = image(markerImageName())
+        iconAnchor = const(SymbolAnchor.Bottom)
+        iconAllowOverlap = const(true)
+        iconIgnorePlacement = const(true)
+        iconOpacity = case(
+            branch(
+                test = feature["outdated"].convertToBoolean(),
+                output = const(0.85f),
+            ),
             fallback = const(1f),
-        ),
-        onClick = onMarkerClick,
-    )
+        )
+        interactions {
+            onClick { event -> event.onMarkerClick(event.hits.map { it.feature }) }
+        }
+    }
 }
 
 /**
@@ -118,27 +125,27 @@ internal fun MerchantMarkerLayers(
  * the same shape `org.btcmap.map.merchantMarkerImageName` produces.
  */
 private fun markerImageName(): Expression<StringValue> {
-    val comments = Feature.get("comments").convertToNumber()
+    val comments = feature["comments"].convertToNumber()
 
-    val variant = switch(
-        condition(Feature.get("outdated").convertToBoolean(), const("-outdated")),
-        condition(Feature.get("boosted").convertToBoolean(), const("-boosted")),
+    val variant = case(
+        branch(test = feature["outdated"].convertToBoolean(), output = const("-outdated")),
+        branch(test = feature["boosted"].convertToBoolean(), output = const("-boosted")),
         fallback = const(""),
     )
 
-    val badge = switch(
-        condition(
-            comments.gt(const(0).cast<NumberValue<Number>>()),
-            const("-b") + switch(
-                condition(
-                    comments.gte(const(MAX_COMMENT_BADGE.toInt() + 1).cast<NumberValue<Number>>()),
-                    const("9p"),
+    val badge = case(
+        branch(
+            test = comments.gt(const(0f)),
+            output = const("-b") + case(
+                branch(
+                    test = comments.gte(const((MAX_COMMENT_BADGE.toInt() + 1).toFloat())),
+                    output = const("9p"),
                 ),
-                fallback = Feature.get("comments").convertToString(),
+                fallback = feature["comments"].convertToString(),
             ),
         ),
         fallback = const(""),
     )
 
-    return const("merchant-marker-") + Feature.get("iconId").convertToString() + variant + badge
+    return const("merchant-marker-") + feature["iconId"].convertToString() + variant + badge
 }

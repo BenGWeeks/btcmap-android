@@ -10,17 +10,17 @@ import org.btcmap.db.table.area.Area
 import org.btcmap.map.toRenderGeoJson
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraPosition
-import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.expression.dsl.const
 import org.maplibre.compose.interaction.MapInteractions
-import org.maplibre.compose.layers.FillLayer
-import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.layer.FillLayer
+import org.maplibre.compose.layer.LineLayer
 import org.maplibre.compose.map.MapUiOptions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
-import org.maplibre.compose.util.DpPadding
+import org.maplibre.compose.camera.DpPadding
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Position
 
@@ -69,18 +69,20 @@ fun AreaPreviewMap(
         FillLayer(
             id = AREA_PREVIEW_FILL_LAYER_ID,
             source = source,
-            color = const(borderColor),
+        ) {
+            color = const(borderColor)
             // The translucency must live on the layer's own `opacity`: a `Color`
             // alpha inside `const(...)` is dropped and the fill renders fully
             // transparent.
-            opacity = const(AREA_PREVIEW_FILL_OPACITY),
-        )
+            opacity = const(AREA_PREVIEW_FILL_OPACITY)
+        }
         LineLayer(
             id = AREA_PREVIEW_LINE_LAYER_ID,
             source = source,
-            color = const(borderColor),
-            width = const(3.dp),
-        )
+        ) {
+            color = const(borderColor)
+            width = const(3.dp)
+        }
     }
 
     LaunchedEffect(state, bounds) {
@@ -88,7 +90,7 @@ fun AreaPreviewMap(
             state.fitCameraToBounds(
                 it,
                 CameraFit(
-                    fitPadding = DpPadding(
+                    margin = DpPadding(
                         left = AREA_PREVIEW_FIT_PADDING,
                         top = AREA_PREVIEW_FIT_PADDING,
                         right = AREA_PREVIEW_FIT_PADDING,
@@ -103,7 +105,7 @@ fun AreaPreviewMap(
         modifier = modifier,
         state = state,
         interactions = MapInteractions.None,
-        uiOptions = MapUiOptions.None,
+        uiOptions = MapUiOptions.Standard,
         overlay = {},
     )
 }

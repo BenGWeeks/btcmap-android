@@ -17,7 +17,7 @@ kotlin {
 
     android {
         namespace = "org.btcmap.ui"
-        // MapLibre Compose 0.21.0 requires compileSdk 37.2 or later.
+        // MapLibre Compose 0.22.0 requires compileSdk 37.2 or later.
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }
@@ -34,7 +34,7 @@ kotlin {
         }
     }
 
-    // The Compose UI on the browser. MapLibre Compose 0.21.0 publishes a wasmJs
+    // The Compose UI on the browser. MapLibre Compose 0.22.0 publishes a wasmJs
     // artifact, so the shared screens and the map can target the web.
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
@@ -68,6 +68,7 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(libs.maplibre.compose)
+            implementation(libs.maplibre.location)
             api(libs.kotlinx.datetime)
             implementation(libs.coil.compose)
         }
@@ -75,7 +76,6 @@ kotlin {
         androidMain.dependencies {
             // WindowCompat, for the system-bar icon appearance over the map.
             implementation(libs.androidx.core)
-            runtimeOnly(libs.maplibre.compose.runtime.opengl.android)
         }
 
         // `jvmMain` deliberately declares no Compose or MapLibre native runtime.
@@ -98,6 +98,7 @@ kotlin {
                 implementation(compose.material3)
                 implementation(libs.androidx.sqlite)
                 implementation(libs.maplibre.compose)
+                implementation(libs.maplibre.location)
                 api(libs.kotlinx.datetime)
                 implementation(libs.coil.compose)
             }
@@ -115,7 +116,7 @@ kotlin {
             // The tests render on this machine only, so they take this machine's
             // native runtimes (the library itself deliberately carries none).
             implementation(compose.desktop.currentOs)
-            implementation(libs.maplibre.compose.runtime.opengl.linux.x64)
+            implementation(libs.maplibre.compose.runtime.linux.x64)
         }
     }
 }

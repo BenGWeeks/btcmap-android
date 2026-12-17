@@ -140,6 +140,7 @@ dependencies {
     // so the shared screens need the SVG decoder to draw those chips.
     implementation(libs.coil.svg)
     implementation(libs.maplibre.compose)
+    implementation(libs.maplibre.location)
     // Provides Dispatchers.Main on the AWT event thread, which the map's engine
     // callbacks need.
     implementation(libs.kotlinx.coroutines.swing)
@@ -156,11 +157,11 @@ dependencies {
     // machine running Gradle back to `implementation` — so `run`, the tests and
     // the Linux AppImage keep working unchanged.
     "linuxAmd64"(compose.desktop.linux_x64)
-    "linuxAmd64"(libs.maplibre.compose.runtime.opengl.linux.x64)
+    "linuxAmd64"(libs.maplibre.compose.runtime.linux.x64)
     "windowsAmd64"(compose.desktop.windows_x64)
-    "windowsAmd64"(libs.maplibre.compose.runtime.opengl.windows.x64)
+    "windowsAmd64"(libs.maplibre.compose.runtime.windows.x64)
     "macAarch64"(compose.desktop.macos_arm64)
-    "macAarch64"(libs.maplibre.compose.runtime.opengl.macos.arm64)
+    "macAarch64"(libs.maplibre.compose.runtime.macos.arm64)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit)

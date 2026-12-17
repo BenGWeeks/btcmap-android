@@ -29,22 +29,21 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import org.btcmap.map.MAP_OBJECT_KIND_EVENT
 import org.btcmap.ui.LocalIconFont
-import org.maplibre.compose.camera.CameraMoveReason
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.interaction.MapInteractions
-import org.maplibre.compose.expressions.dsl.Feature
-import org.maplibre.compose.expressions.dsl.all
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToString
-import org.maplibre.compose.expressions.dsl.eq
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToString
+import org.maplibre.compose.expression.dsl.eq
 import org.maplibre.compose.interaction.ClickResult
-import org.maplibre.compose.layers.CircleLayer
+import org.maplibre.compose.layer.CircleLayer
 import org.maplibre.compose.map.MapEvent
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Position
 
@@ -154,15 +153,16 @@ fun MyEventsMap(
             CircleLayer(
                 id = EVENTS_SELECTION_HALO_LAYER_ID,
                 source = source,
+            ) {
                 filter = all(
-                    Feature.get("kind").convertToString().eq(const(MAP_OBJECT_KIND_EVENT)),
-                    Feature.get("id").convertToString().eq(const(selectedId?.toString().orEmpty())),
-                ),
-                visible = selectedId != null,
-                color = const(palette.markerBackground),
-                opacity = const(0.3f),
-                radius = const(SELECTION_HALO_RADIUS),
-            )
+                    feature["kind"].convertToString().eq(const(MAP_OBJECT_KIND_EVENT)),
+                    feature["id"].convertToString().eq(const(selectedId?.toString().orEmpty())),
+                )
+                visible = selectedId != null
+                color = const(palette.markerBackground)
+                opacity = const(0.3f)
+                radius = const(SELECTION_HALO_RADIUS)
+            }
 
             EventMarkerLayers(
                 source = source,
@@ -197,22 +197,16 @@ fun MyEventsMap(
         val currentOnDeselect by rememberUpdatedState(onDeselect)
         val interactions = remember {
             MapInteractions {
-                callbacks {
-                    click {
-                        onUnhandled {
-                            currentOnDeselect()
-                            ClickResult.Consume
-                        }
-                    }
+                onUnhandledClick {
+                    currentOnDeselect()
+                    ClickResult.Consume
                 }
             }
         }
 
         LaunchedEffect(state) {
             state.events.collect { event ->
-                if (event is MapEvent.CameraMoveEnded &&
-                    state.cameraMoveReason == CameraMoveReason.Gesture
-                ) {
+                if (event is MapEvent.GestureStarted) {
                     cameraTakenOver = true
                 }
             }
@@ -225,7 +219,7 @@ fun MyEventsMap(
                 .distinctUntilChanged()
                 .collect { size ->
                     eventsCamera(fitEvents, size.width, size.height)
-                        ?.let(state::setCameraPosition)
+                        ?.let { state.moveCamera(it.toCameraUpdate()) }
                 }
         }
 

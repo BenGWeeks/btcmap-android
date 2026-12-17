@@ -8,20 +8,20 @@ import androidx.compose.ui.unit.sp
 import org.btcmap.map.EVENT_MARKER_ICON_NAME
 import org.btcmap.map.ICON_OFFSET_Y
 import org.btcmap.map.MAP_OBJECT_KIND_EVENT
-import org.maplibre.compose.expressions.dsl.Feature
-import org.maplibre.compose.expressions.dsl.all
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToString
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.neq
-import org.maplibre.compose.expressions.value.SymbolAnchor
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.LayerDefaults
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonSource
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToString
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.neq
+import org.maplibre.compose.expression.value.SymbolAnchor
+import org.maplibre.compose.layer.CircleLayer
+import org.maplibre.compose.layer.LayerDefaults
+import org.maplibre.compose.layer.SymbolLayer
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.GeoJsonSource
+import org.maplibre.compose.source.rememberGeoJsonSource
 
 const val EVENT_CLUSTER_BACKGROUND_LAYER_ID = "event_cluster_background"
 const val EVENT_CLUSTER_COUNT_LAYER_ID = "event_cluster_count"
@@ -51,23 +51,25 @@ fun EventLayers(
     CircleLayer(
         id = EVENT_CLUSTER_BACKGROUND_LAYER_ID,
         source = source,
-        filter = Feature.has("point_count"),
-        color = const(clusterBackgroundColor),
-        radius = const(23.dp),
-    )
+    ) {
+        filter = feature.has("point_count")
+        color = const(clusterBackgroundColor)
+        radius = const(23.dp)
+    }
 
     SymbolLayer(
         id = EVENT_CLUSTER_COUNT_LAYER_ID,
         source = source,
-        textField = Feature.get("point_count").convertToString().cast(),
-        textSize = const(18.sp),
-        textColor = const(clusterTextColor),
+    ) {
+        textField = feature["point_count"].convertToString().cast()
+        textSize = const(18.sp)
+        textColor = const(clusterTextColor)
         textFont = if (usingOpenFreeMap) {
             const(listOf("Noto Sans Bold"))
         } else {
             LayerDefaults.FontNames
-        },
-    )
+        }
+    }
 
     if (showMarkers) {
         EventMarkerLayers(source = source, onMarkerClick = onMarkerClick)
@@ -87,27 +89,31 @@ internal fun EventMarkerLayers(
     SymbolLayer(
         id = EVENT_MARKER_LAYER_ID,
         source = source,
-        filter = eventMarkerFilter(),
-        iconImage = image(EVENT_PIN_IMAGE_ID),
-        iconAnchor = const(SymbolAnchor.Bottom),
-        iconAllowOverlap = const(true),
-        iconIgnorePlacement = const(true),
-        onClick = onMarkerClick,
-    )
+    ) {
+        filter = eventMarkerFilter()
+        iconImage = image(EVENT_PIN_IMAGE_ID)
+        iconAnchor = const(SymbolAnchor.Bottom)
+        iconAllowOverlap = const(true)
+        iconIgnorePlacement = const(true)
+        interactions {
+            onClick { event -> event.onMarkerClick(event.hits.map { it.feature }) }
+        }
+    }
 
     SymbolLayer(
         id = EVENT_ICON_LAYER_ID,
         source = source,
-        filter = eventMarkerFilter(),
-        iconImage = image(EVENT_MARKER_ICON_NAME),
-        iconAnchor = const(SymbolAnchor.Center),
-        iconOffset = const(DpOffset(0.dp, ICON_OFFSET_Y.dp)),
-        iconAllowOverlap = const(true),
-        iconIgnorePlacement = const(true),
-    )
+    ) {
+        filter = eventMarkerFilter()
+        iconImage = image(EVENT_MARKER_ICON_NAME)
+        iconAnchor = const(SymbolAnchor.Center)
+        iconOffset = const(DpOffset(0.dp, ICON_OFFSET_Y.dp))
+        iconAllowOverlap = const(true)
+        iconIgnorePlacement = const(true)
+    }
 }
 
 private fun eventMarkerFilter() = all(
-    Feature.get("cluster").neq(const(true)),
-    Feature.get("kind").convertToString().eq(const(MAP_OBJECT_KIND_EVENT)),
+    feature["cluster"].neq(const(true)),
+    feature["kind"].convertToString().eq(const(MAP_OBJECT_KIND_EVENT)),
 )

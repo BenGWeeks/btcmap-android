@@ -14,7 +14,7 @@ import org.btcmap.map.MapArea
 import org.btcmap.map.MapAreasController
 import org.maplibre.compose.map.MapEvent
 import org.maplibre.compose.map.MapState
-import org.maplibre.compose.map.StyleLoadState
+import org.maplibre.compose.style.StyleLoadState
 
 /**
  * The areas containing the map centre, looked up locally as the camera settles,

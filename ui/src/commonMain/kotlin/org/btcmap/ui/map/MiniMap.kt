@@ -71,7 +71,7 @@ internal fun MiniMap(
             modifier = Modifier.fillMaxSize(),
             state = state,
             interactions = MapInteractions.None,
-            uiOptions = MapUiOptions.None,
+            uiOptions = MapUiOptions.Standard,
             // The banner is a decorative preview, not a map to explore: drop the
             // MapLibre logo and attribution pill the same way the positioning
             // maps do. `overlay` is what removes them, not `MapUiOptions`.

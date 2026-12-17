@@ -20,7 +20,7 @@ import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.map.MapUiOptions
 import org.maplibre.compose.map.MaplibreMap
-import org.maplibre.compose.map.StyleLoadState
+import org.maplibre.compose.style.StyleLoadState
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Position
@@ -96,7 +96,7 @@ fun PlacePreviewMap(
         modifier = modifier,
         state = state,
         interactions = MapInteractions.None,
-        uiOptions = MapUiOptions.None,
+        uiOptions = MapUiOptions.Standard,
         // The place preview is a detail view, not the main map: drop the
         // MapLibre logo and expanding attribution pill. `overlay` is what
         // removes them, not `MapUiOptions`.

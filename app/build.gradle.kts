@@ -25,7 +25,7 @@ android {
     namespace = "org.btcmap"
 
     compileSdk {
-        // MapLibre Compose 0.21.0 requires compileSdk 37.2 or later.
+        // MapLibre Compose 0.22.0 requires compileSdk 37.2 or later.
         version = release(37) { minorApiLevel = 2 }
     }
 

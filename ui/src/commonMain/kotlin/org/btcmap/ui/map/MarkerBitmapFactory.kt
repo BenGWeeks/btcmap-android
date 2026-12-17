@@ -29,8 +29,8 @@ import org.btcmap.map.isOutdated
 import org.btcmap.platform.PlatformLock
 import org.btcmap.platform.withLock
 import org.btcmap.ui.DEFAULT_NOTE_ICON
-import org.maplibre.compose.map.ResolvedStyleImage
-import org.maplibre.compose.map.StyleImages
+import org.maplibre.compose.style.ResolvedStyleImage
+import org.maplibre.compose.style.StyleImages
 import kotlin.math.roundToInt
 
 /**

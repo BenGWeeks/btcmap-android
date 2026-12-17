@@ -2,18 +2,17 @@ package org.btcmap.ui.map
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.maplibre.compose.expressions.dsl.Feature
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToString
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.value.SymbolAnchor
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.LayerDefaults
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToString
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.value.SymbolAnchor
+import org.maplibre.compose.layer.LayerDefaults
+import org.maplibre.compose.layer.SymbolLayer
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.rememberGeoJsonSource
 
 const val MAP_CLUSTER_BACKGROUND_LAYER_ID = "map_cluster_background"
 const val MAP_CLUSTER_COUNT_LAYER_ID = "map_cluster_count"
@@ -54,25 +53,27 @@ fun MapObjectLayers(
     SymbolLayer(
         id = MAP_CLUSTER_BACKGROUND_LAYER_ID,
         source = source,
-        filter = Feature.has("point_count"),
-        iconImage = image(CLUSTER_BUBBLE_IMAGE_ID),
-        iconAnchor = const(SymbolAnchor.Center),
-        iconAllowOverlap = const(true),
-        iconIgnorePlacement = const(true),
-    )
+    ) {
+        filter = feature.has("point_count")
+        iconImage = image(CLUSTER_BUBBLE_IMAGE_ID)
+        iconAnchor = const(SymbolAnchor.Center)
+        iconAllowOverlap = const(true)
+        iconIgnorePlacement = const(true)
+    }
 
     SymbolLayer(
         id = MAP_CLUSTER_COUNT_LAYER_ID,
         source = source,
-        textField = Feature.get("point_count").convertToString().cast(),
-        textSize = const(18.sp),
-        textColor = const(clusterTextColor),
+    ) {
+        textField = feature["point_count"].convertToString().cast()
+        textSize = const(18.sp)
+        textColor = const(clusterTextColor)
         textFont = if (usingOpenFreeMap) {
             const(listOf("Noto Sans Bold"))
         } else {
             LayerDefaults.FontNames
-        },
-    )
+        }
+    }
 
     if (showMarkers) {
         if (MarkerKind.Merchants in visibleKinds) {
@@ -90,7 +91,7 @@ fun MapObjectLayers(
             )
         }
         if (MarkerKind.Notes in visibleKinds) {
-            NoteMarkerLayers(source = source, onClick = onNoteClick)
+            NoteMarkerLayers(source = source, onMarkerClick = onNoteClick)
         }
     }
 }

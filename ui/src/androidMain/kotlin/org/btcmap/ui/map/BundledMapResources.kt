@@ -3,6 +3,7 @@ package org.btcmap.ui.map
 import android.content.Context
 import android.content.res.AssetManager
 import java.io.FileNotFoundException
+import org.maplibre.compose.location.LocationPuckPlugin
 import org.maplibre.compose.map.DefaultMapRuntime
 
 /**
@@ -16,6 +17,7 @@ fun configureBundledMapResources(context: Context) {
     val assets = context.applicationContext.assets
     DefaultMapRuntime.configure {
         resourceProvider = bundledMapResourceProvider(assets::readBytesOrNull)
+        plugins = listOf(LocationPuckPlugin)
     }
 }
 

@@ -13,7 +13,7 @@ kotlin {
     // to `android {}` with the Android-KMP library plugin (AGP 9).
     android {
         namespace = "org.btcmap.shared"
-        // MapLibre Compose 0.21.0 requires compileSdk 37.2 or later.
+        // MapLibre Compose 0.22.0 requires compileSdk 37.2 or later.
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }

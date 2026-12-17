@@ -8,29 +8,28 @@ import androidx.compose.ui.unit.sp
 import org.btcmap.map.EXCHANGE_MARKER_ICON_PREFIX
 import org.btcmap.map.ICON_OFFSET_Y
 import org.btcmap.map.MAP_OBJECT_KIND_EXCHANGE
-import org.maplibre.compose.expressions.dsl.Feature
-import org.maplibre.compose.expressions.dsl.all
-import org.maplibre.compose.expressions.dsl.condition
-import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.convertToBoolean
-import org.maplibre.compose.expressions.dsl.convertToNumber
-import org.maplibre.compose.expressions.dsl.convertToString
-import org.maplibre.compose.expressions.dsl.eq
-import org.maplibre.compose.expressions.dsl.gt
-import org.maplibre.compose.expressions.dsl.gte
-import org.maplibre.compose.expressions.dsl.image
-import org.maplibre.compose.expressions.dsl.neq
-import org.maplibre.compose.expressions.dsl.plus
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.value.NumberValue
-import org.maplibre.compose.expressions.value.SymbolAnchor
-import org.maplibre.compose.expressions.value.TranslateAnchor
-import org.maplibre.compose.layers.CircleLayer
-import org.maplibre.compose.layers.LayerDefaults
-import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.GeoJsonData
-import org.maplibre.compose.sources.GeoJsonSource
-import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.branch
+import org.maplibre.compose.expression.dsl.case
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.expression.dsl.convertToBoolean
+import org.maplibre.compose.expression.dsl.convertToNumber
+import org.maplibre.compose.expression.dsl.convertToString
+import org.maplibre.compose.expression.dsl.eq
+import org.maplibre.compose.expression.dsl.feature
+import org.maplibre.compose.expression.dsl.gt
+import org.maplibre.compose.expression.dsl.gte
+import org.maplibre.compose.expression.dsl.image
+import org.maplibre.compose.expression.dsl.neq
+import org.maplibre.compose.expression.dsl.plus
+import org.maplibre.compose.expression.value.SymbolAnchor
+import org.maplibre.compose.expression.value.TranslateAnchor
+import org.maplibre.compose.layer.CircleLayer
+import org.maplibre.compose.layer.LayerDefaults
+import org.maplibre.compose.layer.SymbolLayer
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.GeoJsonSource
+import org.maplibre.compose.source.rememberGeoJsonSource
 
 const val EXCHANGE_CLUSTER_BACKGROUND_LAYER_ID = "exchange_cluster_background"
 const val EXCHANGE_CLUSTER_TEXT_LAYER_ID = "exchange_cluster_text"
@@ -65,23 +64,25 @@ fun ExchangeLayers(
     CircleLayer(
         id = EXCHANGE_CLUSTER_BACKGROUND_LAYER_ID,
         source = source,
-        filter = Feature.has("point_count"),
-        color = const(clusterBackgroundColor),
-        radius = const(23.dp),
-    )
+    ) {
+        filter = feature.has("point_count")
+        color = const(clusterBackgroundColor)
+        radius = const(23.dp)
+    }
 
     SymbolLayer(
         id = EXCHANGE_CLUSTER_TEXT_LAYER_ID,
         source = source,
-        textField = Feature.get("point_count").convertToString().cast(),
-        textSize = const(18.sp),
-        textColor = const(clusterTextColor),
+    ) {
+        textField = feature["point_count"].convertToString().cast()
+        textSize = const(18.sp)
+        textColor = const(clusterTextColor)
         textFont = if (usingOpenFreeMap) {
             const(listOf("Noto Sans Bold"))
         } else {
             LayerDefaults.FontNames
-        },
-    )
+        }
+    }
 
     if (showMarkers) {
         ExchangeMarkerLayers(
@@ -105,66 +106,73 @@ internal fun ExchangeMarkerLayers(
     badgeTextColor: Color,
     onMarkerClick: MarkerClickHandler,
 ) {
-    val isNotCluster = Feature.get("cluster").neq(const(true))
+    val isNotCluster = feature["cluster"].neq(const(true))
     val isExchange =
-        Feature.get("kind").convertToString().eq(const(MAP_OBJECT_KIND_EXCHANGE))
+        feature["kind"].convertToString().eq(const(MAP_OBJECT_KIND_EXCHANGE))
 
     SymbolLayer(
         id = EXCHANGE_MARKER_LAYER_ID,
         source = source,
-        filter = all(isNotCluster, isExchange),
-        iconImage = image(MARKER_PIN_IMAGE_ID),
-        iconAnchor = const(SymbolAnchor.Bottom),
-        iconAllowOverlap = const(true),
-        iconIgnorePlacement = const(true),
-        onClick = onMarkerClick,
-    )
+    ) {
+        filter = all(isNotCluster, isExchange)
+        iconImage = image(MARKER_PIN_IMAGE_ID)
+        iconAnchor = const(SymbolAnchor.Bottom)
+        iconAllowOverlap = const(true)
+        iconIgnorePlacement = const(true)
+        interactions {
+            onClick { event -> event.onMarkerClick(event.hits.map { it.feature }) }
+        }
+    }
 
     SymbolLayer(
         id = EXCHANGE_MARKER_ICON_LAYER_ID,
         source = source,
-        filter = all(isNotCluster, isExchange),
-        iconImage = image(const(EXCHANGE_MARKER_ICON_PREFIX) + Feature.get("iconId").convertToString()),
-        iconAnchor = const(SymbolAnchor.Center),
-        iconOffset = const(DpOffset(0.dp, ICON_OFFSET_Y.dp)),
-        iconOpacity = switch(
-            condition(Feature.get("outdated").convertToBoolean(), const(OUTDATED_ICON_ALPHA)),
+    ) {
+        filter = all(isNotCluster, isExchange)
+        iconImage = image(const(EXCHANGE_MARKER_ICON_PREFIX) + feature["iconId"].convertToString())
+        iconAnchor = const(SymbolAnchor.Center)
+        iconOffset = const(DpOffset(0.dp, ICON_OFFSET_Y.dp))
+        iconOpacity = case(
+            branch(
+                test = feature["outdated"].convertToBoolean(),
+                output = const(OUTDATED_ICON_ALPHA),
+            ),
             fallback = const(1f),
-        ),
-        iconAllowOverlap = const(true),
-        iconIgnorePlacement = const(true),
-    )
+        )
+        iconAllowOverlap = const(true)
+        iconIgnorePlacement = const(true)
+    }
 
-    val hasComments = Feature.get("comments").convertToNumber()
-        .gt(const(0).cast<NumberValue<Number>>())
+    val hasComments = feature["comments"].convertToNumber().gt(const(0f))
 
     CircleLayer(
         id = EXCHANGE_COMMENT_COUNT_BACKGROUND_LAYER_ID,
         source = source,
-        filter = all(isNotCluster, isExchange, hasComments),
-        color = const(badgeBackgroundColor),
-        radius = const(9.dp),
-        opacity = const(1f),
-        translate = const(DpOffset(13.dp, -43.dp)),
-        translateAnchor = const(TranslateAnchor.Viewport),
-    )
+    ) {
+        filter = all(isNotCluster, isExchange, hasComments)
+        color = const(badgeBackgroundColor)
+        radius = const(9.dp)
+        opacity = const(1f)
+        translate = const(DpOffset(13.dp, -43.dp))
+        translateAnchor = const(TranslateAnchor.Viewport)
+    }
 
     SymbolLayer(
         id = EXCHANGE_COMMENT_COUNT_TEXT_LAYER_ID,
         source = source,
-        filter = all(isNotCluster, isExchange, hasComments),
-        textField = switch(
-            condition(
-                Feature.get("comments").convertToNumber()
-                    .gte(const(10).cast<NumberValue<Number>>()),
-                const("9+"),
+    ) {
+        filter = all(isNotCluster, isExchange, hasComments)
+        textField = case(
+            branch(
+                test = feature["comments"].convertToNumber().gte(const(10f)),
+                output = const("9+"),
             ),
-            fallback = Feature.get("comments").convertToString(),
-        ).cast(),
-        textSize = const(11.sp),
-        textColor = const(badgeTextColor),
-        textTranslate = const(DpOffset(13.dp, -43.dp)),
-        textTranslateAnchor = const(TranslateAnchor.Viewport),
-        textAllowOverlap = const(true),
-    )
+            fallback = feature["comments"].convertToString(),
+        ).cast()
+        textSize = const(11.sp)
+        textColor = const(badgeTextColor)
+        textTranslate = const(DpOffset(13.dp, -43.dp))
+        textTranslateAnchor = const(TranslateAnchor.Viewport)
+        textAllowOverlap = const(true)
+    }
 }

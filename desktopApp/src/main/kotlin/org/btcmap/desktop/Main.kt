@@ -24,10 +24,11 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.OkHttpClient
-import org.maplibre.compose.desktop.rememberAwtComposeMapPresentationHost
-import org.maplibre.compose.desktop.ProvideMapPresentationHost
+import org.maplibre.compose.location.LocationPuckPlugin
+import org.maplibre.compose.map.ProvideDesktopMapPresentationHost
+import org.maplibre.compose.map.rememberDesktopAwtMapPresentationHost
 import org.maplibre.compose.map.DefaultMapRuntime
-import org.maplibre.compose.util.ExperimentalMaplibreComposeApi
+import org.maplibre.compose.ExperimentalMaplibreComposeApi
 import java.awt.Color as AwtColor
 import androidx.compose.ui.graphics.Color
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -195,7 +196,7 @@ import org.btcmap.settings.mapZoom
 import org.btcmap.settings.offlineDownloadStyleUrl
 import org.btcmap.settings.offlineStyleFamily
 import org.maplibre.compose.camera.CameraPosition
-import org.maplibre.compose.resource.MapResourceProvider
+import org.maplibre.compose.network.MapResourceProvider
 import org.maplibre.spatialk.geojson.Position
 import org.btcmap.settings.showAttribution
 import org.btcmap.settings.verifiedFilterMinVerifiedAt
@@ -350,6 +351,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
     DefaultMapRuntime.configure {
         cacheFile = Path(home.cacheFile().absolutePath)
         resourceProvider = bundledMapResources()
+        plugins = listOf(LocationPuckPlugin)
     }
 
     Window(
@@ -455,8 +457,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         val pixelRatio = uiScale
         val offlinePacks = remember { MapLibreOfflinePacks(pixelRatio) }
         DisposableEffect(offlinePacks) { onDispose { offlinePacks.dispose() } }
-        val mapHost = rememberAwtComposeMapPresentationHost(window)
-        ProvideMapPresentationHost(mapHost) {
+        val mapHost = rememberDesktopAwtMapPresentationHost(window)
+        ProvideDesktopMapPresentationHost(mapHost) {
             AppTheme(iconFont = iconFont, density = uiDensity) {
                 // The window's own background is white, which shows through the
                 // transparent rows of screens like the settings list.

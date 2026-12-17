@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -128,23 +129,23 @@ import androidx.compose.material3.Text
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.interaction.ClickResult
+import org.maplibre.compose.interaction.GestureOptions
 import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.interaction.PointerButton
-import org.maplibre.compose.layers.LocationIndicatorLayer
+import org.maplibre.compose.location.LocationPuckLayer
 import org.maplibre.compose.location.LocationPermission
 import org.maplibre.compose.location.LocationTrackingEffect
 import org.maplibre.compose.location.LocationTrackingStatus
 import org.maplibre.compose.location.rememberLocationState
 import org.maplibre.compose.map.LocalMapState
 import org.maplibre.compose.map.MapEvent
-import org.maplibre.compose.map.StyleLoadState
+import org.maplibre.compose.style.StyleLoadState
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
+import org.maplibre.compose.overlay.BasicDisappearingCompassButton
 import org.maplibre.compose.overlay.CompassButtonStyle
-import org.maplibre.compose.overlay.DisappearingCompassButton
 import org.maplibre.compose.style.BaseStyle
-import org.maplibre.compose.util.DpPadding
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Position
 import kotlin.time.Instant
@@ -454,18 +455,18 @@ fun MapScreen(
     var viewportTopPx by remember { mutableStateOf(0f) }
     var viewportHeightPx by remember { mutableStateOf(0f) }
 
-    // The camera padding that centres a selected place or event between the
+    // The camera focus that centres a selected place or event between the
     // search bar's bottom and the sheet's top edge. The sheet opens at half the
-    // viewport, so its top edge sits there; the horizontal padding stays zero,
-    // centring the feature.
-    fun sheetPadding(): DpPadding? {
+    // viewport, so its top edge sits there; horizontally the focus stays in the
+    // middle of the map.
+    fun sheetFocus(): TransformOrigin? {
         if (!placeSheet || searchBarBottomPx <= 0f || viewportHeightPx <= 0f) return null
-        return with(density) {
-            DpPadding(
-                top = (searchBarBottomPx - viewportTopPx).toDp(),
-                bottom = (viewportHeightPx / 2f).toDp(),
-            )
-        }
+        val top = (searchBarBottomPx - viewportTopPx).coerceAtLeast(0f)
+        val bottom = viewportHeightPx / 2f
+        val frameHeight = viewportHeightPx - top - bottom
+        if (frameHeight <= 0f) return null
+        val y = ((top + frameHeight / 2f) / viewportHeightPx).coerceIn(0f, 1f)
+        return TransformOrigin(0.5f, y)
     }
 
     // Opening a place's or an event's sheet is a coordinate jump: the zoom the
@@ -476,7 +477,7 @@ fun MapScreen(
         CameraUpdate(
             center = Position(lon, lat),
             zoom = if (currentZoom != null && currentZoom < PLACE_MIN_ZOOM) PLACE_MIN_ZOOM else null,
-            padding = sheetPadding(),
+            focus = sheetFocus(),
         )
 
     // Makes sure a kind the map wants to show (a deep-linked place, a focused
@@ -694,15 +695,15 @@ fun MapScreen(
         // only thing that moves the camera, and only when the location button
         // asked for it: following every fix would fight the user's gestures.
         val mapState = checkNotNull(LocalMapState.current)
-        LocationIndicatorLayer(
+        LocationPuckLayer(
             id = LOCATION_INDICATOR_LAYER_ID,
             locationState = locationState,
         )
-        LocationTrackingEffect(locationState = locationState) {
+        LocationTrackingEffect(locationState = locationState) { change ->
             if (recenterToLocation) {
                 recenterToLocation = false
                 mapState.animateCamera(
-                    CameraUpdate(center = currentLocation.position, zoom = LOCATION_ZOOM),
+                    CameraUpdate(center = change.currentLocation.position, zoom = LOCATION_ZOOM),
                 )
             }
         }
@@ -754,73 +755,70 @@ fun MapScreen(
         copyCoordinatesLabel = currentMapContextMenuLabels.copyCoordinates,
     )
 
-    val mapInteractions = remember(mapRotationEnabled, mapTiltEnabled, contextMenuOnSecondaryClick) {
+    val gestureOptions = remember(mapRotationEnabled, mapTiltEnabled) {
+        GestureOptions {
+            // Bearing permission. A gesture binding cannot re-enable a
+            // movement the camera disallows, so this alone stops user
+            // rotation (two-finger twist, drag, keys).
+            rotate { enabled = mapRotationEnabled }
+            // Pitch permission, on the same terms as rotation.
+            pitch { enabled = mapTiltEnabled }
+        }
+    }
+
+    val mapInteractions = remember(contextMenuOnSecondaryClick) {
         MapInteractions {
-            camera {
-                // Bearing permission. A gesture binding cannot re-enable a
-                // movement the camera disallows, so this alone stops user
-                // rotation (two-finger twist, drag, keys).
-                rotate { enabled = mapRotationEnabled }
-                // Pitch permission, on the same terms as rotation.
-                pitch { enabled = mapTiltEnabled }
-            }
-            callbacks {
-                click {
-                    onUnhandled { event ->
-                        // A small box around the tap, so it need not land exactly
-                        // on the icon; the front-most POI under it wins.
-                        val offset = event.screenOffset
-                        val hitBox = DpRect(
-                            offset.x - POI_HIT_PADDING,
-                            offset.y - POI_HIT_PADDING,
-                            offset.x + POI_HIT_PADDING,
-                            offset.y + POI_HIT_PADDING,
-                        )
-                        scope.launch {
-                            val poi = state.queryRenderedFeatures(
-                                rect = hitBox,
-                                layerIds = POI_LAYER_IDS,
-                            ).firstNotNullOfOrNull { it.toPoiInfo(currentLanguage()) }
-                            if (poi != null) {
-                                shownPoi = poi
-                            } else {
-                                selectedPlace = null
-                                currentOnPlaceDismissed()
-                            }
-                        }
-                        ClickResult.Consume
+            onUnhandledClick { event ->
+                // A small box around the tap, so it need not land exactly
+                // on the icon; the front-most POI under it wins.
+                val offset = event.screenOffset
+                val hitBox = DpRect(
+                    offset.x - POI_HIT_PADDING,
+                    offset.y - POI_HIT_PADDING,
+                    offset.x + POI_HIT_PADDING,
+                    offset.y + POI_HIT_PADDING,
+                )
+                scope.launch {
+                    val poi = state.queryRenderedFeatures(
+                        rect = hitBox,
+                        layerIds = POI_LAYER_IDS,
+                    ).firstNotNullOfOrNull { it.toPoiInfo(currentLanguage()) }
+                    if (poi != null) {
+                        shownPoi = poi
+                    } else {
+                        selectedPlace = null
+                        currentOnPlaceDismissed()
                     }
                 }
-                // A right-click is the library's secondary click, which it routes
-                // to the long-press callback; a touch long press arrives here too,
-                // so the button is checked. It opens the map's context menu at the
-                // clicked point, with the add-location kinds the search field's
-                // action offers and the copy-coordinates action. With one action
-                // it acts directly; with none it leaves the click alone.
-                if (contextMenuOnSecondaryClick) {
-                    longClick {
-                        onEvent { event ->
-                            if (PointerButton.Secondary !in event.buttons) {
-                                return@onEvent ClickResult.Pass
-                            }
-                            val position = event.position ?: return@onEvent ClickResult.Pass
-                            val items = contextMenuItems(position.latitude, position.longitude)
-                            when (items.size) {
-                                0 -> ClickResult.Pass
-                                1 -> {
-                                    items.single().onClick()
-                                    ClickResult.Consume
-                                }
+                ClickResult.Consume
+            }
+            // A right-click is the library's secondary click, which it routes
+            // to the long-press callback; a touch long press arrives here too,
+            // so the button is checked. It opens the map's context menu at the
+            // clicked point, with the add-location kinds the search field's
+            // action offers and the copy-coordinates action. With one action
+            // it acts directly; with none it leaves the click alone.
+            if (contextMenuOnSecondaryClick) {
+                onLongClick { event ->
+                    if (PointerButton.Secondary !in event.buttons) {
+                        return@onLongClick ClickResult.Pass
+                    }
+                    val position = event.position ?: return@onLongClick ClickResult.Pass
+                    val items = contextMenuItems(position.latitude, position.longitude)
+                    when (items.size) {
+                        0 -> ClickResult.Pass
+                        1 -> {
+                            items.single().onClick()
+                            ClickResult.Consume
+                        }
 
-                                else -> {
-                                    mapContextMenu = MapContextMenuState(
-                                        offset = event.screenOffset,
-                                        lat = position.latitude,
-                                        lon = position.longitude,
-                                    )
-                                    ClickResult.Consume
-                                }
-                            }
+                        else -> {
+                            mapContextMenu = MapContextMenuState(
+                                offset = event.screenOffset,
+                                lat = position.latitude,
+                                lon = position.longitude,
+                            )
+                            ClickResult.Consume
                         }
                     }
                 }
@@ -902,10 +900,10 @@ fun MapScreen(
         shownPoi = null
         selectedPlace = place
         onPlaceSelected(place)
-        // MapLibre keeps the sheet padding apart from the camera target, so the
+        // MapLibre keeps the sheet focus apart from the camera target, so the
         // restored camera would leave the place at the viewport centre, behind
         // the reopened sheet. Wait for the search bar and viewport to be
-        // measured, then apply the same padded camera a marker tap does.
+        // measured, then apply the same focused camera a marker tap does.
         snapshotFlow { searchBarBottomPx > 0f && viewportHeightPx > 0f }.first { it }
         state.animateCamera(sheetCameraUpdate(place.lat, place.lon, state.cameraPosition.zoom))
     }
@@ -969,12 +967,12 @@ fun MapScreen(
                     // bearing and tilt are kept, and the zoom only moves when it
                     // is below the un-clustering threshold.
                     state.cameraPosition.let { current ->
-                        state.setCameraPosition(
+                        state.moveCamera(
                             current.copy(
                                 center = Position(place.lon, place.lat),
                                 zoom = maxOf(current.zoom, PLACE_MIN_ZOOM),
-                                padding = sheetPadding() ?: DpPadding.Zero,
-                            ),
+                                focus = sheetFocus() ?: TransformOrigin.Center,
+                            ).toCameraUpdate(),
                         )
                     }
                 }
@@ -986,12 +984,12 @@ fun MapScreen(
                     // Like a place search result: jump to the event and open its
                     // sheet, so it is not lost inside a cluster.
                     state.cameraPosition.let { current ->
-                        state.setCameraPosition(
+                        state.moveCamera(
                             current.copy(
                                 center = Position(event.lon, event.lat),
                                 zoom = maxOf(current.zoom, PLACE_MIN_ZOOM),
-                                padding = sheetPadding() ?: DpPadding.Zero,
-                            ),
+                                focus = sheetFocus() ?: TransformOrigin.Center,
+                            ).toCameraUpdate(),
                         )
                     }
                 }
@@ -1162,9 +1160,8 @@ fun MapScreen(
             MaplibreMap(
                 modifier = Modifier.fillMaxSize(),
                 state = state,
+                gestureOptions = gestureOptions,
                 interactions = mapInteractions,
-                // Texture rendering on Android: the default Surface mode leaves
-                // the map blank after the view is resized (maplibre-compose#1121).
                 uiOptions = platformMapUiOptions(),
                 // The map would otherwise include MapOverlay.Default, its
                 // MapLibre logo and expanding attribution pill. The app draws
@@ -1254,7 +1251,7 @@ fun MapScreen(
                 // Leaving the map's overlay also leaves MapState's
                 // composition local, so the map's own state is provided back.
                 CompositionLocalProvider(LocalMapState provides state) {
-                    DisappearingCompassButton(
+                    BasicDisappearingCompassButton(
                         size = AREA_CHIP_SIZE,
                         style = CompassButtonStyle(
                             containerColor = areaChipPalette.buttonBackground,

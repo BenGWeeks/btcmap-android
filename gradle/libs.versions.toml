@@ -5,7 +5,7 @@
 agp = "9.4.1"
 # This project is Kotlin-only
 # https://github.com/JetBrains/kotlin/releases
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 # Compose Multiplatform
 # https://github.com/JetBrains/compose-multiplatform/releases
 compose-plugin = "1.13.0"
@@ -72,7 +72,7 @@ okio = "3.18.2"
 atomicfu = "0.33.0"
 # MapLibre for Compose Multiplatform (shared map, Phase 3)
 # https://github.com/maplibre/maplibre-compose/releases
-maplibre-compose = "0.21.0"
+maplibre-compose = "0.22.0"
 # QR encoding for Lightning invoices, shared by every host.
 # https://github.com/zxing/zxing/releases
 zxing = "3.5.4"
@@ -127,13 +127,13 @@ androidx-test-espresso-core = { group = "androidx.test.espresso", name = "espres
 
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 maplibre-compose = { module = "org.maplibre.compose:maplibre-compose", version.ref = "maplibre-compose" }
-maplibre-compose-runtime-opengl-android = { module = "org.maplibre.compose:maplibre-compose-runtime-opengl-android", version.ref = "maplibre-compose" }
-maplibre-compose-runtime-opengl-linux-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-opengl-linux-x64", version.ref = "maplibre-compose" }
-# The other desktop platforms the cross-built packages need. Note there is no
-# macOS x64 runtime: MapLibre Compose 0.21.0 publishes only arm64 natives for
-# macOS, so Intel Macs cannot be supported.
-maplibre-compose-runtime-opengl-windows-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-opengl-windows-x64", version.ref = "maplibre-compose" }
-maplibre-compose-runtime-opengl-macos-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-opengl-macos-arm64", version.ref = "maplibre-compose" }
+maplibre-location = { module = "org.maplibre.compose:location", version.ref = "maplibre-compose" }
+# Desktop runtimes: each includes every graphics API the platform supports.
+# Note there is no macOS x64 runtime: MapLibre Compose publishes only arm64
+# natives for macOS, so Intel Macs cannot be supported.
+maplibre-compose-runtime-linux-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-linux-x64", version.ref = "maplibre-compose" }
+maplibre-compose-runtime-windows-x64 = { module = "org.maplibre.compose:maplibre-compose-runtime-windows-x64", version.ref = "maplibre-compose" }
+maplibre-compose-runtime-macos-arm64 = { module = "org.maplibre.compose:maplibre-compose-runtime-macos-arm64", version.ref = "maplibre-compose" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 jpinyin = { module = "com.github.stuxuhai:jpinyin", version.ref = "jpinyin" }
 coil = { group = "io.coil-kt.coil3", name = "coil", version.ref = "coil" }
