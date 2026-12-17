@@ -122,9 +122,10 @@ internal val TEST_PROFILE_LABELS = UserProfileLabels(
     logOut = "Log out",
     editUsername = "Change username",
     editPassword = "Change password",
-    uploadedImages = "Uploaded images",
+    uploadedImages = "My images",
     myEvents = "My events",
     myNotes = "My notes",
+    myComments = "My comments",
 )
 
 internal val TEST_SAVED_PLACES_LABELS = SavedItemsLabels(
@@ -174,6 +175,27 @@ internal val TEST_MY_NOTES_LABELS = MyNotesLabels(
     delete = "Delete",
     actionFailed = "Couldn't update the note",
     openOnMap = "Show on map",
+)
+
+internal val TEST_MY_COMMENTS_LABELS = MyCommentsLabels(
+    empty = "You haven't posted any comments yet.",
+    failed = "Couldn't load your comments",
+    retry = "Retry",
+    unknownPlace = { "Place #$it" },
+    date = { "date:$it" },
+    public = "Public",
+    anonymous = "Anonymous",
+    deleted = "Deleted",
+    restore = "Restore",
+    restoreFailed = "Couldn't restore the comment",
+    actionFailed = "Couldn't update the comment",
+    delete = DeleteActionLabels(
+        delete = "Delete",
+        title = "Delete this comment?",
+        message = "The comment will be hidden from everyone.",
+        failed = "Couldn't delete the comment",
+        cancel = "Cancel",
+    ),
 )
 
 internal val TEST_ADD_NOTE_LABELS = AddNoteLabels(

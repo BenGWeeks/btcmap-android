@@ -32,13 +32,17 @@ import kotlinx.coroutines.withContext
 import org.btcmap.account.AccountSession
 import org.btcmap.account.canManageEvents
 import org.btcmap.api.Api
+import org.btcmap.api.deleteComment
 import org.btcmap.api.deleteEvent
 import org.btcmap.api.deletePlaceImage
+import org.btcmap.api.getMyComments
 import org.btcmap.api.getMyEvents
 import org.btcmap.api.getMyPlaceImages
 import org.btcmap.api.placeImageUrl
+import org.btcmap.api.restoreComment
 import org.btcmap.api.revokeEvent
 import org.btcmap.api.signOut
+import org.btcmap.api.updateCommentAnonymity
 import org.btcmap.api.updatePassword
 import org.btcmap.auth.AuthError
 import org.btcmap.auth.AuthValidation
@@ -59,6 +63,7 @@ import org.btcmap.ui.map.EventMiniMap
 import org.btcmap.ui.map.EventsMapPoint
 import org.btcmap.ui.map.MyEventsMap
 import org.btcmap.ui.map.NoteMiniMap
+import org.btcmap.util.toInstant
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.spatialk.geojson.Position
 
@@ -110,6 +115,7 @@ fun ProfileScreen(
     imagesLabels: UploadedImagesLabels,
     eventsLabels: MyEventsLabels,
     notesLabels: MyNotesLabels,
+    commentsLabels: MyCommentsLabels,
     savedPlacesLabels: SavedItemsLabels,
     savedAreasLabels: SavedItemsLabels,
     /** The map style the my-events previews render with. */
@@ -121,6 +127,8 @@ fun ProfileScreen(
     onShowMyEventsChange: (Boolean) -> Unit,
     showMyNotes: Boolean,
     onShowMyNotesChange: (Boolean) -> Unit,
+    showMyComments: Boolean,
+    onShowMyCommentsChange: (Boolean) -> Unit,
     showSavedPlaces: Boolean,
     onShowSavedPlacesChange: (Boolean) -> Unit,
     showSavedAreas: Boolean,
@@ -280,6 +288,35 @@ fun ProfileScreen(
             },
         )
 
+        showMyComments -> MyCommentsScreen(
+            labels = commentsLabels,
+            load = {
+                val fetched = api.getMyComments(includeDeleted = true)
+                withContext(ioDispatcher) {
+                    fetched
+                        .sortedByDescending { it.createdAt.toInstant() }
+                        .map { comment ->
+                            val place = db.place.selectById(comment.placeId)
+                            MyCommentUi(
+                                id = comment.id,
+                                placeId = comment.placeId,
+                                placeName = place?.getLocalizedName()
+                                    ?: commentsLabels.unknownPlace(comment.placeId),
+                                text = comment.comment,
+                                createdAt = comment.createdAt,
+                                anonymous = comment.anonymous,
+                                deleted = comment.deletedAt != null,
+                            )
+                        }
+                }
+            },
+            updateAnonymous = { id, anonymous ->
+                api.updateCommentAnonymity(id, anonymous)
+            },
+            delete = { comment -> api.deleteComment(comment.id) },
+            restore = { comment -> api.restoreComment(comment.id) },
+        )
+
         showMyNotes -> MyNotesScreen(
             labels = notesLabels,
             load = {
@@ -363,6 +400,10 @@ fun ProfileScreen(
             onOpenMyNotes = {
                 message = null
                 onShowMyNotesChange(true)
+            },
+            onOpenMyComments = {
+                message = null
+                onShowMyCommentsChange(true)
             },
             onLogOut = {
                 scope.launch {

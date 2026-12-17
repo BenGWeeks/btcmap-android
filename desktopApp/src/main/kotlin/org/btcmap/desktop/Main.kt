@@ -1622,12 +1622,13 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
 
                         Route.Account -> {
                             // Saved places, saved areas, uploaded images, my
-                            // events and my notes are inside the profile, so the
-                            // screen's back arrow returns to the profile page
-                            // before leaving the account screen.
+                            // events, my notes and my comments are inside the
+                            // profile, so the screen's back arrow returns to the
+                            // profile page before leaving the account screen.
                             var showUploadedImages by remember { mutableStateOf(false) }
                             var showMyEvents by remember { mutableStateOf(false) }
                             var showMyNotes by remember { mutableStateOf(false) }
+                            var showMyComments by remember { mutableStateOf(false) }
                             var showSavedPlaces by remember { mutableStateOf(false) }
                             var showSavedAreas by remember { mutableStateOf(false) }
                             ScreenPage(
@@ -1635,6 +1636,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     showUploadedImages -> PROFILE_LABELS.uploadedImages
                                     showMyEvents -> PROFILE_LABELS.myEvents
                                     showMyNotes -> PROFILE_LABELS.myNotes
+                                    showMyComments -> PROFILE_LABELS.myComments
                                     showSavedPlaces -> PROFILE_LABELS.savedPlaces
                                     showSavedAreas -> PROFILE_LABELS.savedAreas
                                     else -> LABELS.profileTitle
@@ -1644,6 +1646,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                         showUploadedImages -> showUploadedImages = false
                                         showMyEvents -> showMyEvents = false
                                         showMyNotes -> showMyNotes = false
+                                        showMyComments -> showMyComments = false
                                         showSavedPlaces -> showSavedPlaces = false
                                         showSavedAreas -> showSavedAreas = false
                                         else -> nav.pop()
@@ -1666,6 +1669,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             imagesLabels = UPLOADED_IMAGES_LABELS,
                                             eventsLabels = MY_EVENTS_LABELS,
                                             notesLabels = MY_NOTES_LABELS,
+                                            commentsLabels = MY_COMMENTS_LABELS,
                                             savedPlacesLabels = SAVED_PLACES_LABELS,
                                             savedAreasLabels = SAVED_AREAS_LABELS,
                                             mapStyleUrl = HOSTED_STYLE_URL,
@@ -1678,6 +1682,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             onShowMyEventsChange = { showMyEvents = it },
                                             showMyNotes = showMyNotes,
                                             onShowMyNotesChange = { showMyNotes = it },
+                                            showMyComments = showMyComments,
+                                            onShowMyCommentsChange = { showMyComments = it },
                                             showSavedPlaces = showSavedPlaces,
                                             onShowSavedPlacesChange = { showSavedPlaces = it },
                                             showSavedAreas = showSavedAreas,
@@ -1708,6 +1714,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                                 showUploadedImages = false
                                                 showMyEvents = false
                                                 showMyNotes = false
+                                                showMyComments = false
                                                 showSavedPlaces = false
                                                 showSavedAreas = false
                                                 onLoggedOut()
@@ -2717,6 +2724,7 @@ private fun renderScreen(spec: String) {
                         var showUploadedImages by remember { mutableStateOf(false) }
                         var showMyEvents by remember { mutableStateOf(false) }
                         var showMyNotes by remember { mutableStateOf(false) }
+                        var showMyComments by remember { mutableStateOf(false) }
                         var showSavedPlaces by remember { mutableStateOf(false) }
                         var showSavedAreas by remember { mutableStateOf(false) }
                         AccountScreen(
@@ -2735,6 +2743,7 @@ private fun renderScreen(spec: String) {
                                     imagesLabels = UPLOADED_IMAGES_LABELS,
                                     eventsLabels = MY_EVENTS_LABELS,
                                     notesLabels = MY_NOTES_LABELS,
+                                    commentsLabels = MY_COMMENTS_LABELS,
                                     savedPlacesLabels = SAVED_PLACES_LABELS,
                                     savedAreasLabels = SAVED_AREAS_LABELS,
                                     mapStyleUrl = HOSTED_STYLE_URL,
@@ -2747,6 +2756,8 @@ private fun renderScreen(spec: String) {
                                     onShowMyEventsChange = { showMyEvents = it },
                                     showMyNotes = showMyNotes,
                                     onShowMyNotesChange = { showMyNotes = it },
+                                    showMyComments = showMyComments,
+                                    onShowMyCommentsChange = { showMyComments = it },
                                     showSavedPlaces = showSavedPlaces,
                                     onShowSavedPlacesChange = { showSavedPlaces = it },
                                     showSavedAreas = showSavedAreas,
@@ -3034,6 +3045,7 @@ private val ADD_EVENT_LABELS get() = LABELS.addEvent
 private val EDIT_EVENT_LABELS get() = LABELS.editEvent
 private val ADD_NOTE_LABELS get() = LABELS.addNote
 private val MY_NOTES_LABELS get() = LABELS.myNotes
+private val MY_COMMENTS_LABELS get() = LABELS.myComments
 private val SAVED_PLACES_LABELS get() = LABELS.savedPlaces
 private val SAVED_AREAS_LABELS get() = LABELS.savedAreas
 private val ADD_LOCATION_LABELS get() = LABELS.addLocation

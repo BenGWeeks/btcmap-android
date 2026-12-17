@@ -751,8 +751,8 @@ private fun EventDetailsRoute(
 /**
  * The account route: the shared [ProfileScreen] under a bar whose title follows
  * the profile's current sub-screen (saved places, saved areas, uploaded images,
- * my events or my notes), so the back affordance returns to the profile before
- * leaving the screen.
+ * my events, my notes or my comments), so the back affordance returns to the
+ * profile before leaving the screen.
  */
 @Composable
 private fun UserProfileRoute(
@@ -766,6 +766,7 @@ private fun UserProfileRoute(
     var showUploadedImages by remember { mutableStateOf(false) }
     var showMyEvents by remember { mutableStateOf(false) }
     var showMyNotes by remember { mutableStateOf(false) }
+    var showMyComments by remember { mutableStateOf(false) }
     var showSavedPlaces by remember { mutableStateOf(false) }
     var showSavedAreas by remember { mutableStateOf(false) }
     val mapStyle = services.rememberMapStyle()
@@ -775,6 +776,7 @@ private fun UserProfileRoute(
             showUploadedImages -> labels.uploadedImagesTitle
             showMyEvents -> labels.myEventsTitle
             showMyNotes -> labels.myNotesTitle
+            showMyComments -> labels.myCommentsTitle
             showSavedPlaces -> labels.savedPlacesTitle
             showSavedAreas -> labels.savedAreasTitle
             else -> labels.profileTitle
@@ -784,6 +786,7 @@ private fun UserProfileRoute(
                 showUploadedImages -> showUploadedImages = false
                 showMyEvents -> showMyEvents = false
                 showMyNotes -> showMyNotes = false
+                showMyComments -> showMyComments = false
                 showSavedPlaces -> showSavedPlaces = false
                 showSavedAreas -> showSavedAreas = false
                 else -> onBack()
@@ -800,6 +803,7 @@ private fun UserProfileRoute(
             imagesLabels = labels.uploadedImages,
             eventsLabels = labels.myEvents,
             notesLabels = labels.myNotes,
+            commentsLabels = labels.myComments,
             savedPlacesLabels = labels.savedPlaces,
             savedAreasLabels = labels.savedAreas,
             mapStyleUrl = mapStyle.url,
@@ -810,6 +814,8 @@ private fun UserProfileRoute(
             onShowMyEventsChange = { showMyEvents = it },
             showMyNotes = showMyNotes,
             onShowMyNotesChange = { showMyNotes = it },
+            showMyComments = showMyComments,
+            onShowMyCommentsChange = { showMyComments = it },
             showSavedPlaces = showSavedPlaces,
             onShowSavedPlacesChange = { showSavedPlaces = it },
             showSavedAreas = showSavedAreas,

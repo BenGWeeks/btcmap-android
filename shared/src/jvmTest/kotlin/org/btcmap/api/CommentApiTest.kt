@@ -55,6 +55,7 @@ class CommentApiTest : ApiTestBase() {
         val comment = api().getComments(updatedSince = null, limit = 10).single()
 
         Assert.assertEquals(42L, comment.authorId)
+        Assert.assertFalse(comment.anonymous)
     }
 
     @Test
@@ -168,6 +169,82 @@ class CommentApiTest : ApiTestBase() {
         Assert.assertEquals("/v4/place-comments/7/restore", request.url.encodedPath)
         Assert.assertEquals(7L, comment.id)
         Assert.assertNull(comment.deletedAt)
+    }
+
+    @Test
+    fun getMyComments_sendsIncludeDeletedAndParsesAnonymity() = runTest {
+        enqueueJson(
+            """
+            [
+                {
+                    "id": 1,
+                    "place_id": 100,
+                    "text": "Anonymous tip",
+                    "anonymous": true,
+                    "created_at": "2026-01-01T10:00:00Z",
+                    "updated_at": "2026-01-02T10:00:00Z"
+                },
+                {
+                    "id": 2,
+                    "place_id": 101,
+                    "text": "Public tip",
+                    "anonymous": false,
+                    "user_id": 42,
+                    "created_at": "2026-01-03T10:00:00Z",
+                    "updated_at": "2026-01-04T10:00:00Z"
+                }
+            ]
+            """.trimIndent()
+        )
+
+        val comments = api().getMyComments(includeDeleted = true)
+
+        val request = takeRequest()
+        Assert.assertEquals("GET", request.method)
+        Assert.assertEquals("/v4/users/me/comments", request.url.encodedPath)
+        Assert.assertEquals("true", request.url.queryParameter("include_deleted"))
+        Assert.assertEquals(2, comments.size)
+        Assert.assertTrue(comments[0].anonymous)
+        Assert.assertNull(comments[0].authorId)
+        Assert.assertFalse(comments[1].anonymous)
+        Assert.assertEquals(42L, comments[1].authorId)
+    }
+
+    @Test
+    fun getMyComments_defaultsToExcludingDeleted() = runTest {
+        enqueueJson("[]")
+
+        api().getMyComments()
+
+        val request = takeRequest()
+        Assert.assertNull(request.url.queryParameter("include_deleted"))
+    }
+
+    @Test
+    fun updateCommentAnonymity_patchesAnonymousAndParsesComment() = runTest {
+        enqueueJson(
+            """
+            {
+                "id": 7,
+                "place_id": 100,
+                "text": "Now public",
+                "anonymous": false,
+                "user_id": 42,
+                "created_at": "2026-01-01T10:00:00Z",
+                "updated_at": "2026-01-04T10:00:00Z"
+            }
+            """.trimIndent()
+        )
+
+        val comment = api().updateCommentAnonymity(7L, anonymous = false)
+
+        val request = takeRequest()
+        Assert.assertEquals("PATCH", request.method)
+        Assert.assertEquals("/v4/place-comments/7", request.url.encodedPath)
+        Assert.assertEquals("""{"anonymous":false}""", request.jsonBody())
+        Assert.assertEquals(7L, comment.id)
+        Assert.assertFalse(comment.anonymous)
+        Assert.assertEquals(42L, comment.authorId)
     }
 
     @Test

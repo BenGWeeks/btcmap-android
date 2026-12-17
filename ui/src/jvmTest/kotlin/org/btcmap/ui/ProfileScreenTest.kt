@@ -66,6 +66,36 @@ class ProfileScreenTest {
         assertNull(runBlocking { db.user.select() })
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun userProfile_opensMyComments() {
+        var opened = false
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    UserProfileScreen(
+                        state = UserProfileUiState(
+                            username = "alice",
+                            password = "••••••••",
+                            labels = TEST_PROFILE_LABELS,
+                        ),
+                        onEditUsername = {},
+                        onEditPassword = {},
+                        onOpenSavedPlaces = {},
+                        onOpenSavedAreas = {},
+                        onOpenUploadedImages = {},
+                        onOpenMyEvents = {},
+                        onOpenMyNotes = {},
+                        onOpenMyComments = { opened = true },
+                        onLogOut = {},
+                    )
+                }
+            }
+            onNodeWithText("My comments").performScrollTo().performClick()
+        }
+        assertTrue(opened)
+    }
+
     private fun seedUser() {
         runBlocking {
             db.user.insert(
@@ -85,6 +115,7 @@ class ProfileScreenTest {
         var showUploadedImages by remember { mutableStateOf(false) }
         var showMyEvents by remember { mutableStateOf(false) }
         var showMyNotes by remember { mutableStateOf(false) }
+        var showMyComments by remember { mutableStateOf(false) }
         var showSavedPlaces by remember { mutableStateOf(false) }
         var showSavedAreas by remember { mutableStateOf(false) }
         AppTheme {
@@ -97,6 +128,7 @@ class ProfileScreenTest {
                 imagesLabels = TEST_UPLOADED_IMAGES_LABELS,
                 eventsLabels = TEST_MY_EVENTS_LABELS,
                 notesLabels = TEST_MY_NOTES_LABELS,
+                commentsLabels = TEST_MY_COMMENTS_LABELS,
                 savedPlacesLabels = TEST_SAVED_PLACES_LABELS,
                 savedAreasLabels = TEST_SAVED_AREAS_LABELS,
                 mapStyleUrl = "",
@@ -107,6 +139,8 @@ class ProfileScreenTest {
                 onShowMyEventsChange = { showMyEvents = it },
                 showMyNotes = showMyNotes,
                 onShowMyNotesChange = { showMyNotes = it },
+                showMyComments = showMyComments,
+                onShowMyCommentsChange = { showMyComments = it },
                 showSavedPlaces = showSavedPlaces,
                 onShowSavedPlacesChange = { showSavedPlaces = it },
                 showSavedAreas = showSavedAreas,

@@ -64,7 +64,7 @@ data class UploadedImagesLabels(
  * it belongs to and a delete action. The list is loaded through [load] and
  * deleted through [delete], so the host owns the API calls and the screen stays
  * testable; a successful delete drops the row without a refetch. The screen
- * carries no title of its own: the host shows "Uploaded images" in its own
+ * carries no title of its own: the host shows "My images" in its own
  * title bar, and its back affordance leaves this screen.
  */
 @Composable

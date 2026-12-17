@@ -31,6 +31,8 @@ fun JsonObject.nonBlankStringOrNull(name: String): String? = stringOrNull(name)?
 
 fun JsonObject.longOrNull(name: String): Long? = optional(name) { it.jsonPrimitive.long }
 
+fun JsonObject.booleanOrNull(name: String): Boolean? = optional(name) { it.jsonPrimitive.boolean }
+
 fun JsonObject.doubleOrNull(name: String): Double? = optional(name) { it.jsonPrimitive.double }
 
 fun JsonObject.objectOrNull(name: String): JsonObject? = optional(name) { it.jsonObject }

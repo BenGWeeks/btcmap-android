@@ -262,7 +262,7 @@ internal val IW: Map<String, String> = mapOf(
         "update_available" to "עדכון זמין",
         "update_available_description" to "אם התקנת את האפליקציה הזו מחנות, אתה יכול להתעלם מזה ולתת לחנות לנהל עדכונים. אם התקנת דרך APK ישירות, לחץ על כפתור \"קבל APK\" כדי לעדכן.\n\nגרסה נוכחית: %1\$s\nגרסה אחרונה: %2\$s",
         "update_available_description_beta" to "גרסת בטא חדשה זמינה. תודה על השתתפותך בבדיקות הבטא של BTC Map. אנא צור קשר אם אתה מבחין בבאג או שיש לך הצעות לתכונות.\n\nהגרסה המותקנת: %1\$s\nהגרסה האחרונה: %2\$s",
-        "uploaded_images" to "תמונות שהועלו",
+        "uploaded_images" to "התמונות שלי",
         "username" to "שם משתמש",
         "username_changed" to "שם המשתמש עודכן",
         "verification_warning_not_verified" to "מקום זה טרם אומת, לכן ייתכן שפרטיו אינם מהימנים. אם אתה יודע שהוא עדיין מקבל sats, הקש על אימות. אם אתה יודע שהוא כבר לא, הקש על דיווח.",

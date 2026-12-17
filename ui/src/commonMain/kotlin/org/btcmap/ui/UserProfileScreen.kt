@@ -50,6 +50,7 @@ data class UserProfileLabels(
     val uploadedImages: String,
     val myEvents: String,
     val myNotes: String,
+    val myComments: String,
 )
 
 data class UserProfileUiState(
@@ -85,6 +86,7 @@ fun UserProfileScreen(
     onOpenUploadedImages: () -> Unit,
     onOpenMyEvents: () -> Unit,
     onOpenMyNotes: () -> Unit,
+    onOpenMyComments: () -> Unit,
     onLogOut: () -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
@@ -125,6 +127,7 @@ fun UserProfileScreen(
                                 onOpenSavedAreas = onOpenSavedAreas,
                                 onOpenMyEvents = onOpenMyEvents,
                                 onOpenMyNotes = onOpenMyNotes,
+                                onOpenMyComments = onOpenMyComments,
                                 onOpenUploadedImages = onOpenUploadedImages,
                             )
                         }
@@ -138,6 +141,7 @@ fun UserProfileScreen(
                         onOpenSavedAreas = onOpenSavedAreas,
                         onOpenMyEvents = onOpenMyEvents,
                         onOpenMyNotes = onOpenMyNotes,
+                        onOpenMyComments = onOpenMyComments,
                         onOpenUploadedImages = onOpenUploadedImages,
                     )
                     LogOutButton(state.labels.logOut, onLogOut)
@@ -227,6 +231,7 @@ private fun ContentCard(
     onOpenUploadedImages: () -> Unit,
     onOpenMyEvents: () -> Unit,
     onOpenMyNotes: () -> Unit,
+    onOpenMyComments: () -> Unit,
 ) {
     ProfileCard {
         NavRow(
@@ -251,6 +256,12 @@ private fun ContentCard(
             glyph = "notes",
             text = state.labels.myNotes,
             onClick = onOpenMyNotes,
+        )
+        ListDivider()
+        NavRow(
+            glyph = "comment",
+            text = state.labels.myComments,
+            onClick = onOpenMyComments,
         )
         ListDivider()
         NavRow(

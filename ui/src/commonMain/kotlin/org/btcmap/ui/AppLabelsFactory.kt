@@ -376,6 +376,7 @@ fun appLabels(
     uploadedImagesTitle = strings["uploaded_images"],
     myEventsTitle = strings["my_events"],
     myNotesTitle = strings["my_notes"],
+    myCommentsTitle = strings["my_comments"],
     savedPlacesTitle = strings["saved_places"],
     savedAreasTitle = strings["saved_areas"],
     userProfile = UserProfileLabels(
@@ -389,6 +390,7 @@ fun appLabels(
         uploadedImages = strings["uploaded_images"],
         myEvents = strings["my_events"],
         myNotes = strings["my_notes"],
+        myComments = strings["my_comments"],
     ),
     profileForm = ProfileFormLabels(
         passwordMask = strings["password_mask"],
@@ -443,6 +445,26 @@ fun appLabels(
         delete = strings["delete"],
         actionFailed = strings["my_notes_action_failed"],
         openOnMap = strings["note_show_on_map"],
+    ),
+    myComments = MyCommentsLabels(
+        empty = strings["my_comments_empty"],
+        failed = strings["my_comments_failed"],
+        retry = strings["retry"],
+        unknownPlace = { strings.format("my_comments_unknown_place", it) },
+        date = formatFeedDate,
+        public = strings["comment_public"],
+        anonymous = strings["comment_anonymous"],
+        deleted = strings["my_comments_deleted"],
+        restore = strings["my_comments_restore"],
+        restoreFailed = strings["my_comments_restore_failed"],
+        actionFailed = strings["my_comments_action_failed"],
+        delete = DeleteActionLabels(
+            delete = strings["delete"],
+            title = strings["my_comments_delete_title"],
+            message = strings["my_comments_delete_message"],
+            failed = strings["my_comments_delete_failed"],
+            cancel = strings["cancel"],
+        ),
     ),
     savedPlaces = SavedItemsLabels(
         empty = strings["no_saved_places"],

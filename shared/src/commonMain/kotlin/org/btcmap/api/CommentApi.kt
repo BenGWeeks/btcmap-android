@@ -17,6 +17,8 @@ data class GetCommentsItem(
     val deletedAt: String?,
     /** The public comment author's user id, or null when anonymous. */
     val authorId: Long? = null,
+    /** Whether the comment hides its author's identity. */
+    val anonymous: Boolean = authorId == null,
 )
 
 data class CommentQuoteResponse(
@@ -61,6 +63,34 @@ suspend fun Api.searchComments(
     }
 
     return call(HttpMethod.Get, url) { it.toGetCommentsItems() }
+}
+
+/**
+ * Lists the authenticated user's own comments (`GET /v4/users/me/comments`),
+ * including anonymous ones, oldest updated first. Comments awaiting payment
+ * are omitted. With [includeDeleted] soft-deleted comments are returned too so
+ * the author can restore them.
+ */
+suspend fun Api.getMyComments(includeDeleted: Boolean = false): List<GetCommentsItem> {
+    val url = buildUrl("v4", "users", "me", "comments") {
+        if (includeDeleted) parameters.append("include_deleted", "true")
+    }
+
+    return call(HttpMethod.Get, url) { it.toGetCommentsItems() }
+}
+
+/**
+ * Switches one of the authenticated user's comments between anonymous and
+ * public (`PATCH /v4/place-comments/{id}`). Bumps `updated_at` server-side so
+ * the public author id follows the change on sync.
+ */
+suspend fun Api.updateCommentAnonymity(id: Long, anonymous: Boolean): GetCommentsItem {
+    val url = buildUrl("v4", "place-comments", "$id")
+    val req = buildJsonObject {
+        put("anonymous", anonymous)
+    }
+
+    return call(HttpMethod.Patch, url, body = req) { it.toJsonObject().toGetCommentsItem() }
 }
 
 /** Soft-deletes a comment (`DELETE /v4/place-comments/{id}`). */
@@ -117,6 +147,7 @@ private fun String.toGetCommentsItems(): List<GetCommentsItem> {
 }
 
 internal fun JsonObject.toGetCommentsItem(): GetCommentsItem {
+    val authorId = longOrNull("user_id")
     return GetCommentsItem(
         id = long("id"),
         placeId = long("place_id"),
@@ -124,7 +155,8 @@ internal fun JsonObject.toGetCommentsItem(): GetCommentsItem {
         createdAt = string("created_at"),
         updatedAt = string("updated_at"),
         deletedAt = nonBlankStringOrNull("deleted_at"),
-        authorId = longOrNull("user_id"),
+        authorId = authorId,
+        anonymous = booleanOrNull("anonymous") ?: (authorId == null),
     )
 }
 
