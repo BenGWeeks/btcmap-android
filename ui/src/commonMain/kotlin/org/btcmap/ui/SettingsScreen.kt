@@ -54,6 +54,9 @@ sealed interface SettingsItem {
         override val title: String,
         override val secondary: String? = null,
         override val icon: String? = null,
+        /** When present, the leading slot draws this user's avatar instead. */
+        val avatarName: String? = null,
+        val avatarUrl: String? = null,
     ) : SettingsItem
 
     /**
@@ -136,13 +139,26 @@ private fun SettingsRow(
     onItemClick: (String) -> Unit,
     onItemCheckedChange: (String, Boolean) -> Unit,
 ) {
-    val leading: (@Composable () -> Unit)? = item.icon?.let { glyph ->
-        {
-            MaterialSymbol(
-                glyph = glyph,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val leading: (@Composable () -> Unit)? = when {
+        item is SettingsItem.Action && item.avatarName != null -> {
+            {
+                UserAvatar(
+                    name = item.avatarName,
+                    imageUrl = item.avatarUrl,
+                    textStyle = MaterialTheme.typography.titleSmall,
+                    size = 40.dp,
+                )
+            }
+        }
+
+        else -> item.icon?.let { glyph ->
+            {
+                MaterialSymbol(
+                    glyph = glyph,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 

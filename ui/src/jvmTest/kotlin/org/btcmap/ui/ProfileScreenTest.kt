@@ -6,13 +6,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.btcmap.db.table.user.SavedItem
@@ -66,6 +69,17 @@ class ProfileScreenTest {
         assertNull(runBlocking { db.user.select() })
     }
 
+    @Test
+    fun avatarInitials_usesSeparatedPartsOrTheFirstTwoCharacters() {
+        assertEquals("JO", avatarInitials("johnsmith"))
+        assertEquals("FB", avatarInitials("foo-bar"))
+        assertEquals("FB", avatarInitials("foo_bar"))
+        assertEquals("FB", avatarInitials("foo.bar"))
+        assertEquals("AB", avatarInitials("a--b"))
+        assertEquals("A", avatarInitials("a"))
+        assertEquals("", avatarInitials(""))
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun userProfile_opensMyComments() {
@@ -96,6 +110,88 @@ class ProfileScreenTest {
         assertTrue(opened)
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun userProfile_avatarClickOpensPicker() {
+        var opened = false
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    UserProfileScreen(
+                        state = UserProfileUiState(
+                            username = "alice",
+                            password = "••••••••",
+                            labels = TEST_PROFILE_LABELS,
+                        ),
+                        onEditUsername = {},
+                        onEditPassword = {},
+                        onEditAvatar = { opened = true },
+                        onOpenSavedPlaces = {},
+                        onOpenSavedAreas = {},
+                        onOpenUploadedImages = {},
+                        onOpenMyEvents = {},
+                        onOpenMyNotes = {},
+                        onOpenMyComments = {},
+                        onLogOut = {},
+                    )
+                }
+            }
+            onNodeWithContentDescription("Profile photo").performClick()
+        }
+        assertTrue(opened)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun userProfile_hasNoProfilePhotoRow() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    UserProfileScreen(
+                        state = UserProfileUiState(
+                            username = "alice",
+                            password = "••••••••",
+                            labels = TEST_PROFILE_LABELS,
+                        ),
+                        onEditUsername = {},
+                        onEditPassword = {},
+                        onOpenSavedPlaces = {},
+                        onOpenSavedAreas = {},
+                        onOpenUploadedImages = {},
+                        onOpenMyEvents = {},
+                        onOpenMyNotes = {},
+                        onOpenMyComments = {},
+                        onLogOut = {},
+                    )
+                }
+            }
+            onNodeWithText("Profile photo").assertDoesNotExist()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun profileScreen_avatarClickCallsPickerDirectly() {
+        seedUser()
+        var picked = false
+        runComposeUiTest {
+            setContent {
+                TestProfile(pickAvatar = {
+                    picked = true
+                    null
+                })
+            }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithContentDescription("Profile photo")
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            onNodeWithContentDescription("Profile photo").performClick()
+            waitUntil(timeoutMillis = 5_000) { picked }
+        }
+        assertTrue(picked)
+    }
+
     private fun seedUser() {
         runBlocking {
             db.user.insert(
@@ -111,7 +207,10 @@ class ProfileScreenTest {
     }
 
     @Composable
-    private fun TestProfile(onLoggedOut: () -> Unit = {}) {
+    private fun TestProfile(
+        onLoggedOut: () -> Unit = {},
+        pickAvatar: suspend () -> ByteArray? = { null },
+    ) {
         var showUploadedImages by remember { mutableStateOf(false) }
         var showMyEvents by remember { mutableStateOf(false) }
         var showMyNotes by remember { mutableStateOf(false) }
@@ -145,6 +244,7 @@ class ProfileScreenTest {
                 onShowSavedPlacesChange = { showSavedPlaces = it },
                 showSavedAreas = showSavedAreas,
                 onShowSavedAreasChange = { showSavedAreas = it },
+                pickAvatar = pickAvatar,
                 onLoggedOut = onLoggedOut,
             )
         }

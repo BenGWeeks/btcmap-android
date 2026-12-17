@@ -31,6 +31,11 @@ internal fun reportPhotoPicker(window: Frame): suspend () -> List<ByteArray> =
 internal fun placePhotoPicker(window: Frame): suspend () -> List<ByteArray> =
     uploadPhotoPicker(window, title = "Choose photo", multiple = false)
 
+/** A file picker for the account's profile photo. */
+internal fun avatarPhotoPicker(window: Frame): suspend () -> ByteArray? = {
+    uploadPhotoPicker(window, title = "Choose photo", multiple = false)().firstOrNull()
+}
+
 /**
  * Shows an AWT file dialog on the Compose UI thread (it must run there) and
  * reads and encodes the chosen files off it. Returns the photos that decoded as

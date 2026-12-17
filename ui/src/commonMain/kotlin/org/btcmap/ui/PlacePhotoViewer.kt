@@ -83,10 +83,11 @@ fun PlacePhotoViewer(
                         .background(Color.Black.copy(alpha = 0.55f))
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    MaterialSymbol(
-                        glyph = "person",
-                        contentDescription = null,
-                        tint = Color.White,
+                    UserAvatar(
+                        name = author,
+                        imageUrl = current.authorAvatarUrl,
+                        textStyle = MaterialTheme.typography.labelMedium,
+                        size = 24.dp,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(

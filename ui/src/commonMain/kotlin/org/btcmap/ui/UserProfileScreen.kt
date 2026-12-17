@@ -33,7 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,12 +52,16 @@ data class UserProfileLabels(
     val myEvents: String,
     val myNotes: String,
     val myComments: String,
+    val profilePhoto: String = "Profile photo",
+    val deletePhoto: String = "Delete photo",
 )
 
 data class UserProfileUiState(
     val username: String,
     val password: String,
     val labels: UserProfileLabels,
+    val avatarUrl: String? = null,
+    val hasAvatar: Boolean = false,
 )
 
 /** The window width at or above which the account uses its two-pane layout. */
@@ -66,10 +71,10 @@ private val PROFILE_EXPANDED_WIDTH = 840.dp
 private val PROFILE_MAX_WIDTH = 1000.dp
 
 /**
- * The signed-in account page: a placeholder avatar and username above the
- * account's edit actions, with the user's saved and submitted content in a
- * second group. [message] is an optional confirmation banner, such as the one
- * shown after a username or password change.
+ * The signed-in account page: the avatar (initials until a picture is set) and
+ * username above the account's edit actions, with the user's saved and
+ * submitted content in a second group. [message] is an optional confirmation
+ * banner, such as the one shown after a username or password change.
  *
  * The layout follows the Material 3 window size classes: a single column on a
  * phone, and two panes once the window is as wide as [PROFILE_EXPANDED_WIDTH],
@@ -90,6 +95,10 @@ fun UserProfileScreen(
     onLogOut: () -> Unit,
     modifier: Modifier = Modifier,
     message: String? = null,
+    errorMessage: String? = null,
+    onEditAvatar: () -> Unit = {},
+    onDeleteAvatar: () -> Unit = {},
+    onAvatarAvailability: (Boolean) -> Unit = {},
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val twoPane = maxWidth >= PROFILE_EXPANDED_WIDTH
@@ -109,6 +118,7 @@ fun UserProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 message?.let { MessageBanner(it) }
+                errorMessage?.let { ErrorBanner(it) }
 
                 if (twoPane) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -116,7 +126,12 @@ fun UserProfileScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            ProfileHeader(state)
+                            ProfileHeader(
+                                state,
+                                onEditAvatar,
+                                onDeleteAvatar,
+                                onAvatarAvailability,
+                            )
                             AccountCard(state, onEditUsername, onEditPassword)
                             LogOutButton(state.labels.logOut, onLogOut)
                         }
@@ -133,7 +148,7 @@ fun UserProfileScreen(
                         }
                     }
                 } else {
-                    ProfileHeader(state)
+                    ProfileHeader(state, onEditAvatar, onDeleteAvatar, onAvatarAvailability)
                     AccountCard(state, onEditUsername, onEditPassword)
                     ContentCard(
                         state = state,
@@ -153,14 +168,62 @@ fun UserProfileScreen(
 
 /** The avatar and username at the top of the account page. */
 @Composable
-private fun ProfileHeader(state: UserProfileUiState) {
+private fun ProfileHeader(
+    state: UserProfileUiState,
+    onEditAvatar: () -> Unit,
+    onDeleteAvatar: () -> Unit,
+    onAvatarAvailability: (Boolean) -> Unit,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp),
     ) {
-        AvatarPlaceholder()
+        Box(
+            modifier = Modifier
+                .size(80.dp)
+                .semantics { contentDescription = state.labels.profilePhoto }
+                .clickable(role = Role.Button, onClick = onEditAvatar),
+        ) {
+            UserAvatar(
+                name = state.username,
+                imageUrl = state.avatarUrl,
+                textStyle = MaterialTheme.typography.headlineMedium,
+                size = 80.dp,
+                onImageAvailability = onAvatarAvailability,
+            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(28.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    MaterialSymbol(glyph = "edit", contentDescription = null, size = 16.sp)
+                }
+            }
+            if (state.hasAvatar) {
+                Surface(
+                    onClick = onDeleteAvatar,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(28.dp)
+                        .semantics {
+                            contentDescription = state.labels.deletePhoto
+                        },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        MaterialSymbol(glyph = "delete", contentDescription = null, size = 16.sp)
+                    }
+                }
+            }
+        }
         Spacer(Modifier.width(20.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -174,26 +237,6 @@ private fun ProfileHeader(state: UserProfileUiState) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-/**
- * A generic avatar until accounts carry a picture: a person glyph in a tonal
- * circle. It is decorative, so the username beside it is the only announcement.
- */
-@Composable
-private fun AvatarPlaceholder() {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        modifier = Modifier
-            .size(80.dp)
-            .clearAndSetSemantics {},
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            MaterialSymbol(glyph = "person", contentDescription = null, size = 44.sp)
         }
     }
 }
@@ -284,22 +327,24 @@ private fun ProfileCard(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
-/** A row that opens an edit form, showing the current value underneath. */
+/** A row that opens an edit form, showing the current value underneath when present. */
 @Composable
 private fun EditRow(
     glyph: String,
     title: String,
-    value: String,
+    value: String?,
     onClick: () -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(title) },
-        supportingContent = {
-            Text(
-                text = value,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        supportingContent = value?.let {
+            {
+                Text(
+                    text = it,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         },
         leadingContent = { LeadingIcon(glyph) },
         trailingContent = {
@@ -382,6 +427,26 @@ private fun MessageBanner(text: String) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             MaterialSymbol(glyph = "check_circle", contentDescription = null, size = 20.sp)
+            Spacer(Modifier.width(12.dp))
+            Text(text = text, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** A failure banner, such as the one when a profile photo upload fails. */
+@Composable
+private fun ErrorBanner(text: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            MaterialSymbol(glyph = "error", contentDescription = null, size = 20.sp)
             Spacer(Modifier.width(12.dp))
             Text(text = text, style = MaterialTheme.typography.bodyMedium)
         }

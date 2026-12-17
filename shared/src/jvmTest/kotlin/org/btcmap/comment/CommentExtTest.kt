@@ -55,12 +55,21 @@ class CommentExtTest {
         )
 
         val items = comments.toAdapterItems(commentDateFormatter("UTC"))
-            .withAuthorName(authorId = 42L, name = "satoshi")
+            .withAuthorName(
+                authorId = 42L,
+                name = "satoshi",
+                avatarUrl = "https://api.example/v4/users/42/avatar",
+            )
 
         Assert.assertEquals(42L, items[0].authorId)
         Assert.assertEquals("satoshi", items[0].authorName)
+        Assert.assertEquals(
+            "https://api.example/v4/users/42/avatar",
+            items[0].authorAvatarUrl,
+        )
         Assert.assertNull(items[1].authorId)
         Assert.assertNull(items[1].authorName)
+        Assert.assertNull(items[1].authorAvatarUrl)
     }
 
     @Test

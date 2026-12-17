@@ -40,6 +40,7 @@ import org.btcmap.util.userFacingMessage
 class AndroidAppPlatform(
     private val activity: org.btcmap.Activity,
     private val photoPicker: suspend () -> List<ByteArray>,
+    private val avatarPicker: suspend () -> List<ByteArray>,
     private val openPlaceAction: (Long) -> Unit,
 ) : AppPlatform {
 
@@ -191,6 +192,8 @@ class AndroidAppPlatform(
     }
 
     override suspend fun pickPhotos(): List<ByteArray> = photoPicker()
+
+    override suspend fun pickAvatar(): ByteArray? = avatarPicker().firstOrNull()
 
     override suspend fun loadBundles(): Map<String, BundleStats> = withContext(ioDispatcher) {
         val reads = readBundles(DATABASE_BUNDLES) { fileName ->

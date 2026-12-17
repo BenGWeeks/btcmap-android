@@ -505,6 +505,7 @@ fun AppRoot(
                     db = services.db,
                     labels = labels.settings,
                     includeImageStats = true,
+                    api = services.api,
                     onOpenAccount = {
                         if (services.settings.authorized) {
                             nav.push(AppRoute.UserProfile)
@@ -569,6 +570,7 @@ fun AppRoot(
 
             AppRoute.UserProfile -> UserProfileRoute(
                 services = services,
+                platform = platform,
                 labels = labels,
                 onBack = back,
                 onDuplicateEvent = { event ->
@@ -757,6 +759,7 @@ private fun EventDetailsRoute(
 @Composable
 private fun UserProfileRoute(
     services: AppServices,
+    platform: AppPlatform,
     labels: AppLabels,
     onBack: () -> Unit,
     onDuplicateEvent: (MyEventUi) -> Unit,
@@ -823,6 +826,7 @@ private fun UserProfileRoute(
             onDuplicateEvent = onDuplicateEvent,
             onEditEvent = onEditEvent,
             onOpenNoteOnMap = onOpenNoteOnMap,
+            pickAvatar = platform::pickAvatar,
             onLoggedOut = onBack,
         )
     }
@@ -1119,6 +1123,7 @@ private fun ManagePlaceImagesRoute(
                                 ?: imagesLabels.unknownPlace(image.placeId),
                             uploaderName = image.authorName,
                             createdAt = image.createdAt,
+                            uploaderAvatarUrl = image.createdBy?.let { services.api.avatarThumbnailUrl(it) },
                         )
                     }
                 }

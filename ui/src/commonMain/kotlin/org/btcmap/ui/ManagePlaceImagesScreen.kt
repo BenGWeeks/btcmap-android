@@ -52,6 +52,8 @@ data class ManagePlaceImageUi(
     val uploaderName: String?,
     /** The RFC 3339 timestamp the image was stored at, formatted by the host. */
     val createdAt: String,
+    /** The uploader's avatar URL, when the API knows their user id. */
+    val uploaderAvatarUrl: String? = null,
 )
 
 /** The manage-place-images screen's strings, so the screen stays resource-free. */
@@ -180,6 +182,7 @@ private fun ManagePlaceImageUi.toPlacePhoto(): PlacePhoto = PlacePhoto(
     thumbnailUrl = thumbnailUrl,
     fullUrl = fullUrl,
     authorName = uploaderName,
+    authorAvatarUrl = uploaderAvatarUrl,
 )
 
 /**

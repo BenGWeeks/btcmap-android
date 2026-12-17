@@ -38,9 +38,16 @@ class AndroidPhotoPicker(private val fragment: Fragment) {
 
     private var pendingCameraFile: File? = null
 
+    /** Whether the active request may return more than one photo. */
+    private var allowMultiple = true
+
     private val pickMedia = fragment.registerForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(MAX_REPORT_PHOTOS),
     ) { uris -> finishPick(uris) }
+
+    private val pickMediaSingle = fragment.registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> finishPick(listOfNotNull(uri)) }
 
     private val capturePhoto = fragment.registerForActivityResult(
         ActivityResultContracts.TakePicture(),
@@ -58,11 +65,18 @@ class AndroidPhotoPicker(private val fragment: Fragment) {
     }
 
     /** Suspends until the user has taken or chosen photos, or cancelled. */
-    suspend fun pick(): List<ByteArray> = suspendCancellableCoroutine { cont ->
-        continuation = cont
-        cont.invokeOnCancellation { if (continuation === cont) continuation = null }
-        showAddPhotoDialog()
-    }
+    suspend fun pick(): List<ByteArray> = pick(allowMultiple = true)
+
+    /** Suspends until the user has taken or chosen one profile photo, or cancelled. */
+    suspend fun pickSingle(): List<ByteArray> = pick(allowMultiple = false)
+
+    private suspend fun pick(allowMultiple: Boolean): List<ByteArray> =
+        suspendCancellableCoroutine { cont ->
+            this.allowMultiple = allowMultiple
+            continuation = cont
+            cont.invokeOnCancellation { if (continuation === cont) continuation = null }
+            showAddPhotoDialog()
+        }
 
     private fun showAddPhotoDialog() {
         MaterialAlertDialogBuilder(fragment.requireContext())
@@ -75,9 +89,16 @@ class AndroidPhotoPicker(private val fragment: Fragment) {
             ) { _, which ->
                 when (which) {
                     0 -> startCamera()
-                    1 -> pickMedia.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                    )
+                    1 -> {
+                        val request = PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly,
+                        )
+                        if (allowMultiple) {
+                            pickMedia.launch(request)
+                        } else {
+                            pickMediaSingle.launch(request)
+                        }
+                    }
                 }
             }
             .setOnCancelListener { resume(emptyList()) }

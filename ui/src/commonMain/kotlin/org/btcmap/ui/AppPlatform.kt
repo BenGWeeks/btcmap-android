@@ -50,6 +50,12 @@ interface AppPlatform {
     suspend fun pickPhotos(): List<ByteArray>
 
     /**
+     * Asks the user for one profile picture already encoded as an image, or
+     * null when they cancel. Hosts that only have the photo picker reuse it.
+     */
+    suspend fun pickAvatar(): ByteArray? = pickPhotos().firstOrNull()
+
+    /**
      * Reads the bundled snapshot assets for the database stats page. Failures
      * are reported through [showError] and the successful snapshots returned.
      */

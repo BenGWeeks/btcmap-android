@@ -364,6 +364,7 @@ internal fun MapRoute(
             refreshSheet(place)
         },
         loadCommentAuthor = { id -> services.api.getPublicUser(id).name },
+        loadCommentAvatarUrl = { id -> services.api.commentAuthorAvatarUrl(id) },
         onPlaceDismissed = {
             onSelectedPlaceIdChange(null)
             currentOpenPlaceId = null

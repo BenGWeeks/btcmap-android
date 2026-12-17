@@ -49,6 +49,9 @@ data class SettingsStrings(
     val versionValue: String = "",
     val checkForUpdates: String = "",
     val checkForUpdatesSecondary: String = "",
+    /** The signed-in user's name and avatar URL, for the account row. */
+    val accountAvatarName: String? = null,
+    val accountAvatarUrl: String? = null,
 )
 
 /**
@@ -87,6 +90,8 @@ fun settingsItems(
             strings.accountTitle,
             strings.accountSecondary,
             icon = "account_circle",
+            avatarName = strings.accountAvatarName,
+            avatarUrl = strings.accountAvatarUrl,
         )
     )
     add(SettingsItem.Header("headerGeneral", strings.sectionGeneral))

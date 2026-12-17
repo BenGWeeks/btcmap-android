@@ -46,6 +46,26 @@ class SettingsModelTest {
     }
 
     @Test
+    fun settingsItems_accountRowCarriesTheSignedInAvatar() {
+        val items = settingsItems(
+            strings().copy(
+                accountAvatarName = "tester",
+                accountAvatarUrl = "https://api.example/v4/users/1/avatar?w=320&h=320&v=1",
+            ),
+            showAttribution = true,
+            mapRotationEnabled = false,
+            mapTiltEnabled = false,
+        )
+
+        val account = items.first() as SettingsItem.Action
+        assertEquals("tester", account.avatarName)
+        assertEquals(
+            "https://api.example/v4/users/1/avatar?w=320&h=320&v=1",
+            account.avatarUrl,
+        )
+    }
+
+    @Test
     fun settingsItems_includeManageAreasOnlyForAreaAdmins() {
         val items = settingsItems(
             strings(),

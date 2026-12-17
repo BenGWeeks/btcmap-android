@@ -417,6 +417,8 @@ fun MapScreen(
      * host cannot look it up. Null disables author-name resolution.
      */
     loadCommentAuthor: (suspend (Long) -> String?)? = null,
+    /** Builds a public comment author's avatar URL by user id. */
+    loadCommentAvatarUrl: ((Long) -> String?)? = null,
     /**
      * Called when the map closes its own place sheet, so a host that remembers
      * the selection (to reopen it after the view is recreated) can forget it.
@@ -521,7 +523,11 @@ fun MapScreen(
             selectedComments = stored.toAdapterItems(formatter)
             loadCommentAuthor?.let { loadAuthor ->
                 stored.resolveAuthorNames(loadAuthor) { id, name ->
-                    selectedComments = selectedComments.withAuthorName(id, name)
+                    selectedComments = selectedComments.withAuthorName(
+                        authorId = id,
+                        name = name,
+                        avatarUrl = loadCommentAvatarUrl?.invoke(id),
+                    )
                 }
             }
         }

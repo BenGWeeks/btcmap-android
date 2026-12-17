@@ -91,12 +91,20 @@ suspend fun List<Comment>.resolveAuthorNames(
     resolved.close()
 }
 
-/** Fills [name] into the list items whose public author is [authorId]. */
+/** Fills [name] and optionally [avatarUrl] into the items whose public author is [authorId]. */
 fun List<CommentsAdapterItem>.withAuthorName(
     authorId: Long,
     name: String,
+    avatarUrl: String? = null,
 ): List<CommentsAdapterItem> = map { item ->
-    if (item.authorId == authorId) item.copy(authorName = name) else item
+    if (item.authorId == authorId) {
+        item.copy(
+            authorName = name,
+            authorAvatarUrl = avatarUrl ?: item.authorAvatarUrl,
+        )
+    } else {
+        item
+    }
 }
 
 /**

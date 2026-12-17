@@ -29,11 +29,14 @@ import androidx.compose.ui.unit.dp
 import org.btcmap.platform.ioDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 import org.btcmap.account.AccountSession
 import org.btcmap.account.canManageEvents
 import org.btcmap.api.Api
+import org.btcmap.api.ApiException
 import org.btcmap.api.deleteComment
 import org.btcmap.api.deleteEvent
+import org.btcmap.api.deleteMyAvatar
 import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.getMyComments
 import org.btcmap.api.getMyEvents
@@ -41,9 +44,11 @@ import org.btcmap.api.getMyPlaceImages
 import org.btcmap.api.placeImageUrl
 import org.btcmap.api.restoreComment
 import org.btcmap.api.revokeEvent
+import org.btcmap.api.setMyAvatar
 import org.btcmap.api.signOut
 import org.btcmap.api.updateCommentAnonymity
 import org.btcmap.api.updatePassword
+import org.btcmap.api.userAvatarUrl
 import org.btcmap.auth.AuthError
 import org.btcmap.auth.AuthValidation
 import org.btcmap.db.Database
@@ -91,6 +96,18 @@ data class ProfileFormLabels(
     val cancel: String,
     val usernameChanged: String,
     val passwordChanged: String,
+    val changePhotoTitle: String = "Profile photo",
+    val addPhoto: String = "Add photo",
+    val changePhoto: String = "Change photo",
+    val removePhoto: String = "Delete photo",
+    val photoChanged: String = "Profile photo updated",
+    val photoRemoved: String = "Profile photo deleted",
+    val cropPhotoTitle: String = "Crop photo",
+    val cropPhotoHint: String = "Drag to move, pinch or scroll to zoom.",
+    val cropPhotoFailed: String = "Couldn't load this image.",
+    val zoom: String = "Zoom",
+    val zoomIn: String = "Zoom in",
+    val zoomOut: String = "Zoom out",
 )
 
 /** The profile page the signed-in account sees, or one of its edit forms. */
@@ -98,8 +115,9 @@ private enum class ProfileEdit { Username, Password }
 
 /**
  * The signed-in account page: the shared [UserProfileScreen] over the cached
- * user, with inline change-username and change-password forms and a log-out that
- * clears the session and (best-effort) revokes the token server-side.
+ * user, with inline profile-photo, change-username and change-password forms
+ * and a log-out that clears the session and (best-effort) revokes the token
+ * server-side.
  *
  * The edit forms are inline rather than dialogs so they render in one composable
  * window, which keeps them testable. [profileLabels] are [UserProfileScreen]'s
@@ -139,12 +157,22 @@ fun ProfileScreen(
     onEditEvent: (MyEventUi) -> Unit = {},
     /** Moves the app back to the map, centred on one of the user's notes. */
     onOpenNoteOnMap: (MyNoteUi) -> Unit = {},
+    /** Lets the user choose a new profile picture, or null when they cancel. */
+    pickAvatar: suspend () -> ByteArray? = { null },
     onLoggedOut: () -> Unit,
 ) {
     var account by remember { mutableStateOf<User?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ProfileEdit?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    // Unknown until the header's image loads; false hides the image after a delete.
+    var hasAvatar by remember { mutableStateOf<Boolean?>(null) }
+    // A nonce so a fresh profile screen never reuses a cached missing-avatar
+    // response from before the picture was uploaded.
+    var avatarRevision by remember { mutableStateOf(Random.nextInt(1, Int.MAX_VALUE)) }
+    // The picked photo waiting for the user to crop and confirm the upload.
+    var pendingAvatarPhoto by remember { mutableStateOf<ByteArray?>(null) }
     val scope = rememberCoroutineScope()
 
     suspend fun reload() {
@@ -167,6 +195,18 @@ fun ProfileScreen(
     LaunchedEffect(Unit) { reload() }
 
     val current = account
+    val pendingPhoto = pendingAvatarPhoto
+    val avatarUrl = current?.let { user ->
+        if (hasAvatar == false) {
+            null
+        } else {
+            api.userAvatarUrl(
+                userId = user.id,
+                width = USER_AVATAR_IMAGE_SIZE,
+                height = USER_AVATAR_IMAGE_SIZE,
+            ) + "&v=$avatarRevision"
+        }
+    }
     when {
         !loaded -> Box(
             modifier = Modifier.fillMaxSize(),
@@ -347,6 +387,24 @@ fun ProfileScreen(
             },
         )
 
+        pendingPhoto != null -> AvatarCropScreen(
+            photo = pendingPhoto,
+            labels = formLabels,
+            onCancel = { pendingAvatarPhoto = null },
+            onConfirm = { crop ->
+                val cropped = encodeCroppedAvatar(
+                    source = pendingPhoto,
+                    crop = crop,
+                    outputSize = AVATAR_UPLOAD_SIZE,
+                )
+                api.setMyAvatar(cropped)
+                hasAvatar = true
+                avatarRevision++
+                message = formLabels.photoChanged
+                pendingAvatarPhoto = null
+            },
+        )
+
         editing == ProfileEdit.Username -> ChangeUsernameForm(
             currentName = current.name,
             labels = formLabels,
@@ -372,15 +430,48 @@ fun ProfileScreen(
                 username = current.name,
                 password = formLabels.passwordMask,
                 labels = profileLabels,
+                avatarUrl = avatarUrl,
+                hasAvatar = hasAvatar == true,
             ),
             onEditUsername = {
                 message = null
+                errorMessage = null
                 editing = ProfileEdit.Username
             },
             onEditPassword = {
                 message = null
+                errorMessage = null
                 editing = ProfileEdit.Password
             },
+            onEditAvatar = {
+                message = null
+                errorMessage = null
+                scope.launch {
+                    val photo = pickAvatar() ?: return@launch
+                    pendingAvatarPhoto = photo
+                }
+            },
+            onDeleteAvatar = {
+                message = null
+                errorMessage = null
+                scope.launch {
+                    try {
+                        try {
+                            api.deleteMyAvatar()
+                        } catch (e: ApiException) {
+                            // 404 means there is nothing left to delete, which
+                            // is the state the user asked for.
+                            if (e.code != 404) throw e
+                        }
+                        hasAvatar = false
+                        avatarRevision++
+                        message = formLabels.photoRemoved
+                    } catch (t: Throwable) {
+                        errorMessage = t.message ?: t.toString()
+                    }
+                }
+            },
+            onAvatarAvailability = { available -> hasAvatar = available },
             onOpenSavedPlaces = {
                 message = null
                 onShowSavedPlacesChange(true)
@@ -412,6 +503,7 @@ fun ProfileScreen(
                 }
             },
             message = message,
+            errorMessage = errorMessage,
         )
     }
 }

@@ -141,6 +141,7 @@ class AppRootFragment : Fragment() {
             platform = AndroidAppPlatform(
                 activity = requireActivity() as org.btcmap.Activity,
                 photoPicker = photoPicker::pick,
+                avatarPicker = photoPicker::pickSingle,
                 openPlaceAction = { placeId ->
                     (requireActivity() as org.btcmap.Activity).openPlace(placeId)
                 },

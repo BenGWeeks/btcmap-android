@@ -1,9 +1,14 @@
+@file:OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+
 package org.btcmap.web
 
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import org.btcmap.api.ActivityFeedItem
 import org.btcmap.api.Api
 import org.btcmap.api.getPlaceOsmId
@@ -73,6 +78,78 @@ private external fun jsIsAndroid(): Boolean
 )
 private external fun jsIsIos(): Boolean
 
+/**
+ * Opens the browser's file picker for one image, downscales and re-encodes it
+ * as JPEG on a canvas, and returns the bytes as base64, or null on cancel.
+ */
+@JsFun(
+    """(onSelected) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.style.display = 'none';
+        document.body.appendChild(input);
+        let done = false;
+        const finish = (value) => {
+            if (done) return;
+            done = true;
+            input.remove();
+            onSelected(value);
+        };
+        input.addEventListener('change', () => {
+            const file = input.files && input.files[0];
+            if (!file) {
+                finish(null);
+                return;
+            }
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const max = 1024;
+                    const scale = Math.min(
+                        1,
+                        max / Math.max(img.naturalWidth, img.naturalHeight),
+                    );
+                    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+                    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                    URL.revokeObjectURL(url);
+                    finish(dataUrl.substring(dataUrl.indexOf(',') + 1));
+                } catch (e) {
+                    URL.revokeObjectURL(url);
+                    finish(null);
+                }
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                finish(null);
+            };
+            img.src = url;
+        });
+        input.addEventListener('cancel', () => finish(null));
+        input.click();
+    }""",
+)
+private external fun jsPickAvatar(onSelected: (String?) -> Unit)
+
+private suspend fun pickAvatarBytes(): ByteArray? = suspendCancellableCoroutine { cont ->
+    jsPickAvatar { base64 ->
+        val bytes = base64?.let { encoded ->
+            try {
+                Base64.decode(encoded)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        if (cont.isActive) cont.resume(bytes)
+    }
+}
+
 /** The browser implementation of the shared [AppPlatform]. */
 class WebAppPlatform(
     private val db: Database,
@@ -121,6 +198,8 @@ class WebAppPlatform(
 
     /** Selecting photos needs a file-input bridge to Kotlin; not wired yet. */
     override suspend fun pickPhotos(): List<ByteArray> = emptyList()
+
+    override suspend fun pickAvatar(): ByteArray? = pickAvatarBytes()
 
     /** The browser has no bundled database snapshots. */
     override suspend fun loadBundles(): Map<String, BundleStats> = emptyMap()

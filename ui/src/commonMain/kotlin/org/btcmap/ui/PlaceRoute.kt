@@ -112,7 +112,11 @@ internal fun PlaceRoute(
             storedComments.resolveAuthorNames(
                 loadAuthorName = { id -> services.api.getPublicUser(id).name },
             ) { id, name ->
-                comments = comments.withAuthorName(id, name)
+                comments = comments.withAuthorName(
+                    authorId = id,
+                    name = name,
+                    avatarUrl = services.api.commentAuthorAvatarUrl(id),
+                )
             }
         }
         photos = loadPhotos(services, loaded.id)

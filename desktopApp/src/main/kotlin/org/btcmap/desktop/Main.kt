@@ -247,6 +247,8 @@ import org.btcmap.ui.toManageUserUi
 import org.btcmap.ui.ProfileFormLabels
 import org.btcmap.ui.MyEventsLabels
 import org.btcmap.ui.ProfileScreen
+import org.btcmap.ui.avatarThumbnailUrl
+import org.btcmap.ui.commentAuthorAvatarUrl
 import org.btcmap.ui.toEvent
 import org.btcmap.ui.UploadedImagesLabels
 import org.btcmap.ui.ReportPlaceLabels
@@ -819,6 +821,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 nav.push(Route.Place)
                             },
                             loadCommentAuthor = { id -> api.getPublicUser(id).name },
+                            loadCommentAvatarUrl = { id -> api.commentAuthorAvatarUrl(id) },
                             onPlaceAction = { place, action ->
                                 when (action) {
                                     // Verify and Report are the same form, one
@@ -1293,6 +1296,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 db = db,
                                 labels = SETTINGS_PAGE_LABELS,
                                 includeImageStats = false,
+                                api = api,
                                 versionLabel = updater?.versionLabel,
                                 onCheckForUpdates = { onResult ->
                                     updater?.let { current ->
@@ -1495,6 +1499,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                                     ?: LABELS.managePlaceImages.unknownPlace(image.placeId),
                                                 uploaderName = image.authorName,
                                                 createdAt = image.createdAt,
+                                                uploaderAvatarUrl = image.createdBy?.let { api.avatarThumbnailUrl(it) },
                                             )
                                         }
                                     }
@@ -1710,6 +1715,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                                 mapFocus = note.lat to note.lon
                                                 nav.reset(Route.Map)
                                             },
+                                            pickAvatar = avatarPhotoPicker(window),
                                             onLoggedOut = {
                                                 showUploadedImages = false
                                                 showMyEvents = false
@@ -2128,7 +2134,11 @@ private fun DesktopPlaceScreen(
             storedComments.resolveAuthorNames(
                 loadAuthorName = { id -> api.getPublicUser(id).name },
             ) { id, name ->
-                comments = comments.withAuthorName(id, name)
+                comments = comments.withAuthorName(
+                    authorId = id,
+                    name = name,
+                    avatarUrl = api.commentAuthorAvatarUrl(id),
+                )
             }
         }
         photos = loadPhotos()

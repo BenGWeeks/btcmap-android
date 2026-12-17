@@ -18,6 +18,8 @@ data class PlacePhoto(
     val authorName: String? = null,
     /** Whether the signed-in user may delete this photo. Resolved by the host. */
     val canDelete: Boolean = false,
+    /** The uploader's avatar URL, when the API knows their user id. */
+    val authorAvatarUrl: String? = null,
 )
 
 /** The pixel bound the strip's thumbnails are requested at. */
@@ -50,5 +52,6 @@ fun Api.toPlacePhoto(image: PlaceImage, canDelete: Boolean = false): PlacePhoto 
         height = PLACE_PHOTO_FULL_SIZE,
     ),
     authorName = image.authorName,
+    authorAvatarUrl = image.createdBy?.let { avatarThumbnailUrl(it) },
     canDelete = canDelete,
 )

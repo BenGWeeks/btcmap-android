@@ -25,6 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlin.random.Random
+import org.btcmap.api.Api
+import org.btcmap.api.userAvatarUrl
 import org.btcmap.platform.ioDispatcher
 import kotlinx.coroutines.withContext
 import org.btcmap.account.canManageAreas
@@ -154,6 +157,7 @@ fun SettingsPage(
     db: Database,
     labels: SettingsPageLabels,
     includeImageStats: Boolean = true,
+    api: Api? = null,
     onOpenAccount: () -> Unit,
     onOpenColors: () -> Unit,
     onOpenDbStats: () -> Unit,
@@ -183,6 +187,11 @@ fun SettingsPage(
     // observe on its own.
     var accountTitle by remember { mutableStateOf(labels.account) }
     var accountSecondary by remember { mutableStateOf(labels.logIn) }
+    var accountAvatarName by remember { mutableStateOf<String?>(null) }
+    var accountAvatarUrl by remember { mutableStateOf<String?>(null) }
+    // A fresh nonce each time the settings screen opens avoids reusing a cached
+    // missing-avatar response from before the user uploaded a photo.
+    val avatarNonce = remember { Random.nextInt(1, Int.MAX_VALUE) }
     // The admin and moderation rows are only shown to the roles that may use
     // them, resolved from the same cached user as the account row.
     var canManageUsers by remember { mutableStateOf(false) }
@@ -205,6 +214,14 @@ fun SettingsPage(
         }
         accountTitle = if (user != null) labels.loggedInAs(user.name) else labels.account
         accountSecondary = if (user != null) labels.openProfile else labels.logIn
+        accountAvatarName = user?.name
+        accountAvatarUrl = user?.let { signedIn ->
+            api?.userAvatarUrl(
+                userId = signedIn.id,
+                width = USER_AVATAR_IMAGE_SIZE,
+                height = USER_AVATAR_IMAGE_SIZE,
+            )?.let { "$it&v=$avatarNonce" }
+        }
         canManageUsers = user?.isAdmin() == true
         canManageAreas = user?.canManageAreas() == true
         canManageComments = user?.canModerateComments() == true
@@ -253,6 +270,8 @@ fun SettingsPage(
                 versionValue = versionLabel ?: "",
                 checkForUpdates = labels.checkForUpdates,
                 checkForUpdatesSecondary = updateMessage ?: "",
+                accountAvatarName = accountAvatarName,
+                accountAvatarUrl = accountAvatarUrl,
             ),
             showAttribution = attribution,
             mapRotationEnabled = rotation,

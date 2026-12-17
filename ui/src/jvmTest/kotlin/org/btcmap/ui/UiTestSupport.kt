@@ -46,6 +46,18 @@ internal val TEST_PROFILE_FORM_LABELS = ProfileFormLabels(
     cancel = "Cancel",
     usernameChanged = "Username changed.",
     passwordChanged = "Password changed.",
+    changePhotoTitle = "Profile photo",
+    addPhoto = "Add photo",
+    changePhoto = "Change photo",
+    removePhoto = "Delete photo",
+    photoChanged = "Profile photo updated",
+    photoRemoved = "Profile photo deleted",
+    cropPhotoTitle = "Crop photo",
+    cropPhotoHint = "Drag to move, pinch or scroll to zoom.",
+    cropPhotoFailed = "Couldn't load this image.",
+    zoom = "Zoom",
+    zoomIn = "Zoom in",
+    zoomOut = "Zoom out",
 )
 
 internal val TEST_INVOICE_SECTION_LABELS = InvoicePaymentSectionLabels(
@@ -126,6 +138,8 @@ internal val TEST_PROFILE_LABELS = UserProfileLabels(
     myEvents = "My events",
     myNotes = "My notes",
     myComments = "My comments",
+    profilePhoto = "Profile photo",
+    deletePhoto = "Delete photo",
 )
 
 internal val TEST_SAVED_PLACES_LABELS = SavedItemsLabels(
