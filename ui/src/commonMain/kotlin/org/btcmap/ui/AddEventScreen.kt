@@ -29,6 +29,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,6 +72,9 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
+import org.btcmap.db.table.event.DEFAULT_TYPE
+import org.btcmap.db.table.event.TYPE_CONFERENCE
+import org.btcmap.db.table.event.TYPE_MEETUP
 import org.btcmap.search.NominatimSearch
 import org.btcmap.ui.map.LocationMove
 import org.btcmap.ui.map.LocationPickerMap
@@ -78,6 +84,10 @@ import org.btcmap.util.rethrowIfCancellation
 
 /** Test tags so a test can drive the add-event form. */
 const val ADD_EVENT_NAME_TAG = "add-event-name"
+const val ADD_EVENT_TYPE_TAG = "add-event-type"
+const val ADD_EVENT_TYPE_MEETUP_TAG = "add-event-type-meetup"
+const val ADD_EVENT_TYPE_CONFERENCE_TAG = "add-event-type-conference"
+const val ADD_EVENT_TYPE_OTHER_TAG = "add-event-type-other"
 const val ADD_EVENT_OSM_ID_TAG = "add-event-osm-id"
 const val ADD_EVENT_WEBSITE_TAG = "add-event-website"
 const val ADD_EVENT_DESCRIPTION_TAG = "add-event-description"
@@ -141,7 +151,8 @@ fun NominatimSearch.toOsmPlaceSearch(): suspend (String) -> List<OsmPlace> = { q
  * [placeOsmId] is the optional OpenStreetMap place link, already in
  * `<type>/<id>` form. [description] is the optional free-form text; the form
  * submits a blank field as null, which is what the API treats as "no
- * description".
+ * description". [type] is the selected category — `meetup`, `conference` or
+ * `other`.
  */
 data class AddEventDraft(
     val lat: Double,
@@ -152,6 +163,7 @@ data class AddEventDraft(
     val endsAt: String?,
     val placeOsmId: String? = null,
     val description: String? = null,
+    val type: String = DEFAULT_TYPE,
 )
 
 /** The add-event screen's strings, so it stays resource-free. */
@@ -190,7 +202,19 @@ data class AddEventLabels(
     val cancel: String,
     /** The dialog a submission failure is shown in. */
     val error: ErrorDialogLabels,
+    /** The event type selector's label and its three options. */
+    val type: String = "Event type",
+    val typeMeetup: String = "Meetup",
+    val typeConference: String = "Conference",
+    val typeOther: String = "Other",
 )
+
+/** Maps a stored event type to one of the three options the form offers. */
+private fun typeOption(value: String): String = when (value.trim().lowercase()) {
+    TYPE_MEETUP -> TYPE_MEETUP
+    TYPE_CONFERENCE -> TYPE_CONFERENCE
+    else -> DEFAULT_TYPE
+}
 
 /**
  * Renders the date and time picker for one event field: a calendar, then a
@@ -236,10 +260,10 @@ private val LOCAL_DATE_TIME_SAVER: Saver<LocalDateTime?, String> = Saver(
  * test can set the timestamps without the Material dialogs.
  *
  * The optional initial values pre-fill the form for a duplicate: [initialName],
- * [initialWebsite], [initialStartsAt], [initialEndsAt], [initialDescription] and
- * [initialOsmId] seed the fields, so the user only has to adjust the date to
- * repeat a regular event. The same form edits an existing event, seeded from its
- * stored values.
+ * [initialWebsite], [initialStartsAt], [initialEndsAt], [initialDescription],
+ * [initialType] and [initialOsmId] seed the fields, so the user only has to
+ * adjust the date to repeat a regular event. The same form edits an existing
+ * event, seeded from its stored values.
  *
  * [osmSearch] powers the optional OpenStreetMap ID field: typing a query finds
  * places, and picking one sets the reference and moves the pin to its
@@ -267,6 +291,8 @@ fun AddEventScreen(
     initialEndsAt: LocalDateTime? = null,
     /** The event's current free-form description when editing or duplicating. */
     initialDescription: String = "",
+    /** The event's current free-form category when editing or duplicating. */
+    initialType: String = "",
     /** The event's current OpenStreetMap place link when editing or duplicating. */
     initialOsmId: String = "",
     /** Searches OpenStreetMap for the optional place link field. */
@@ -374,6 +400,7 @@ fun AddEventScreen(
                         initialStartsAt = initialStartsAt,
                         initialEndsAt = initialEndsAt,
                         initialDescription = initialDescription,
+                        initialType = initialType,
                         initialOsmId = initialOsmId,
                         osmSearch = osmSearch,
                         onOsmPlaceSelected = { place ->
@@ -385,7 +412,7 @@ fun AddEventScreen(
                                 sequence = moveSequence,
                             )
                         },
-                        onSubmit = { name, website, startsAt, endsAt, placeOsmId, description ->
+                        onSubmit = { name, website, startsAt, endsAt, placeOsmId, description, type ->
                             busy = true
                             val draft = AddEventDraft(
                                 lat = center.first,
@@ -396,6 +423,7 @@ fun AddEventScreen(
                                 endsAt = endsAt?.let(API_LOCAL_DATE_TIME::format),
                                 placeOsmId = placeOsmId,
                                 description = description,
+                                type = type,
                             )
                             scope.launch {
                                 try {
@@ -442,6 +470,7 @@ fun AddEventForm(
         endsAt: LocalDateTime?,
         placeOsmId: String?,
         description: String?,
+        type: String,
     ) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -451,6 +480,8 @@ fun AddEventForm(
     initialEndsAt: LocalDateTime? = null,
     /** The event's current free-form description when editing or duplicating. */
     initialDescription: String = "",
+    /** The event's current free-form category when editing or duplicating. */
+    initialType: String = "",
     /** The event's current OpenStreetMap place link when editing or duplicating. */
     initialOsmId: String = "",
     /** Searches OpenStreetMap for the optional place link field, or null to hide it. */
@@ -469,6 +500,7 @@ fun AddEventForm(
     },
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
+    var eventType by rememberSaveable { mutableStateOf(typeOption(initialType)) }
     var osmId by rememberSaveable { mutableStateOf(initialOsmId) }
     var osmResults by remember { mutableStateOf(emptyList<OsmPlace>()) }
     var osmSearching by remember { mutableStateOf(false) }
@@ -569,6 +601,42 @@ fun AddEventForm(
                 .bringIntoViewRequester(nameRequester)
                 .testTag(ADD_EVENT_NAME_TAG),
         )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp)
+                .testTag(ADD_EVENT_TYPE_TAG),
+        ) {
+            Text(
+                text = labels.type,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            val options = listOf(
+                Triple(TYPE_MEETUP, labels.typeMeetup, ADD_EVENT_TYPE_MEETUP_TAG),
+                Triple(TYPE_CONFERENCE, labels.typeConference, ADD_EVENT_TYPE_CONFERENCE_TAG),
+                Triple(DEFAULT_TYPE, labels.typeOther, ADD_EVENT_TYPE_OTHER_TAG),
+            )
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            ) {
+                options.forEachIndexed { index, (value, label, tag) ->
+                    SegmentedButton(
+                        selected = eventType == value,
+                        onClick = { eventType = value },
+                        enabled = !busy,
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = options.size,
+                        ),
+                        modifier = Modifier.testTag(tag),
+                    ) {
+                        Text(label)
+                    }
+                }
+            }
+        }
         if (osmSearch != null) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 OutlinedTextField(
@@ -735,6 +803,7 @@ fun AddEventForm(
                         endsAt,
                         placeOsmId,
                         description.trim().ifBlank { null },
+                        eventType,
                     )
                 } else {
                     scope.launch { firstInvalid.bringIntoView() }

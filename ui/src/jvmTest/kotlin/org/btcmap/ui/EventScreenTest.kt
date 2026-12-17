@@ -159,6 +159,53 @@ class EventScreenTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun customType_isShown() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    EventScreen(
+                        event = event.copy(type = "conference"),
+                        geoJson = "",
+                        styleUrl = "",
+                        styleJson = null,
+                        palette = palette,
+                        iconFont = null,
+                        usingOpenFreeMap = true,
+                        labels = TEST_EVENT_SCREEN_LABELS,
+                        map = { modifier, _ -> Box(modifier) },
+                    )
+                }
+            }
+            onNodeWithTag(EVENT_TYPE_TAG).assertIsDisplayed()
+            onNodeWithText("Conference").assertIsDisplayed()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun defaultType_isHidden() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    EventScreen(
+                        event = event,
+                        geoJson = "",
+                        styleUrl = "",
+                        styleJson = null,
+                        palette = palette,
+                        iconFont = null,
+                        usingOpenFreeMap = true,
+                        labels = TEST_EVENT_SCREEN_LABELS,
+                        map = { modifier, _ -> Box(modifier) },
+                    )
+                }
+            }
+            onNodeWithTag(EVENT_TYPE_TAG).assertDoesNotExist()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun description_isShownBelowTheLink() {
         runComposeUiTest {
             setContent {

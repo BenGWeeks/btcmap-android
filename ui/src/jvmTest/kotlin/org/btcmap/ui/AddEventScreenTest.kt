@@ -53,6 +53,10 @@ class AddEventScreenTest {
         ok = "OK",
         cancel = "Cancel",
         error = ErrorDialogLabels(title = "Error", ok = "OK"),
+        type = "Event type",
+        typeMeetup = "Meetup",
+        typeConference = "Conference",
+        typeOther = "Other",
     )
 
     private val palette = MarkerPalette(
@@ -205,6 +209,101 @@ class AddEventScreenTest {
         assertNull(draft.endsAt)
         assertNull(draft.placeOsmId)
         assertNull(draft.description)
+        assertEquals("other", draft.type)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun typeSelector_submitsTheChosenCategory() {
+        val drafts = mutableListOf<AddEventDraft>()
+        runComposeUiTest {
+            setContent {
+                AddEventScreen(
+                    lat = 1.5,
+                    lon = 2.5,
+                    styleUrl = "",
+                    styleJson = null,
+                    labels = labels,
+                    iconFont = null,
+                    palette = palette,
+                    submit = { drafts += it },
+                    onBack = {},
+                    map = { _, _ -> },
+                    dateTimePicker = { _, _, onConfirm, _ ->
+                        Button(onClick = { onConfirm(LocalDateTime(2026, 9, 25, 19, 0)) }) {
+                            Text("confirm")
+                        }
+                    },
+                )
+            }
+            onNodeWithTag(ADD_EVENT_NAME_TAG).performTextInput("Meetup")
+            onNodeWithTag(ADD_EVENT_TYPE_MEETUP_TAG).performScrollTo().performClick()
+            onNodeWithTag(ADD_EVENT_STARTS_TAG).performScrollTo().performClick()
+            onNodeWithText("confirm").performClick()
+            onNodeWithTag(ADD_EVENT_SUBMIT_TAG).performScrollTo().performClick()
+        }
+        assertEquals("meetup", drafts.single().type)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun typeSelector_offersMeetupConferenceAndOther() {
+        runComposeUiTest {
+            setContent {
+                AddEventScreen(
+                    lat = 1.5,
+                    lon = 2.5,
+                    styleUrl = "",
+                    styleJson = null,
+                    labels = labels,
+                    iconFont = null,
+                    palette = palette,
+                    submit = {},
+                    onBack = {},
+                    map = { _, _ -> },
+                    dateTimePicker = { _, _, _, _ -> },
+                )
+            }
+            onNodeWithTag(ADD_EVENT_TYPE_MEETUP_TAG).assertIsDisplayed()
+            onNodeWithTag(ADD_EVENT_TYPE_CONFERENCE_TAG).assertIsDisplayed()
+            onNodeWithTag(ADD_EVENT_TYPE_OTHER_TAG).assertIsDisplayed()
+            onNodeWithText("Meetup").assertIsDisplayed()
+            onNodeWithText("Conference").assertIsDisplayed()
+            onNodeWithText("Other").assertIsDisplayed()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun initialType_prefillsTheFieldAndIsSubmittedBack() {
+        val drafts = mutableListOf<AddEventDraft>()
+        runComposeUiTest {
+            setContent {
+                AddEventScreen(
+                    lat = 1.5,
+                    lon = 2.5,
+                    styleUrl = "",
+                    styleJson = null,
+                    labels = labels,
+                    iconFont = null,
+                    palette = palette,
+                    initialName = "Meetup",
+                    initialType = "conference",
+                    submit = { drafts += it },
+                    onBack = {},
+                    map = { _, _ -> },
+                    dateTimePicker = { _, _, onConfirm, _ ->
+                        Button(onClick = { onConfirm(LocalDateTime(2026, 9, 25, 19, 0)) }) {
+                            Text("confirm")
+                        }
+                    },
+                )
+            }
+            onNodeWithTag(ADD_EVENT_STARTS_TAG).performScrollTo().performClick()
+            onNodeWithText("confirm").performClick()
+            onNodeWithTag(ADD_EVENT_SUBMIT_TAG).performScrollTo().performClick()
+        }
+        assertEquals("conference", drafts.single().type)
     }
 
     @OptIn(ExperimentalTestApi::class)

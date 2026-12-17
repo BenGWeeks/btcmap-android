@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
+import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.util.rethrowIfCancellation
 
 /** Test tag so a test can retry a failed load. */
@@ -65,6 +66,9 @@ const val EVENT_REVIEW_WEBSITE_TAG_PREFIX = "event-review-website-"
 /** Test tag prefix for a card's description, keyed by the event id. */
 const val EVENT_REVIEW_DESCRIPTION_TAG_PREFIX = "event-review-description-"
 
+/** Test tag prefix for a card's type, keyed by the event id. */
+const val EVENT_REVIEW_TYPE_TAG_PREFIX = "event-review-type-"
+
 /** The height of the map banner at the top of each review card. */
 private val REVIEW_CARD_MAP_HEIGHT = 140.dp
 
@@ -79,6 +83,8 @@ data class PendingEventUi(
     val endsAt: Instant?,
     /** The submitter's free-form description, empty when there is none. */
     val description: String = "",
+    /** The event's free-form category, defaulting to `other`. */
+    val type: String = DEFAULT_TYPE,
 )
 
 /** The event review screen's strings, so it stays resource-free. */
@@ -265,6 +271,18 @@ private fun PendingEventCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+                event.type.trim().takeIf {
+                    it.isNotEmpty() && !it.equals(DEFAULT_TYPE, ignoreCase = true)
+                }?.let { type ->
+                    Text(
+                        text = displayEventType(type),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .testTag(EVENT_REVIEW_TYPE_TAG_PREFIX + event.id),
+                    )
+                }
                 // The description is what the submitter wrote for visitors, so a
                 // reviewer sees it before approving the event. Its markdown
                 // links open through the same handler as the website link.

@@ -85,6 +85,37 @@ class EventQueriesTest {
     }
 
     @Test
+    fun insert_and_selectType() = runBlocking<Unit> {
+        val db = createDatabase()
+        db.event.insert(
+            listOf(
+                Event(
+                    id = 1L,
+                    lat = 40.7128,
+                    lon = -74.0060,
+                    name = "Conference",
+                    website = null,
+                    startsAt = Instant.parse("2024-06-01T18:00:00Z"),
+                    endsAt = null,
+                    type = "conference",
+                )
+            )
+        )
+
+        val result = db.event.selectById(1L)
+
+        Assert.assertEquals("conference", result!!.type)
+    }
+
+    @Test
+    fun insert_defaultsTypeToOtherWhenBuiltForDisplay() = runBlocking<Unit> {
+        val db = createDatabase()
+        db.event.insert(listOf(event(id = 1L)))
+
+        Assert.assertEquals("other", db.event.selectById(1L)!!.type)
+    }
+
+    @Test
     fun insert_replacesTheDescriptionOfAnExistingEvent() = runBlocking<Unit> {
         val db = createDatabase()
         db.event.insert(listOf(event(id = 1L).copy(description = "first")))

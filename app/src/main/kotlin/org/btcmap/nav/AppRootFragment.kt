@@ -22,6 +22,7 @@ import org.btcmap.api.toEvent
 import org.btcmap.auth.authTokenLabel
 import org.btcmap.databinding.AppRootFragmentBinding
 import org.btcmap.db
+import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.db.table.event.Event
 import org.btcmap.i18n.getLocalizedName
 import org.btcmap.platform.ioDispatcher
@@ -50,6 +51,7 @@ private const val ARG_EVENT_STARTS_AT = "app_event_starts_at"
 private const val ARG_EVENT_ENDS_AT = "app_event_ends_at"
 private const val ARG_EVENT_PLACE_OSM_ID = "app_event_place_osm_id"
 private const val ARG_EVENT_DESCRIPTION = "app_event_description"
+private const val ARG_EVENT_TYPE = "app_event_type"
 private const val ARG_LAT = "app_lat"
 private const val ARG_LON = "app_lon"
 private const val ARG_NAME = "app_name"
@@ -248,6 +250,7 @@ private fun AppRoute.toArgs(): Bundle = Bundle().apply {
             putString(ARG_EVENT_ENDS_AT, event.endsAt?.toString())
             putString(ARG_EVENT_PLACE_OSM_ID, event.placeOsmId)
             putString(ARG_EVENT_DESCRIPTION, event.description)
+            putString(ARG_EVENT_TYPE, event.type)
         }
 
         is AppRoute.EditEvent -> {
@@ -260,6 +263,7 @@ private fun AppRoute.toArgs(): Bundle = Bundle().apply {
             putString(ARG_EVENT_ENDS_AT, event.endsAt?.toString())
             putString(ARG_EVENT_PLACE_OSM_ID, event.placeOsmId)
             putString(ARG_EVENT_DESCRIPTION, event.description)
+            putString(ARG_EVENT_TYPE, event.type)
         }
 
         is AppRoute.AddPlace -> {
@@ -283,6 +287,7 @@ private fun AppRoute.toArgs(): Bundle = Bundle().apply {
             putString(ARG_STARTS_AT, startsAt?.toString())
             putString(ARG_ENDS_AT, endsAt?.toString())
             putString(ARG_DESCRIPTION, description)
+            putString(ARG_EVENT_TYPE, type)
             putString(ARG_EVENT_PLACE_OSM_ID, placeOsmId)
         }
 
@@ -337,6 +342,7 @@ private fun routeFromArgs(args: Bundle?): AppRoute = when (args?.getString(ARG_K
             endsAt = args.getString(ARG_EVENT_ENDS_AT)?.let { Instant.parse(it) },
             placeOsmId = args.getString(ARG_EVENT_PLACE_OSM_ID),
             description = args.getString(ARG_EVENT_DESCRIPTION),
+            type = args.getString(ARG_EVENT_TYPE).orEmpty().ifEmpty { DEFAULT_TYPE },
         ),
     )
 
@@ -351,6 +357,7 @@ private fun routeFromArgs(args: Bundle?): AppRoute = when (args?.getString(ARG_K
             endsAt = args.getString(ARG_EVENT_ENDS_AT)?.let { Instant.parse(it) },
             placeOsmId = args.getString(ARG_EVENT_PLACE_OSM_ID),
             description = args.getString(ARG_EVENT_DESCRIPTION),
+            type = args.getString(ARG_EVENT_TYPE).orEmpty().ifEmpty { DEFAULT_TYPE },
         ),
     )
 
@@ -375,6 +382,7 @@ private fun routeFromArgs(args: Bundle?): AppRoute = when (args?.getString(ARG_K
         startsAt = args.getString(ARG_STARTS_AT)?.let { LocalDateTime.parse(it) },
         endsAt = args.getString(ARG_ENDS_AT)?.let { LocalDateTime.parse(it) },
         description = args.getString(ARG_DESCRIPTION).orEmpty(),
+        type = args.getString(ARG_EVENT_TYPE).orEmpty(),
         placeOsmId = args.getString(ARG_EVENT_PLACE_OSM_ID).orEmpty(),
     )
 

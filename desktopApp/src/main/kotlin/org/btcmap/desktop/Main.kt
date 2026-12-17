@@ -1119,6 +1119,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             initialStartsAt = addEvent?.startsAt?.toLocalDateTimeOrNull(),
                             initialEndsAt = addEvent?.endsAt?.toLocalDateTimeOrNull(),
                             initialDescription = addEvent?.description.orEmpty(),
+                            initialType = addEvent?.type.orEmpty(),
                             initialOsmId = addEvent?.placeOsmId.orEmpty(),
                             submit = { draft ->
                                 api.submitEvent(
@@ -1130,6 +1131,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     endsAt = draft.endsAt,
                                     placeOsmId = draft.placeOsmId,
                                     description = draft.description,
+                                    type = draft.type,
                                 )
                             },
                             onBack = { nav.pop() },
@@ -1150,6 +1152,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 initialStartsAt = event.startsAt.toDeviceLocalDateTime(),
                                 initialEndsAt = event.endsAt?.toDeviceLocalDateTime(),
                                 initialDescription = event.description.orEmpty(),
+                                initialType = event.type,
                                 initialOsmId = event.placeOsmId.orEmpty(),
                                 submit = { draft ->
                                     api.editEvent(
@@ -1162,6 +1165,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                         endsAt = draft.endsAt?.toDeviceApiTimestamp(),
                                         placeOsmId = draft.placeOsmId,
                                         description = draft.description,
+                                        type = draft.type,
                                     )
                                 },
                                 onBack = {
@@ -1276,6 +1280,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                         startsAt = event.startsAt,
                                         endsAt = event.endsAt,
                                         description = event.description.orEmpty(),
+                                        type = event.type,
                                     )
                                 }
                             },
@@ -1293,6 +1298,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     styleJson = styleJson,
                                     palette = markerPalette(settings),
                                     modifier = mapModifier,
+                                    eventType = event.type,
                                 )
                             },
                         )
@@ -1715,6 +1721,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                                     startsAt = event.startsAtLocal,
                                                     endsAt = event.endsAtLocal,
                                                     description = event.description,
+                                                    type = event.type,
                                                     placeOsmId = event.placeOsmId.orEmpty(),
                                                 )
                                                 nav.push(Route.AddEvent)
@@ -2635,6 +2642,7 @@ private data class AddEventPrefill(
     val startsAt: String? = null,
     val endsAt: String? = null,
     val description: String = "",
+    val type: String = "",
     val placeOsmId: String = "",
 )
 
@@ -2815,7 +2823,7 @@ private fun renderScreen(spec: String) {
                         busy = false,
                         submitted = false,
                         labels = ADD_EVENT_LABELS,
-                        onSubmit = { _, _, _, _, _, _ -> },
+                        onSubmit = { _, _, _, _, _, _, _ -> },
                         onBack = {},
                     )
 

@@ -169,6 +169,26 @@ private const val VERSION_111_EVENT_CREATE = """
 """
 
 /**
+ * The `event` table as it shipped through schema version 114, before events
+ * cached the API's free-form category. Migration 114 adds the column.
+ */
+private const val VERSION_114_EVENT_CREATE = """
+    CREATE TABLE event (
+        id INTEGER PRIMARY KEY NOT NULL,
+        lat REAL NOT NULL,
+        lon REAL NOT NULL,
+        name TEXT NOT NULL,
+        website TEXT,
+        description TEXT,
+        starts_at TEXT NOT NULL,
+        ends_at TEXT,
+        place_osm_id TEXT,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+"""
+
+/**
  * The `place` table as it shipped through schema version 106, before
  * `localized_opening_hours` was dropped. Migration 106 rebuilds it without the
  * column. The earlier version helpers use it too: those releases shipped the
@@ -526,6 +546,31 @@ class DatabaseTest {
                 db.comment.selectMaxUpdatedAt(),
             )
             Assert.assertEquals("Great place!", db.comment.selectByPlaceId(100L).single().comment)
+        } finally {
+            db.conn.close()
+        }
+    }
+
+    @Test
+    fun version114Database_isMigratedWithTheTypeColumn() = runBlocking<Unit> {
+        val path = existingPath()
+        // Reproduces the last schema before events cached their category:
+        // version 114 with the event table but without the column.
+        createVersion114Database(path)
+
+        val db = Database(BundledSQLiteDriver(), path).apply { connect() }
+
+        try {
+            // Migration 114 adds the column and rewinds the delta cursor, so
+            // the next sync re-reads every event and fills the category instead
+            // of leaving the cached rows looking like the default `other`.
+            Assert.assertEquals(Database.VERSION, userVersion(db.conn))
+            Assert.assertTrue(eventColumns(db.conn).contains("type"))
+            Assert.assertEquals(
+                Instant.parse("2000-01-01T00:00:00Z"),
+                db.event.selectMaxUpdatedAt(),
+            )
+            Assert.assertEquals("other", db.event.selectById(1L)!!.type)
         } finally {
             db.conn.close()
         }
@@ -907,7 +952,7 @@ class DatabaseTest {
         val conn = BundledSQLiteDriver().open(path)
         try {
             conn.execSQL(org.btcmap.db.table.place.CREATE)
-            conn.execSQL(org.btcmap.db.table.event.CREATE)
+            conn.execSQL(VERSION_114_EVENT_CREATE)
             conn.execSQL(VERSION_113_COMMENT_CREATE)
             conn.execSQL(org.btcmap.db.table.area.CREATE)
             conn.execSQL(org.btcmap.db.table.preference.CREATE)
@@ -926,6 +971,39 @@ class DatabaseTest {
                     "'2024-01-01T10:00:00Z');"
             )
             conn.execSQL("PRAGMA user_version=113;")
+        } finally {
+            conn.close()
+        }
+    }
+
+    /**
+     * The schema as of version 114: the current tables, with the event table
+     * still missing its `type` column.
+     */
+    private fun createVersion114Database(path: String) {
+        val conn = BundledSQLiteDriver().open(path)
+        try {
+            conn.execSQL(org.btcmap.db.table.place.CREATE)
+            conn.execSQL(VERSION_114_EVENT_CREATE)
+            conn.execSQL(org.btcmap.db.table.comment.CREATE)
+            conn.execSQL(org.btcmap.db.table.area.CREATE)
+            conn.execSQL(org.btcmap.db.table.preference.CREATE)
+            conn.execSQL(org.btcmap.db.table.note.CREATE)
+            conn.execSQL(org.btcmap.db.table.comment.CREATE_INDEX_PLACE_ID_CREATED_AT)
+            conn.execSQL(org.btcmap.db.table.comment.CREATE_INDEX_UPDATED_AT)
+            conn.execSQL(org.btcmap.db.table.place.CREATE_INDEX_UPDATED_AT)
+            conn.execSQL(org.btcmap.db.table.place.CREATE_INDEX_OSM_ID)
+            conn.execSQL(org.btcmap.db.table.place.CREATE_INDEX_BOUNDS)
+            conn.execSQL(org.btcmap.db.table.event.CREATE_INDEX_UPDATED_AT)
+            conn.execSQL(org.btcmap.db.table.event.CREATE_INDEX_BOUNDS)
+            conn.execSQL(org.btcmap.db.table.area.CREATE_INDEX_UPDATED_AT)
+            conn.execSQL(
+                "INSERT INTO event " +
+                    "(id, lat, lon, name, starts_at, updated_at) " +
+                    "VALUES (1, 1.0, 2.0, 'Meetup', '2026-11-01T09:00:00Z', " +
+                    "'2026-01-02T00:00:00Z');"
+            )
+            conn.execSQL("PRAGMA user_version=114;")
         } finally {
             conn.close()
         }

@@ -5,6 +5,9 @@ import kotlin.time.Instant
 import kotlinx.datetime.DateTimePeriod
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import org.btcmap.db.table.event.DEFAULT_TYPE
+import org.btcmap.db.table.event.TYPE_CONFERENCE
+import org.btcmap.db.table.event.TYPE_MEETUP
 import org.btcmap.db.table.place.Marker
 import org.btcmap.db.table.place.MarkerCell
 
@@ -14,7 +17,29 @@ const val MAX_COMMENT_BADGE = 9L
 const val MERCHANT_MARKER_IMAGE_PREFIX = "merchant-marker-"
 const val EXCHANGE_MARKER_ICON_PREFIX = "marker-icon-"
 const val EVENT_MARKER_ICON_NAME = "marker-icon-event"
+
+/** The universal fallback glyph for events whose type is not a known one. */
 const val EVENT_ICON = "event"
+const val EVENT_MEETUP_ICON = "groups"
+const val EVENT_CONFERENCE_ICON = "domain"
+
+/**
+ * The normalized type a map feature carries: known categories keep their
+ * canonical id, while any free-form or missing value becomes the fallback
+ * category so the map draws the universal event pin.
+ */
+fun eventPinType(type: String?): String = when (type?.trim()?.lowercase()) {
+    TYPE_MEETUP -> TYPE_MEETUP
+    TYPE_CONFERENCE -> TYPE_CONFERENCE
+    else -> DEFAULT_TYPE
+}
+
+/** The pin glyph for an event category, falling back to [EVENT_ICON]. */
+fun eventPinGlyph(type: String?): String = when (eventPinType(type)) {
+    TYPE_MEETUP -> EVENT_MEETUP_ICON
+    TYPE_CONFERENCE -> EVENT_CONFERENCE_ICON
+    else -> EVENT_ICON
+}
 
 /** The `kind` property each map feature carries, so one source can tell them apart. */
 const val MAP_OBJECT_KIND_MERCHANT = "merchant"

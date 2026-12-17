@@ -27,7 +27,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.map.MAP_OBJECT_KIND_EVENT
+import org.btcmap.map.eventPinType
 import org.btcmap.ui.LocalIconFont
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
@@ -52,6 +54,8 @@ data class EventsMapPoint(
     val id: Long,
     val lat: Double,
     val lon: Double,
+    /** The event's category, choosing the pin glyph; other types share the fallback. */
+    val type: String = DEFAULT_TYPE,
 )
 
 /** The halo that marks the selected event. */
@@ -395,6 +399,8 @@ private fun eventsGeoJson(events: List<EventsMapPoint>): String {
         // needs no escaping.
         sb.append(",\"kind\":\"")
         sb.append(MAP_OBJECT_KIND_EVENT)
+        sb.append("\",\"type\":\"")
+        sb.append(eventPinType(event.type))
         sb.append("\"}}")
     }
     sb.append("]}")

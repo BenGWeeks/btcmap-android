@@ -281,6 +281,7 @@ fun ProfileScreen(
                         endsAtLocal = event.endsAtLocal,
                         description = event.description.orEmpty(),
                         placeOsmId = event.placeOsmId,
+                        type = event.type,
                     )
                 }
             },
@@ -305,6 +306,7 @@ fun ProfileScreen(
                     styleJson = mapStyleJson,
                     palette = markerPalette(settings),
                     modifier = mapModifier,
+                    eventType = event.type,
                 )
             },
             // The wide layout's single map pane: the event banners in the rail
@@ -315,8 +317,8 @@ fun ProfileScreen(
             // was left.
             overviewMap = { events, fitEvents, selectedId, onSelect, onDeselect, mapModifier ->
                 MyEventsMap(
-                    events = events.map { EventsMapPoint(it.id, it.lat, it.lon) },
-                    fitEvents = fitEvents.map { EventsMapPoint(it.id, it.lat, it.lon) },
+                    events = events.map { EventsMapPoint(it.id, it.lat, it.lon, it.type) },
+                    fitEvents = fitEvents.map { EventsMapPoint(it.id, it.lat, it.lon, it.type) },
                     selectedId = selectedId,
                     styleUrl = mapStyleUrl,
                     styleJson = mapStyleJson,

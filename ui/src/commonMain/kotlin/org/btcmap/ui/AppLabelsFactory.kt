@@ -592,6 +592,10 @@ private fun addEventLabels(strings: Strings): AddEventLabels =
         ok = strings["ok"],
         cancel = strings["cancel"],
         error = errorDialogLabels(strings),
+        type = strings["event_type"],
+        typeMeetup = strings["event_type_meetup"],
+        typeConference = strings["event_type_conference"],
+        typeOther = strings["event_type_other"],
     )
 
 /** The string key for each user role, falling back to the id itself. */

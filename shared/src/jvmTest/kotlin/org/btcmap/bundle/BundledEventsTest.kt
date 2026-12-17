@@ -50,6 +50,7 @@ class BundledEventsTest {
               "lon": 99.0156,
               "name": "Bitcoin Half Marathon",
               "website": "https://www.bitcoinmarathon.org/",
+              "type": "meetup",
               "starts_at": "2026-11-01T09:00:00+07:00",
               "ends_at": "2026-11-02T23:00:00+07:00",
               "updated_at": "2026-03-01T12:00:00Z",
@@ -65,6 +66,7 @@ class BundledEventsTest {
         Assert.assertEquals(99.0156, event.lon, 0.0)
         Assert.assertEquals("Bitcoin Half Marathon", event.name)
         Assert.assertEquals("https://www.bitcoinmarathon.org/", event.website.toString())
+        Assert.assertEquals("meetup", event.type)
         Assert.assertEquals("All paces welcome", event.description)
         Assert.assertEquals(Instant.parse("2026-11-01T09:00:00+07:00"), event.startsAt)
         Assert.assertEquals(Instant.parse("2026-11-02T23:00:00+07:00"), event.endsAt)
@@ -90,6 +92,7 @@ class BundledEventsTest {
         Assert.assertNull(event.website)
         Assert.assertNull(event.endsAt)
         Assert.assertNull(event.description)
+        Assert.assertEquals("other", event.type)
     }
 
     @Test

@@ -236,6 +236,7 @@ fun AppRoot(
                             startsAt = event.startsAt,
                             endsAt = event.endsAt,
                             description = event.description.orEmpty(),
+                            type = event.type,
                         )
                     }
                 },
@@ -254,6 +255,7 @@ fun AppRoot(
                         styleJson = mapStyle.json,
                         palette = markerPalette(services.settings),
                         modifier = mapModifier,
+                        eventType = event.type,
                     )
                 },
             )
@@ -386,6 +388,7 @@ fun AppRoot(
                         endsAt = draft.endsAt,
                         placeOsmId = draft.placeOsmId,
                         description = draft.description,
+                        type = draft.type,
                     )
                 },
                 onBack = back,
@@ -394,6 +397,7 @@ fun AppRoot(
                 initialStartsAt = route.startsAt,
                 initialEndsAt = route.endsAt,
                 initialDescription = route.description,
+                initialType = route.type,
                 initialOsmId = route.placeOsmId,
             )
 
@@ -417,6 +421,7 @@ fun AppRoot(
                         endsAt = draft.endsAt?.toDeviceApiTimestamp(),
                         placeOsmId = draft.placeOsmId,
                         description = draft.description,
+                        type = draft.type,
                     )
                 },
                 onBack = {
@@ -434,6 +439,7 @@ fun AppRoot(
                 initialStartsAt = route.event.startsAt.toDeviceLocalDateTime(),
                 initialEndsAt = route.event.endsAt?.toDeviceLocalDateTime(),
                 initialDescription = route.event.description.orEmpty(),
+                initialType = route.event.type,
                 initialOsmId = route.event.placeOsmId.orEmpty(),
             )
 
@@ -584,6 +590,7 @@ fun AppRoot(
                             startsAt = event.startsAtLocal.toLocalDateTimeOrNull(),
                             endsAt = event.endsAtLocal?.toLocalDateTimeOrNull(),
                             description = event.description,
+                            type = event.type,
                             placeOsmId = event.placeOsmId.orEmpty(),
                         ),
                     )

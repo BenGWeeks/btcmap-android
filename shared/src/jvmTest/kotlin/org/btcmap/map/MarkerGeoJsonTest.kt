@@ -3,6 +3,7 @@ package org.btcmap.map
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.place.Marker
 import org.btcmap.db.table.place.MarkerCell
 import org.btcmap.json.parseJson
@@ -113,6 +114,62 @@ class MarkerGeoJsonTest {
         )
     }
 
+
+    @Test
+    fun eventPinGlyph_givesMeetupsAndConferencesTheirOwnIcons() {
+        Assert.assertEquals(EVENT_MEETUP_ICON, eventPinGlyph("meetup"))
+        Assert.assertEquals(EVENT_MEETUP_ICON, eventPinGlyph(" Meetup "))
+        Assert.assertEquals(EVENT_CONFERENCE_ICON, eventPinGlyph("conference"))
+        Assert.assertEquals(EVENT_CONFERENCE_ICON, eventPinGlyph("CONFERENCE"))
+    }
+
+    @Test
+    fun eventPinGlyph_fallsBackToTheUniversalEventIcon() {
+        Assert.assertEquals(EVENT_ICON, eventPinGlyph("other"))
+        Assert.assertEquals(EVENT_ICON, eventPinGlyph("festival"))
+        Assert.assertEquals(EVENT_ICON, eventPinGlyph(""))
+        Assert.assertEquals(EVENT_ICON, eventPinGlyph(null))
+    }
+
+    @Test
+    fun eventGeoJson_carriesTheNormalizedType() {
+        val event = Event(
+            id = 1L,
+            lat = 1.0,
+            lon = 2.0,
+            name = "Meetup",
+            website = null,
+            startsAt = now,
+            endsAt = null,
+            type = "Conference",
+        )
+
+        val properties = parseJson(listOf(event).toEventGeoJson())
+            .jsonObject.getValue("features").jsonArray[0].jsonObject
+            .getValue("properties").jsonObject
+
+        Assert.assertEquals("conference", properties.getValue("type").jsonPrimitive.content)
+    }
+
+    @Test
+    fun eventGeoJson_marksUnknownTypesAsOther() {
+        val event = Event(
+            id = 1L,
+            lat = 1.0,
+            lon = 2.0,
+            name = "Festival",
+            website = null,
+            startsAt = now,
+            endsAt = null,
+            type = "festival",
+        )
+
+        val properties = parseJson(listOf(event).toEventGeoJson())
+            .jsonObject.getValue("features").jsonArray[0].jsonObject
+            .getValue("properties").jsonObject
+
+        Assert.assertEquals("other", properties.getValue("type").jsonPrimitive.content)
+    }
 
     private fun marker(
         boostedUntil: Instant?,

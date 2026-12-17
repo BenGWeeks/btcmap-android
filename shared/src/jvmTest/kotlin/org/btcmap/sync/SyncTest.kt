@@ -563,6 +563,7 @@ class SyncTest {
                         "lon": -74.0060,
                         "name": "Bitcoin Conference",
                         "website": "https://example.com",
+                        "type": "conference",
                         "starts_at": "2099-06-01T09:00:00Z",
                         "ends_at": "2099-06-03T18:00:00Z",
                         "updated_at": "2024-05-01T10:00:00Z"
@@ -586,6 +587,7 @@ class SyncTest {
         val events = db.event.selectAll()
         Assert.assertEquals(1, events.size)
         Assert.assertEquals("Bitcoin Conference", events[0].name)
+        Assert.assertEquals("conference", events[0].type)
         Assert.assertEquals(Instant.parse("2024-05-01T10:00:00Z"), events[0].updatedAt)
     }
 

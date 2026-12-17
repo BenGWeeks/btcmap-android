@@ -78,6 +78,14 @@ class MarkerGlyphTest {
     }
 
     @Test
+    fun eventPinImageNamesSeparateKnownCategoriesFromTheFallback() {
+        assertEquals(EVENT_MEETUP_PIN_IMAGE_ID, eventPinImageName("meetup"))
+        assertEquals(EVENT_CONFERENCE_PIN_IMAGE_ID, eventPinImageName("conference"))
+        assertEquals(EVENT_PIN_IMAGE_ID, eventPinImageName("other"))
+        assertEquals(EVENT_PIN_IMAGE_ID, eventPinImageName("festival"))
+    }
+
+    @Test
     fun everyIconNameTheSearchOffersIsRenderable() {
         // A name the font has no ligature for measures as its literal letters
         // and resolves to the fallback: exactly the broken icons the search

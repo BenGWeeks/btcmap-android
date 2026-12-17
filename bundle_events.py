@@ -149,6 +149,10 @@ def validate(events: list) -> None:
         if description is not None and not isinstance(description, str):
             raise RuntimeError(f"event {event_id} has a non-string 'description'")
 
+        event_type = event.get("type")
+        if event_type is not None and not isinstance(event_type, str):
+            raise RuntimeError(f"event {event_id} has a non-string 'type'")
+
         # The seed's whole point is the delta sync, which pages from the newest
         # stored ``updated_at``: an unparseable one would corrupt that cursor.
         for field in ("starts_at", "ends_at", "updated_at"):

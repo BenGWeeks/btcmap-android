@@ -98,6 +98,13 @@ class ValidateTest(unittest.TestCase):
     def test_accepts_a_description(self):
         bundle_events.validate([event(description="Weekly meetup, all welcome")])
 
+    def test_rejects_non_string_type(self):
+        with self.assertRaises(RuntimeError):
+            bundle_events.validate([event(type=5)])
+
+    def test_accepts_a_type(self):
+        bundle_events.validate([event(type="conference")])
+
     def test_rejects_invalid_timestamps(self):
         for field in ("starts_at", "ends_at", "updated_at"):
             for value in ("", "not-a-date", "2026-11-01T09:00:00", 5):

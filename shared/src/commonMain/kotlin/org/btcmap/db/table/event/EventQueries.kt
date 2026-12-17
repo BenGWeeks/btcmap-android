@@ -19,8 +19,8 @@ class EventQueries(private val conn: SQLiteConnection) {
         // the whole sync transaction with a primary-key conflict.
         conn.prepare(
             """
-            INSERT OR REPLACE INTO $TABLE ($ID, $LAT, $LON, $NAME, $WEBSITE, $DESCRIPTION, $STARTS_AT, $ENDS_AT, $PLACE_OSM_ID, $UPDATED_AT, $DELETED_AT)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11);
+            INSERT OR REPLACE INTO $TABLE ($ID, $LAT, $LON, $NAME, $WEBSITE, $TYPE, $DESCRIPTION, $STARTS_AT, $ENDS_AT, $PLACE_OSM_ID, $UPDATED_AT, $DELETED_AT)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12);
             """
         ).use { stmt ->
             rows.forEach { row ->
@@ -29,12 +29,13 @@ class EventQueries(private val conn: SQLiteConnection) {
                 stmt.bindDouble(3, row.lon)
                 stmt.bindText(4, row.name)
                 stmt.bindHttpUrlOrNull(5, row.website)
-                stmt.bindTextOrNull(6, row.description)
-                stmt.bindInstant(7, row.startsAt)
-                stmt.bindInstantOrNull(8, row.endsAt)
-                stmt.bindTextOrNull(9, row.placeOsmId)
-                stmt.bindInstant(10, row.updatedAt)
-                stmt.bindInstantOrNull(11, row.deletedAt)
+                stmt.bindText(6, row.type)
+                stmt.bindTextOrNull(7, row.description)
+                stmt.bindInstant(8, row.startsAt)
+                stmt.bindInstantOrNull(9, row.endsAt)
+                stmt.bindTextOrNull(10, row.placeOsmId)
+                stmt.bindInstant(11, row.updatedAt)
+                stmt.bindInstantOrNull(12, row.deletedAt)
                 stmt.step()
                 stmt.reset()
             }

@@ -75,6 +75,39 @@ class EventSheetTest {
     }
 
     @Test
+    fun hidesEndDateAndCapitalizesType() {
+        val startsAt = Instant.parse("2026-11-01T18:00:00Z")
+        val endsAt = Instant.parse("2026-11-03T20:00:00Z")
+        val time = eventTimeText(startsAt, endsAt, TEST_EVENT_SCREEN_LABELS.dateRange)
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    EventSheet(
+                        event = event.copy(
+                            type = "conference",
+                            startsAt = startsAt,
+                            endsAt = endsAt,
+                        ),
+                        geoJson = "",
+                        styleUrl = "",
+                        styleJson = null,
+                        palette = palette,
+                        iconFont = null,
+                        usingOpenFreeMap = true,
+                        labels = TEST_EVENT_SCREEN_LABELS,
+                        onDismiss = {},
+                    )
+                }
+            }
+            onNodeWithText("Conference").assertIsDisplayed()
+            onNodeWithText("conference").assertDoesNotExist()
+            // Only the start date/time is shown in the popup.
+            onNodeWithText(time.start).assertIsDisplayed()
+            onNodeWithText(time.end!!).assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun openFullScreen_callsBack() {
         var opened = 0
         runComposeUiTest {

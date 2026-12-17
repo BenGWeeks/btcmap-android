@@ -21,9 +21,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.db.table.place.Marker
-import org.btcmap.map.EVENT_ICON
 import org.btcmap.map.MAX_COMMENT_BADGE
+import org.btcmap.map.eventPinGlyph
 import org.btcmap.map.isBoosted
 import org.btcmap.map.isOutdated
 import org.btcmap.platform.PlatformLock
@@ -132,12 +133,13 @@ class MarkerBitmapFactory(
     )
 
     /**
-     * The stock event pin: the normal marker-coloured teardrop with the event
-     * glyph, as the map draws it. The mini, positioning and preview maps use the
+     * The event pin: the normal marker-coloured teardrop with the glyph for
+     * [type] — a meetup, a conference, or the universal fallback event glyph
+     * for every other category. The mini, positioning and preview maps use the
      * same bitmap so an event looks the same everywhere.
      */
-    fun eventPin(): ImageBitmap = render(
-        character = EVENT_ICON,
+    fun eventPin(type: String = DEFAULT_TYPE): ImageBitmap = render(
+        character = eventPinGlyph(type),
         outdated = false,
         boosted = false,
         comments = null,

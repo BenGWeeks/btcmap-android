@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.db.table.event.Event
 import org.btcmap.event.displayWebsite
 import org.btcmap.ui.map.EventPreviewMap
@@ -47,10 +48,15 @@ const val EVENT_MAP_TAG = "event-map"
 const val EVENT_ZOOM_IN_TAG = "event-zoom-in"
 const val EVENT_ZOOM_OUT_TAG = "event-zoom-out"
 const val EVENT_DATE_TAG = "event-date"
+const val EVENT_TYPE_TAG = "event-type"
 const val EVENT_WEBSITE_TAG = "event-website"
 const val EVENT_DESCRIPTION_TAG = "event-description"
 const val EVENT_DIRECTIONS_TAG = "event-directions"
 const val EVENT_CALENDAR_TAG = "event-calendar"
+
+/** Capitalizes an event category for display without touching how it is stored. */
+internal fun displayEventType(type: String): String =
+    type.trim().replaceFirstChar { it.uppercase() }
 
 /** The map's height in the single-column body of a phone-width window. */
 private val EVENT_MAP_HEIGHT = 240.dp
@@ -163,6 +169,8 @@ fun EventScreen(
      * because the map is already behind it; the standalone screen says yes.
      */
     showMap: Boolean = true,
+    /** Whether the dates include the end line/range; the map's sheet hides it. */
+    showEndTime: Boolean = true,
     modifier: Modifier = Modifier,
     map: @Composable (modifier: Modifier, onState: (MapState) -> Unit) -> Unit =
         { mapModifier, onState ->
@@ -177,6 +185,7 @@ fun EventScreen(
                 iconFont = iconFont,
                 onState = onState,
                 modifier = mapModifier,
+                eventType = event.type,
             )
         },
 ) {
@@ -231,6 +240,7 @@ fun EventScreen(
                 onDirections = null,
                 onAddToCalendar = null,
                 showHeadline = false,
+                showEndTime = showEndTime,
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -245,6 +255,7 @@ fun EventScreen(
                 onOpenUrl = onOpenUrl,
                 onDirections = onDirections,
                 onAddToCalendar = onAddToCalendar,
+                showEndTime = showEndTime,
                 detailsWidth = (maxWidth * 0.4f)
                     .coerceIn(EVENT_DETAILS_MIN_WIDTH, EVENT_DETAILS_MAX_WIDTH),
                 mapBlock = mapBlock,
@@ -283,6 +294,7 @@ fun EventScreen(
                         onDirections = onDirections,
                         onAddToCalendar = onAddToCalendar,
                         showHeadline = true,
+                        showEndTime = showEndTime,
                         modifier = if (showMap) Modifier.padding(top = 16.dp) else Modifier,
                     )
                     Spacer(modifier = Modifier.height(16.dp))
@@ -304,6 +316,7 @@ private fun EventWideBody(
     onOpenUrl: ((String) -> Unit)?,
     onDirections: (() -> Unit)?,
     onAddToCalendar: (() -> Unit)?,
+    showEndTime: Boolean,
     detailsWidth: Dp,
     mapBlock: @Composable (Modifier) -> Unit,
 ) {
@@ -345,6 +358,7 @@ private fun EventWideBody(
                     onDirections = onDirections,
                     onAddToCalendar = onAddToCalendar,
                     showHeadline = true,
+                    showEndTime = showEndTime,
                 )
                 Spacer(modifier = Modifier.height(EVENT_WIDE_PANE_INSET))
             }
@@ -367,6 +381,7 @@ private fun EventDetails(
     onDirections: (() -> Unit)?,
     onAddToCalendar: (() -> Unit)?,
     showHeadline: Boolean,
+    showEndTime: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
@@ -377,8 +392,13 @@ private fun EventDetails(
             )
         }
 
-        // A multi-day event spans two lines; everything else fits on one.
-        val time = eventTimeText(event.startsAt, event.endsAt, labels.dateRange)
+        // A multi-day event spans two lines; everything else fits on one. The
+        // map's sheet hides the end time to stay compact.
+        val time = eventTimeText(
+            event.startsAt,
+            if (showEndTime) event.endsAt else null,
+            labels.dateRange,
+        )
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -396,6 +416,30 @@ private fun EventDetails(
                 time.end?.let {
                     Text(text = it, style = MaterialTheme.typography.bodyLarge)
                 }
+            }
+        }
+
+        // A custom category is useful context; the API's default `other` is
+        // omitted so legacy events are not all labelled with the same word.
+        event.type.trim().takeIf {
+            it.isNotEmpty() && !it.equals(DEFAULT_TYPE, ignoreCase = true)
+        }?.let { type ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .testTag(EVENT_TYPE_TAG),
+            ) {
+                MaterialSymbol(
+                    glyph = "category",
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+                Text(
+                    text = displayEventType(type),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 16.dp),
+                )
             }
         }
 

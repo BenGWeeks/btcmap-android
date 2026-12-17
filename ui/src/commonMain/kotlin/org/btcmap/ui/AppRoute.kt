@@ -80,6 +80,7 @@ sealed interface AppRoute {
         val startsAt: LocalDateTime? = null,
         val endsAt: LocalDateTime? = null,
         val description: String = "",
+        val type: String = "",
         val placeOsmId: String = "",
     ) : AppRoute
 

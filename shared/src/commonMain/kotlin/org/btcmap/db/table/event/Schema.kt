@@ -7,7 +7,15 @@ const val LAT = "lat"
 const val LON = "lon"
 const val NAME = "name"
 const val WEBSITE = "website"
+const val TYPE = "type"
 const val DESCRIPTION = "description"
+
+/** The event categories the app offers in its selector and on the map. */
+const val TYPE_MEETUP = "meetup"
+const val TYPE_CONFERENCE = "conference"
+
+/** The API's category for events submitted without one. */
+const val DEFAULT_TYPE = "other"
 const val STARTS_AT = "starts_at"
 const val ENDS_AT = "ends_at"
 const val PLACE_OSM_ID = "place_osm_id"
@@ -21,6 +29,7 @@ const val CREATE = """
         $LON REAL NOT NULL,
         $NAME TEXT NOT NULL,
         $WEBSITE TEXT,
+        $TYPE TEXT NOT NULL DEFAULT '$DEFAULT_TYPE',
         $DESCRIPTION TEXT,
         $STARTS_AT TEXT NOT NULL,
         $ENDS_AT TEXT,

@@ -173,6 +173,30 @@ class EventReviewScreenTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun type_isShownOnTheCard() {
+        runComposeUiTest {
+            setContent {
+                EventReviewScreen(
+                    labels = TEST_EVENT_REVIEW_LABELS,
+                    load = { listOf(pending.copy(type = "conference")) },
+                    approve = {},
+                    reject = {},
+                    onBack = {},
+                    title = "Review events",
+                    onOpenUrl = {},
+                )
+            }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithTag(EVENT_REVIEW_TYPE_TAG_PREFIX + pending.id)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            onNodeWithText("Conference").assertIsDisplayed()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun description_isShownOnTheCard() {
         runComposeUiTest {
             setContent {

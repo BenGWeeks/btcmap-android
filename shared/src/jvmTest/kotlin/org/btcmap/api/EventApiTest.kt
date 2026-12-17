@@ -28,12 +28,14 @@ class EventApiTest : ApiTestBase() {
         Assert.assertEquals(98.38, events[0].lon, 0.0)
         Assert.assertEquals("Phuket Bitcoin Meetup", events[0].name)
         Assert.assertEquals("https://meetup.example/1", events[0].website.toString())
+        Assert.assertEquals("meetup", events[0].type)
         Assert.assertEquals("Weekly meetup, all welcome", events[0].description)
         Assert.assertNotNull(events[0].endsAt)
         Assert.assertEquals("node/14385962692", events[0].placeOsmId)
         Assert.assertEquals("2024-01-01T10:00:00Z", events[0].updatedAt)
         Assert.assertNull(events[0].deletedAt)
         Assert.assertNull(events[1].description)
+        Assert.assertEquals("other", events[1].type)
         Assert.assertEquals("2024-01-02T10:00:00Z", events[1].updatedAt)
         Assert.assertEquals("2024-01-02T10:00:00Z", events[1].deletedAt)
     }
@@ -78,6 +80,7 @@ class EventApiTest : ApiTestBase() {
 
         Assert.assertEquals(3, events.size)
         Assert.assertNull(events[0].website)
+        Assert.assertEquals("other", events[0].type)
         Assert.assertNull(events[1].website)
         Assert.assertEquals("https://satsnfacts.xyz/", events[2].website.toString())
     }
@@ -114,6 +117,7 @@ class EventApiTest : ApiTestBase() {
         Assert.assertEquals(98.38, event.lon, 0.0)
         Assert.assertEquals("Phuket Bitcoin Meetup", event.name)
         Assert.assertEquals("https://meetup.example/1", event.website.toString())
+        Assert.assertEquals("conference", event.type)
         Assert.assertEquals("Weekly meetup, all welcome", event.description)
         Assert.assertNotNull(event.endsAt)
         Assert.assertEquals("node/14385962692", event.placeOsmId)
@@ -233,6 +237,31 @@ class EventApiTest : ApiTestBase() {
     }
 
     @Test
+    fun submitEvent_includesTheTypeWhenGiven() = runTest {
+        enqueueJson(
+            """
+            {"id":178,"lat":1.0,"lon":2.0,"name":"Meetup","website":"","status":"pending","starts_at":"2026-09-25T19:00:00Z"}
+            """.trimIndent()
+        )
+
+        api().submitEvent(
+            lat = 1.0,
+            lon = 2.0,
+            name = "Meetup",
+            website = "",
+            startsAt = "2026-09-25T19:00:00",
+            endsAt = null,
+            type = "conference",
+        )
+
+        val request = takeRequest()
+        Assert.assertEquals(
+            """{"lat":1.0,"lon":2.0,"name":"Meetup","website":"","starts_at":"2026-09-25T19:00:00","type":"conference","timezone":"auto"}""",
+            request.jsonBody(),
+        )
+    }
+
+    @Test
     fun submitEvent_omitsEndsAtAndSendsEmptyWebsite() = runTest {
         enqueueJson(
             """
@@ -275,13 +304,14 @@ class EventApiTest : ApiTestBase() {
             endsAt = "2026-09-25T22:00:00+07:00",
             placeOsmId = "node/14385962692",
             description = "Weekly meetup, all welcome",
+            type = "conference",
         )
 
         val request = takeRequest()
         Assert.assertEquals("PATCH", request.method)
         Assert.assertEquals("/v4/events/174", request.url.encodedPath)
         Assert.assertEquals(
-            """{"lat":1.0,"lon":2.0,"name":"Meetup","website":"https://example.com","starts_at":"2026-09-25T19:00:00+07:00","ends_at":"2026-09-25T22:00:00+07:00","place_osm_id":"node/14385962692","description":"Weekly meetup, all welcome"}""",
+            """{"lat":1.0,"lon":2.0,"name":"Meetup","website":"https://example.com","starts_at":"2026-09-25T19:00:00+07:00","ends_at":"2026-09-25T22:00:00+07:00","place_osm_id":"node/14385962692","description":"Weekly meetup, all welcome","type":"conference"}""",
             request.jsonBody(),
         )
     }
@@ -324,6 +354,7 @@ class EventApiTest : ApiTestBase() {
                     "website": "https://example.com",
                     "status": "pending",
                     "starts_at": "2026-11-01T18:00:00Z",
+                    "type": "meetup",
                     "description": "Weekly meetup, all welcome"
                 },
                 {
@@ -349,6 +380,7 @@ class EventApiTest : ApiTestBase() {
         Assert.assertEquals(174L, events[0].id)
         Assert.assertEquals("My Pending Meetup", events[0].name)
         Assert.assertEquals("https://example.com", events[0].website.toString())
+        Assert.assertEquals("meetup", events[0].type)
         Assert.assertEquals("Weekly meetup, all welcome", events[0].description)
         Assert.assertEquals("pending", events[0].status)
         Assert.assertNull(events[0].endsAt)
@@ -356,6 +388,7 @@ class EventApiTest : ApiTestBase() {
         Assert.assertNull(events[0].endsAtLocal)
         Assert.assertEquals(168L, events[1].id)
         Assert.assertNull(events[1].website)
+        Assert.assertEquals("other", events[1].type)
         Assert.assertNull(events[1].description)
         Assert.assertEquals("rejected", events[1].status)
         Assert.assertNotNull(events[1].endsAt)
@@ -454,6 +487,7 @@ class EventApiTest : ApiTestBase() {
                 "lon": 98.38,
                 "name": "Phuket Bitcoin Meetup",
                 "website": "https://meetup.example/1",
+                "type": "conference",
                 "starts_at": "2025-08-29T19:00:00+07:00",
                 "ends_at": "2025-08-29T22:00:00+07:00",
                 "place_osm_id": "node/14385962692",
@@ -469,6 +503,7 @@ class EventApiTest : ApiTestBase() {
                     "lon": 98.38,
                     "name": "Phuket Bitcoin Meetup",
                     "website": "https://meetup.example/1",
+                    "type": "meetup",
                     "starts_at": "2025-08-29T19:00:00+07:00",
                     "ends_at": "2025-08-29T22:00:00+07:00",
                     "place_osm_id": "node/14385962692",

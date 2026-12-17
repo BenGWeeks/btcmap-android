@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
+import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.map.MapState
@@ -38,6 +39,8 @@ fun EventPreviewMap(
     iconFont: FontFamily?,
     onState: (MapState) -> Unit,
     modifier: Modifier = Modifier,
+    /** The event's category, choosing the pin glyph shown on the preview. */
+    eventType: String = DEFAULT_TYPE,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -80,7 +83,10 @@ fun EventPreviewMap(
         if (loadState !is StyleLoadState.Ready) return@LaunchedEffect
         imagesReady = false
         withFrameNanos { }
-        state.style.images.setBitmap(EVENT_PIN_IMAGE_ID, factory.eventPin())
+        state.style.images.setBitmap(
+            eventPinImageName(eventType),
+            factory.eventPin(eventType),
+        )
         imagesReady = true
     }
 

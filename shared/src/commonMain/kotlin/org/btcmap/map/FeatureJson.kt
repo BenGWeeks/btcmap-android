@@ -40,7 +40,7 @@ fun StringBuilder.appendMarkerFeature(
     append("}}")
 }
 
-/** Appends one event feature. */
+/** Appends one event feature carrying the category its pin is chosen from. */
 fun StringBuilder.appendEventFeature(event: Event) {
     append("{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[")
     append(event.lon)
@@ -50,6 +50,8 @@ fun StringBuilder.appendEventFeature(event: Event) {
     append(event.id)
     append(",\"kind\":")
     appendJsonString(MAP_OBJECT_KIND_EVENT)
+    append(",\"type\":")
+    appendJsonString(eventPinType(event.type))
     append("}}")
 }
 

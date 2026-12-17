@@ -4,8 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.btcmap.db.table.event.TYPE_CONFERENCE
+import org.btcmap.db.table.event.TYPE_MEETUP
 import org.btcmap.map.MAP_OBJECT_KIND_EVENT
 import org.maplibre.compose.expression.dsl.all
+import org.maplibre.compose.expression.dsl.branch
+import org.maplibre.compose.expression.dsl.case
 import org.maplibre.compose.expression.dsl.const
 import org.maplibre.compose.expression.dsl.convertToString
 import org.maplibre.compose.expression.dsl.eq
@@ -90,7 +94,7 @@ internal fun EventMarkerLayers(
         source = source,
     ) {
         filter = eventMarkerFilter()
-        iconImage = image(EVENT_PIN_IMAGE_ID)
+        iconImage = image(eventPinImage())
         iconAnchor = const(SymbolAnchor.Bottom)
         // Let MapLibre place event markers without overlap: two events in
         // different grid cells can still be close enough for their pins to
@@ -107,4 +111,20 @@ internal fun EventMarkerLayers(
 private fun eventMarkerFilter() = all(
     feature["cluster"].neq(const(true)),
     feature["kind"].convertToString().eq(const(MAP_OBJECT_KIND_EVENT)),
+)
+
+/**
+ * The pin image by feature category: a meetup and a conference each have their
+ * own glyph, while every other type falls back to the universal event pin.
+ */
+private fun eventPinImage() = case(
+    branch(
+        test = feature["type"].convertToString().eq(const(TYPE_MEETUP)),
+        output = const(EVENT_MEETUP_PIN_IMAGE_ID),
+    ),
+    branch(
+        test = feature["type"].convertToString().eq(const(TYPE_CONFERENCE)),
+        output = const(EVENT_CONFERENCE_PIN_IMAGE_ID),
+    ),
+    fallback = const(EVENT_PIN_IMAGE_ID),
 )

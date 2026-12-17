@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.json.parseJson
 import org.btcmap.util.toInstant
 import org.btcmap.util.toJsonArray
@@ -26,6 +27,8 @@ data class GetEventsItem(
     val lon: Double,
     val name: String,
     val website: Url?,
+    /** The API's free-form event category, defaulting to `other`. */
+    val type: String = DEFAULT_TYPE,
     /** The API's free-form description, omitted from the payload when there is
      * none. */
     val description: String?,
@@ -46,6 +49,7 @@ data class GetEventsDeltaItem(
     val lon: Double,
     val name: String,
     val website: Url?,
+    val type: String = DEFAULT_TYPE,
     val description: String?,
     val startsAt: Instant,
     val endsAt: Instant?,
@@ -78,6 +82,7 @@ data class EventWithStatus(
     val lon: Double,
     val name: String,
     val website: Url?,
+    val type: String = DEFAULT_TYPE,
     val description: String?,
     val status: String,
     val startsAt: Instant,
@@ -213,6 +218,9 @@ private fun String.throwIfRpcError() {
  *
  * [description] is the optional free-form text shown on the event screen; a null
  * omits the field, which is also how the API stores an event without one.
+ *
+ * [type] is the optional free-form event category; a null omits the field and
+ * the server stores its default `other`.
  */
 suspend fun Api.submitEvent(
     lat: Double,
@@ -223,6 +231,7 @@ suspend fun Api.submitEvent(
     endsAt: String?,
     placeOsmId: String? = null,
     description: String? = null,
+    type: String? = null,
 ): SubmitEventResponse {
     val url = buildUrl("v4", "events")
 
@@ -236,6 +245,7 @@ suspend fun Api.submitEvent(
         endsAt?.let { put("ends_at", it) }
         placeOsmId?.let { put("place_osm_id", it) }
         description?.let { put("description", it) }
+        type?.let { put("type", it) }
         put("timezone", "auto")
     }
 
@@ -267,6 +277,10 @@ suspend fun Api.submitEvent(
  * [description] likewise sets the free-form description and a null clears it, so
  * the caller must seed it from the event's current value too; a client that
  * drops the field would erase a description it never showed.
+ *
+ * [type] sets the free-form event category; a null omits the field so the
+ * existing value is kept, while a blank value falls back to `other` on the
+ * server (which is how an edit clears a custom category).
  */
 suspend fun Api.editEvent(
     id: Long,
@@ -278,6 +292,7 @@ suspend fun Api.editEvent(
     endsAt: String?,
     placeOsmId: String? = null,
     description: String? = null,
+    type: String? = null,
 ) {
     val url = buildUrl("v4", "events", "$id")
 
@@ -293,6 +308,9 @@ suspend fun Api.editEvent(
         put("place_osm_id", placeOsmId?.let(::JsonPrimitive) ?: JsonNull)
         // An explicit null clears a previously set description.
         put("description", description?.let(::JsonPrimitive) ?: JsonNull)
+        // Omitted when null keeps the current type; a blank string falls back
+        // to `other`, which is how clearing the field resets a custom one.
+        type?.let { put("type", it) }
     }
 
     call(HttpMethod.Patch, url, body = req) { }
@@ -305,6 +323,7 @@ internal fun JsonObject.toGetEventsItem(): GetEventsItem {
         lon = double("lon"),
         name = string("name"),
         website = nonBlankStringOrNull("website")?.toUrlOrNull(),
+        type = nonBlankStringOrNull("type") ?: DEFAULT_TYPE,
         description = nonBlankStringOrNull("description"),
         startsAt = string("starts_at").toApiInstant("starts_at"),
         endsAt = stringOrNull("ends_at")?.toApiInstant("ends_at"),
@@ -320,6 +339,7 @@ private fun JsonObject.toEventWithStatus(): EventWithStatus {
         lon = item.lon,
         name = item.name,
         website = item.website,
+        type = item.type,
         description = item.description,
         status = string("status"),
         startsAt = item.startsAt,
@@ -350,6 +370,7 @@ internal fun JsonObject.toGetEventsDeltaItem(): GetEventsDeltaItem {
         lon = item.lon,
         name = item.name,
         website = item.website,
+        type = item.type,
         description = item.description,
         startsAt = item.startsAt,
         endsAt = item.endsAt,

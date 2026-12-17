@@ -18,6 +18,8 @@ data class FullProjection(
     val website: Url?,
     val startsAt: Instant,
     val endsAt: Instant?,
+    // The API's free-form event category, defaulting to `other`.
+    val type: String = DEFAULT_TYPE,
     // The optional OpenStreetMap place link, in `<type>/<id>` form.
     val placeOsmId: String? = null,
     // The API's free-form description, which is omitted when the event has none.
@@ -29,7 +31,7 @@ data class FullProjection(
     val deletedAt: Instant? = null,
 ) {
     companion object {
-        const val COLUMNS = "$ID, $LAT, $LON, $NAME, $WEBSITE, $DESCRIPTION, $STARTS_AT, $ENDS_AT, $PLACE_OSM_ID, $UPDATED_AT, $DELETED_AT"
+        const val COLUMNS = "$ID, $LAT, $LON, $NAME, $WEBSITE, $TYPE, $DESCRIPTION, $STARTS_AT, $ENDS_AT, $PLACE_OSM_ID, $UPDATED_AT, $DELETED_AT"
 
         fun fromStatement(stmt: SQLiteStatement): FullProjection {
             return FullProjection(
@@ -38,12 +40,13 @@ data class FullProjection(
                 lon = stmt.getDouble(2),
                 name = stmt.getText(3),
                 website = stmt.getHttpUrlOrNull(4),
-                description = stmt.getTextOrNull(5),
-                startsAt = stmt.getInstant(6),
-                endsAt = stmt.getInstantOrNull(7),
-                placeOsmId = stmt.getTextOrNull(8),
-                updatedAt = stmt.getInstant(9),
-                deletedAt = stmt.getInstantOrNull(10),
+                type = stmt.getText(5),
+                description = stmt.getTextOrNull(6),
+                startsAt = stmt.getInstant(7),
+                endsAt = stmt.getInstantOrNull(8),
+                placeOsmId = stmt.getTextOrNull(9),
+                updatedAt = stmt.getInstant(10),
+                deletedAt = stmt.getInstantOrNull(11),
             )
         }
     }

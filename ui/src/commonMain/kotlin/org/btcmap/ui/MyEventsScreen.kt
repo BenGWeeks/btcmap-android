@@ -53,6 +53,7 @@ import io.ktor.http.Url
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
+import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.db.table.event.Event
 import org.btcmap.util.rethrowIfCancellation
 
@@ -138,6 +139,8 @@ data class MyEventUi(
     val description: String = "",
     /** The optional OpenStreetMap place link, in `<type>/<id>` form. */
     val placeOsmId: String? = null,
+    /** The event's free-form category, defaulting to `other`. */
+    val type: String = DEFAULT_TYPE,
 )
 
 /**
@@ -154,6 +157,7 @@ fun MyEventUi.toEvent(): Event = Event(
     website = website.takeIf { it.isNotEmpty() }?.let { runCatching { Url(it) }.getOrNull() },
     startsAt = startsAt,
     endsAt = endsAt,
+    type = type,
     placeOsmId = placeOsmId,
     description = description.takeIf { it.isNotEmpty() },
 )

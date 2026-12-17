@@ -15,6 +15,7 @@ fun GetEventsItem.toEvent(): Event = eventOf(
     website = website,
     startsAt = startsAt,
     endsAt = endsAt,
+    type = type,
     placeOsmId = placeOsmId,
     description = description,
 )

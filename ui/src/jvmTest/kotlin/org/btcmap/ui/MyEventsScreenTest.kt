@@ -572,6 +572,7 @@ class MyEventsScreenTest {
             website = "https://example.com/meetup",
             description = "Weekly meetup",
             placeOsmId = "node/1",
+            type = "conference",
         ).toEvent()
 
         assertEquals(pending.id, cached.id)
@@ -583,6 +584,7 @@ class MyEventsScreenTest {
         assertEquals(pending.endsAt, cached.endsAt)
         assertEquals("node/1", cached.placeOsmId)
         assertEquals("Weekly meetup", cached.description)
+        assertEquals("conference", cached.type)
     }
 
     @Test

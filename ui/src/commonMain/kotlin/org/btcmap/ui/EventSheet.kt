@@ -150,6 +150,9 @@ fun EventSheet(
                         // The map is already behind the sheet, so the body does
                         // not draw its own preview.
                         showMap = false,
+                        // The popup shows only the start time; the full screen
+                        // keeps the end date for multi-day events.
+                        showEndTime = false,
                     )
                 }
             }

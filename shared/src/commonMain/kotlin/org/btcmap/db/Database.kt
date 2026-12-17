@@ -33,7 +33,7 @@ class Database(driver: SQLiteDriver, val path: String) {
          * project's history, so the stale file can be told apart from ours by
          * the pragma alone (see [initialize]).
          */
-        const val VERSION = 114
+        const val VERSION = 115
 
         /**
          * The first version this app is responsible for upgrading. Anything
@@ -579,6 +579,27 @@ class Database(driver: SQLiteDriver, val path: String) {
                     conn.execSQL(
                         "UPDATE ${org.btcmap.db.table.comment.TABLE} " +
                             "SET ${org.btcmap.db.table.comment.UPDATED_AT} = " +
+                            "'2000-01-01T00:00:00Z';"
+                    )
+                }
+
+                114 -> {
+                    // Events carry the API's free-form category now, shown on
+                    // the event screen and editable in the form. Add the
+                    // column and rewind the delta cursor so the next sync
+                    // fills it for the events cached before this version: the
+                    // delta only reports rows changed after the cursor, and
+                    // without the backfill an edit would read the default and
+                    // overwrite a custom category. Rewinding re-downloads the
+                    // event log once.
+                    conn.execSQL(
+                        "ALTER TABLE ${org.btcmap.db.table.event.TABLE} " +
+                            "ADD COLUMN ${org.btcmap.db.table.event.TYPE} TEXT NOT NULL " +
+                            "DEFAULT '${org.btcmap.db.table.event.DEFAULT_TYPE}';"
+                    )
+                    conn.execSQL(
+                        "UPDATE ${org.btcmap.db.table.event.TABLE} " +
+                            "SET ${org.btcmap.db.table.event.UPDATED_AT} = " +
                             "'2000-01-01T00:00:00Z';"
                     )
                 }
