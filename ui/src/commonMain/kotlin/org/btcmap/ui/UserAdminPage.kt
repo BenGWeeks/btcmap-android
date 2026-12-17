@@ -118,7 +118,7 @@ fun UserAdminPage(
     val geofenceEditable = remember(caller, current) { canEditGeofence(caller, current) }
 
     ScreenPage(
-        title = current.name,
+        title = current.preferredName,
         onBack = onBack,
         backContentDescription = labels.back,
     ) {

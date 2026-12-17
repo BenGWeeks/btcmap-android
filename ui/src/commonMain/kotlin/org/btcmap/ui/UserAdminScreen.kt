@@ -220,6 +220,11 @@ internal fun userAdminFields(
     UserAdminField("id", user.id.toString(), icon = "fingerprint"),
     UserAdminField("name", user.name, icon = "person"),
     UserAdminField(
+        "display_name",
+        user.displayName ?: USER_ADMIN_NOT_SET,
+        icon = "badge",
+    ),
+    UserAdminField(
         "roles",
         user.roles.joinToString(", ").ifBlank { USER_ADMIN_NOT_SET },
         icon = "badge",

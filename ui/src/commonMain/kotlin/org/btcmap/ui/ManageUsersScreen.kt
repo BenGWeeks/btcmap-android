@@ -64,7 +64,13 @@ data class ManageUserUi(
     val geofence: List<Long> = emptyList(),
     /** Bech32 npub of the linked Nostr identity, or null when none is linked. */
     val npub: String? = null,
+    /** Optional public display name; null falls back to [name]. */
+    val displayName: String? = null,
 )
+
+/** The name to show for this user: the display name when set, else the username. */
+val ManageUserUi.preferredName: String
+    get() = displayName?.takeIf { it.isNotBlank() } ?: name
 
 /** The row/record model for a user the API returned. */
 fun UserSearchResult.toManageUserUi(): ManageUserUi = ManageUserUi(
@@ -74,6 +80,7 @@ fun UserSearchResult.toManageUserUi(): ManageUserUi = ManageUserUi(
     createdAt = createdAt,
     geofence = geofence,
     npub = npub,
+    displayName = displayName,
 )
 
 /** The manage-users screen's strings, so the screen stays resource-free. */
@@ -234,7 +241,7 @@ private fun ManageUserRow(
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = user.name,
+                text = user.preferredName,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )

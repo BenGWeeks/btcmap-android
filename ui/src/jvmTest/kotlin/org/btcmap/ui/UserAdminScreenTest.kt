@@ -17,6 +17,7 @@ class UserAdminScreenTest {
     private fun user(
         geofence: List<Long> = listOf(3L, 7L),
         npub: String? = null,
+        displayName: String? = null,
     ) = ManageUserUi(
         id = 124,
         name = "natinfosec",
@@ -24,6 +25,7 @@ class UserAdminScreenTest {
         createdAt = "2024-01-01T00:00:00Z",
         geofence = geofence,
         npub = npub,
+        displayName = displayName,
     )
 
     @Test
@@ -32,10 +34,19 @@ class UserAdminScreenTest {
 
         assertEquals("124", fields["id"])
         assertEquals("natinfosec", fields["name"])
+        assertEquals("—", fields["display_name"])
         assertEquals("user, area_manager", fields["roles"])
         assertEquals("2024-01-01T00:00:00Z", fields["created_at"])
         assertEquals("3, 7", fields["geofence"])
         assertEquals("npub1...", fields["npub"])
+    }
+
+    @Test
+    fun userAdminFields_showTheDisplayNameWhenSet() {
+        val fields = userAdminFields(user(displayName = "Nati")).associate { it.label to it.value }
+
+        assertEquals("natinfosec", fields["name"])
+        assertEquals("Nati", fields["display_name"])
     }
 
     @Test

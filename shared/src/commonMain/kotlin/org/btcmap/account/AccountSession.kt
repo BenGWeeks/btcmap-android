@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import org.btcmap.api.Api
 import org.btcmap.api.getUser
 import org.btcmap.api.toDbUser
+import org.btcmap.api.updateDisplayName
 import org.btcmap.api.updateUsername
 import org.btcmap.db.Database
 import org.btcmap.db.table.user.User as DbUser
@@ -14,7 +15,8 @@ import org.btcmap.settings.authorized
 
 /**
  * Account-level operations shared by Android and the desktop: renaming the
- * account, refreshing the cached profile and signing out.
+ * account, changing its display name, refreshing the cached profile and
+ * signing out.
  */
 object AccountSession {
 
@@ -38,6 +40,31 @@ object AccountSession {
             }
         }
         return updated
+    }
+
+    /**
+     * Updates the account's public display name and caches the returned user,
+     * keeping the cached saved lists: the display-name endpoint returns them
+     * empty, so replacing the user wholesale would drop them from the local
+     * cache. A null [displayName] clears it.
+     */
+    suspend fun changeDisplayName(api: Api, db: Database, displayName: String?): DbUser {
+        val existing = withContext(ioDispatcher) { db.user.select() }
+            ?: error("No signed-in user is cached")
+        val updated = api.updateDisplayName(existing.id, displayName)
+        val user = existing.copy(
+            name = updated.name,
+            displayName = updated.displayName,
+            roles = updated.roles,
+            geofence = updated.geofence,
+        )
+        withContext(ioDispatcher) {
+            db.transaction {
+                db.user.delete()
+                db.user.insert(user)
+            }
+        }
+        return user
     }
 
     /**

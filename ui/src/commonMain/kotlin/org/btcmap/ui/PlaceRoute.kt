@@ -36,6 +36,8 @@ import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.getPlaceImages
 import org.btcmap.api.getPublicUser
+import org.btcmap.api.preferredName
+import org.btcmap.api.preferredPublicUserName
 import org.btcmap.comment.CommentsAdapterItem
 import org.btcmap.comment.commentDateFormatter
 import org.btcmap.comment.resolveAuthorNames
@@ -110,7 +112,7 @@ internal fun PlaceRoute(
         comments = storedComments.toAdapterItems(commentDateFormatter())
         launch {
             storedComments.resolveAuthorNames(
-                loadAuthorName = { id -> services.api.getPublicUser(id).name },
+                loadAuthorName = { id -> services.api.getPublicUser(id).preferredName },
             ) { id, name ->
                 comments = comments.withAuthorName(
                     authorId = id,
@@ -438,7 +440,11 @@ private suspend fun loadPhotos(services: AppServices, placeId: Long): List<Place
     withContext(ioDispatcher) {
         val user = services.db.user.select()
         services.api.getPlaceImages(placeId).map {
-            services.api.toPlacePhoto(it, canDelete = user?.canDeletePlaceImage(it) ?: false)
+            services.api.toPlacePhoto(
+                it,
+                canDelete = user?.canDeletePlaceImage(it) ?: false,
+                authorName = services.api.preferredPublicUserName(it.createdBy, it.authorName),
+            )
         }
     }
 } catch (t: Throwable) {

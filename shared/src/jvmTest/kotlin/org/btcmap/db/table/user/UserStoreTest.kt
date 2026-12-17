@@ -35,6 +35,7 @@ class UserStoreTest {
             savedPlaces = listOf(SavedItem(id = 10L, name = "Bitcoin Cafe")),
             savedAreas = listOf(SavedItem(id = 20L, name = "Grand Paris")),
             geofence = listOf(20L),
+            displayName = "Satoshi",
         )
 
         db.user.insert(user)
@@ -44,6 +45,7 @@ class UserStoreTest {
         Assert.assertEquals(listOf(SavedItem(10L, "Bitcoin Cafe")), result.savedPlaces)
         Assert.assertEquals(listOf(SavedItem(20L, "Grand Paris")), result.savedAreas)
         Assert.assertEquals(listOf(20L), result.geofence)
+        Assert.assertEquals("Satoshi", result.displayName)
     }
 
     @Test
@@ -108,6 +110,7 @@ class UserStoreTest {
         savedPlaces: List<SavedItem> = emptyList(),
         savedAreas: List<SavedItem> = emptyList(),
         geofence: List<Long> = emptyList(),
+        displayName: String? = null,
     ): User {
         return User(
             id = id,
@@ -116,6 +119,7 @@ class UserStoreTest {
             savedPlaces = savedPlaces,
             savedAreas = savedAreas,
             geofence = geofence,
+            displayName = displayName,
         )
     }
 }

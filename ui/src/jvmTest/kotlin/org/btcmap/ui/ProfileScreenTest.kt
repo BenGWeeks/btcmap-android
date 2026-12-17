@@ -6,9 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -112,6 +115,59 @@ class ProfileScreenTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun userProfile_opensDisplayNameEditor() {
+        var opened = false
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    UserProfileScreen(
+                        state = UserProfileUiState(
+                            username = "alice",
+                            displayName = "Alice A.",
+                            password = "••••••••",
+                            labels = TEST_PROFILE_LABELS,
+                        ),
+                        onEditUsername = {},
+                        onEditPassword = {},
+                        onEditDisplayName = { opened = true },
+                        onOpenSavedPlaces = {},
+                        onOpenSavedAreas = {},
+                        onOpenUploadedImages = {},
+                        onOpenMyEvents = {},
+                        onOpenMyNotes = {},
+                        onOpenMyComments = {},
+                        onLogOut = {},
+                    )
+                }
+            }
+            // Both the header and the edit row prefer the display name.
+            onAllNodesWithText("Alice A.").assertCountEquals(2)
+            onNodeWithText("Display name").assertExists()
+            onNodeWithText("Change display name").performScrollTo().performClick()
+        }
+        assertTrue(opened)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun profileScreen_opensDisplayNameForm() {
+        seedUser(displayName = "Alice A.")
+        runComposeUiTest {
+            setContent { TestProfile() }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Alice A.").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("Change display name").performScrollTo().performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithTag(PROFILE_DISPLAY_NAME_FIELD_TAG)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun userProfile_avatarClickOpensPicker() {
         var opened = false
         runComposeUiTest {
@@ -192,7 +248,7 @@ class ProfileScreenTest {
         assertTrue(picked)
     }
 
-    private fun seedUser() {
+    private fun seedUser(displayName: String? = null) {
         runBlocking {
             db.user.insert(
                 User(
@@ -201,6 +257,7 @@ class ProfileScreenTest {
                     roles = emptyList(),
                     savedPlaces = listOf(SavedItem(10L, "Cafe")),
                     savedAreas = listOf(SavedItem(20L, "Warsaw")),
+                    displayName = displayName,
                 ),
             )
         }

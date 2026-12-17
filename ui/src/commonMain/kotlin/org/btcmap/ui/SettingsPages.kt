@@ -34,6 +34,7 @@ import org.btcmap.account.canManageAreas
 import org.btcmap.account.canModerateComments
 import org.btcmap.account.isAdmin
 import org.btcmap.db.Database
+import org.btcmap.db.table.user.preferredName
 import org.btcmap.dbstats.BundleStats
 import org.btcmap.dbstats.DatabaseFile
 import org.btcmap.dbstats.DbStatsLabels
@@ -88,7 +89,7 @@ fun areaChipPalette(settings: Settings): AreaChipPalette = AreaChipPalette(
 data class SettingsPageLabels(
     val account: String,
     val logIn: String,
-    val loggedInAs: (username: String) -> String,
+    val loggedInAs: (name: String) -> String,
     val openProfile: String,
     val mapStyle: String,
     val mapStyleValue: (MapStyle) -> String,
@@ -212,9 +213,10 @@ fun SettingsPage(
                 }
             }
         }
-        accountTitle = if (user != null) labels.loggedInAs(user.name) else labels.account
+        val accountName = user?.preferredName
+        accountTitle = if (accountName != null) labels.loggedInAs(accountName) else labels.account
         accountSecondary = if (user != null) labels.openProfile else labels.logIn
-        accountAvatarName = user?.name
+        accountAvatarName = accountName
         accountAvatarUrl = user?.let { signedIn ->
             api?.userAvatarUrl(
                 userId = signedIn.id,

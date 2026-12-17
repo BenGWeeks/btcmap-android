@@ -36,7 +36,11 @@ const val PLACE_PHOTO_FULL_SIZE = 2048
  * uploader's name, and whether the signed-in user may delete it. Centralized so
  * every host requests the same sizes.
  */
-fun Api.toPlacePhoto(image: PlaceImage, canDelete: Boolean = false): PlacePhoto = PlacePhoto(
+fun Api.toPlacePhoto(
+    image: PlaceImage,
+    canDelete: Boolean = false,
+    authorName: String? = image.authorName,
+): PlacePhoto = PlacePhoto(
     imageId = image.id,
     placeId = image.placeId,
     thumbnailUrl = placeImageUrl(
@@ -51,7 +55,7 @@ fun Api.toPlacePhoto(image: PlaceImage, canDelete: Boolean = false): PlacePhoto 
         width = PLACE_PHOTO_FULL_SIZE,
         height = PLACE_PHOTO_FULL_SIZE,
     ),
-    authorName = image.authorName,
+    authorName = authorName,
     authorAvatarUrl = image.createdBy?.let { avatarThumbnailUrl(it) },
     canDelete = canDelete,
 )

@@ -155,6 +155,19 @@ class SettingsPageTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun accountRow_prefersTheDisplayName() {
+        signIn(roles = listOf("user"), displayName = "Alice A.")
+        runComposeUiTest {
+            setContent { SettingsPage(settings, db, TEST_SETTINGS_PAGE_LABELS, onOpenAccount = {}, onOpenColors = {}, onOpenDbStats = {}) }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Click to see your profile").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("Logged in as Alice A.").assertExists()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun manageAreasRow_isShownToAreaManagers() {
         signIn(roles = listOf("area_manager"))
         runComposeUiTest {
@@ -391,7 +404,7 @@ class SettingsPageTest {
         }
     }
 
-    private fun signIn(roles: List<String>) = runBlocking {
+    private fun signIn(roles: List<String>, displayName: String? = null) = runBlocking {
         settings.setAuthTokenForTesting("token")
         db.user.insert(
             User(
@@ -400,6 +413,7 @@ class SettingsPageTest {
                 roles = roles,
                 savedPlaces = emptyList(),
                 savedAreas = emptyList(),
+                displayName = displayName,
             ),
         )
     }

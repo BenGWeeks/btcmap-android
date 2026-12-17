@@ -58,6 +58,10 @@ internal val TEST_PROFILE_FORM_LABELS = ProfileFormLabels(
     zoom = "Zoom",
     zoomIn = "Zoom in",
     zoomOut = "Zoom out",
+    displayName = "Display name",
+    changeDisplayNameTitle = "Change display name",
+    displayNameHint = "Leave blank to use your username.",
+    displayNameChanged = "Display name updated.",
 )
 
 internal val TEST_INVOICE_SECTION_LABELS = InvoicePaymentSectionLabels(
@@ -140,6 +144,8 @@ internal val TEST_PROFILE_LABELS = UserProfileLabels(
     myComments = "My comments",
     profilePhoto = "Profile photo",
     deletePhoto = "Delete photo",
+    editDisplayName = "Change display name",
+    displayName = "Display name",
 )
 
 internal val TEST_SAVED_PLACES_LABELS = SavedItemsLabels(

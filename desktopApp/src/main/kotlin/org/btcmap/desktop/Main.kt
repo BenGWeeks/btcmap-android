@@ -80,6 +80,8 @@ import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.getPlaceImages
 import org.btcmap.api.getPublicUser
+import org.btcmap.api.preferredName
+import org.btcmap.api.preferredPublicUserName
 import org.btcmap.api.getRecentPlaceImages
 import org.btcmap.api.restoreComment
 import org.btcmap.api.searchComments
@@ -525,6 +527,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     api.toPlacePhoto(
                                         image,
                                         canDelete = user?.canDeletePlaceImage(image) ?: false,
+                                        authorName = api.preferredPublicUserName(
+                                            image.createdBy,
+                                            image.authorName,
+                                        ),
                                     )
                                 }
                             } catch (t: Throwable) {
@@ -820,7 +826,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 fullPlaceId = place.id
                                 nav.push(Route.Place)
                             },
-                            loadCommentAuthor = { id -> api.getPublicUser(id).name },
+                            loadCommentAuthor = { id -> api.getPublicUser(id).preferredName },
                             loadCommentAvatarUrl = { id -> api.commentAuthorAvatarUrl(id) },
                             onPlaceAction = { place, action ->
                                 when (action) {
@@ -1497,7 +1503,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                                 placeName = db.place.selectById(image.placeId)
                                                     ?.getLocalizedName()
                                                     ?: LABELS.managePlaceImages.unknownPlace(image.placeId),
-                                                uploaderName = image.authorName,
+                                                uploaderName = api.preferredPublicUserName(
+                                                    image.createdBy,
+                                                    image.authorName,
+                                                ),
                                                 createdAt = image.createdAt,
                                                 uploaderAvatarUrl = image.createdBy?.let { api.avatarThumbnailUrl(it) },
                                             )
@@ -2114,7 +2123,11 @@ private fun DesktopPlaceScreen(
         withContext(ioDispatcher) {
             val user = db.user.select()
             api.getPlaceImages(placeId).map {
-                api.toPlacePhoto(it, canDelete = user?.canDeletePlaceImage(it) ?: false)
+                api.toPlacePhoto(
+                    it,
+                    canDelete = user?.canDeletePlaceImage(it) ?: false,
+                    authorName = api.preferredPublicUserName(it.createdBy, it.authorName),
+                )
             }
         }
     } catch (t: Throwable) {
@@ -2132,7 +2145,7 @@ private fun DesktopPlaceScreen(
         comments = storedComments.toAdapterItems(commentDateFormatter())
         launch {
             storedComments.resolveAuthorNames(
-                loadAuthorName = { id -> api.getPublicUser(id).name },
+                loadAuthorName = { id -> api.getPublicUser(id).preferredName },
             ) { id, name ->
                 comments = comments.withAuthorName(
                     authorId = id,

@@ -22,6 +22,8 @@ import org.btcmap.api.getPendingEvents
 import org.btcmap.api.getPlaceCoordinates
 import org.btcmap.api.getPlaceImages
 import org.btcmap.api.getPublicUser
+import org.btcmap.api.preferredName
+import org.btcmap.api.preferredPublicUserName
 import org.btcmap.api.revokeEvent
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.place.Place
@@ -363,7 +365,7 @@ internal fun MapRoute(
             onSelectedPlaceIdChange(place.id)
             refreshSheet(place)
         },
-        loadCommentAuthor = { id -> services.api.getPublicUser(id).name },
+        loadCommentAuthor = { id -> services.api.getPublicUser(id).preferredName },
         loadCommentAvatarUrl = { id -> services.api.commentAuthorAvatarUrl(id) },
         onPlaceDismissed = {
             onSelectedPlaceIdChange(null)
@@ -515,7 +517,11 @@ private suspend fun loadPhotos(services: AppServices, placeId: Long): List<Place
     withContext(ioDispatcher) {
         val user = services.db.user.select()
         services.api.getPlaceImages(placeId).map {
-            services.api.toPlacePhoto(it, canDelete = user?.canDeletePlaceImage(it) ?: false)
+            services.api.toPlacePhoto(
+                it,
+                canDelete = user?.canDeletePlaceImage(it) ?: false,
+                authorName = services.api.preferredPublicUserName(it.createdBy, it.authorName),
+            )
         }
     }
 } catch (t: Throwable) {

@@ -393,6 +393,8 @@ fun appLabels(
         myComments = strings["my_comments"],
         profilePhoto = strings["profile_photo"],
         deletePhoto = strings["delete_photo"],
+        editDisplayName = strings["change_display_name"],
+        displayName = strings["display_name"],
     ),
     profileForm = ProfileFormLabels(
         passwordMask = strings["password_mask"],
@@ -421,6 +423,10 @@ fun appLabels(
         zoom = strings["zoom"],
         zoomIn = strings["zoom_in"],
         zoomOut = strings["zoom_out"],
+        displayName = strings["display_name"],
+        changeDisplayNameTitle = strings["change_display_name"],
+        displayNameHint = strings["display_name_hint"],
+        displayNameChanged = strings["display_name_changed"],
     ),
     uploadedImages = UploadedImagesLabels(
         empty = strings["uploaded_images_empty"],

@@ -32,6 +32,7 @@ import org.btcmap.api.getRecentPlaceImages
 import org.btcmap.api.restoreComment
 import org.btcmap.api.searchComments
 import org.btcmap.api.placeImageUrl
+import org.btcmap.api.preferredPublicUserName
 import org.btcmap.api.revokeEvent
 import org.btcmap.api.searchUsers
 import org.btcmap.api.setEventStatus
@@ -1121,7 +1122,10 @@ private fun ManagePlaceImagesRoute(
                             placeName = services.db.place.selectById(image.placeId)
                                 ?.getLocalizedName()
                                 ?: imagesLabels.unknownPlace(image.placeId),
-                            uploaderName = image.authorName,
+                            uploaderName = services.api.preferredPublicUserName(
+                                image.createdBy,
+                                image.authorName,
+                            ),
                             createdAt = image.createdAt,
                             uploaderAvatarUrl = image.createdBy?.let { services.api.avatarThumbnailUrl(it) },
                         )

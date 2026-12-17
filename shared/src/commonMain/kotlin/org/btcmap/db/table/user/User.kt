@@ -14,4 +14,10 @@ data class User(
      * The default keeps pre-geofence cached profiles decodable.
      */
     val geofence: List<Long> = emptyList(),
+    /** Optional public display name; null falls back to [name]. */
+    val displayName: String? = null,
 )
+
+/** The name to show for this user: the display name when set, else the username. */
+val User.preferredName: String
+    get() = displayName?.takeIf { it.isNotBlank() } ?: name

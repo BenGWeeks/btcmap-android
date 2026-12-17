@@ -76,6 +76,36 @@ class ManageUsersScreenTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun searchPrefersTheDisplayName() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    ManageUsersScreen(
+                        labels = labels,
+                        search = {
+                            listOf(
+                                ManageUserUi(
+                                    id = 1,
+                                    name = "satoshi",
+                                    roles = listOf("user"),
+                                    createdAt = "2024-01-01T00:00:00Z",
+                                    displayName = "Satoshi N.",
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+            onNodeWithTag(MANAGE_USERS_SEARCH_TAG).performTextInput("sat")
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Satoshi N.").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("satoshi").assertDoesNotExist()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun tappingAResult_opensTheRecord() {
         var opened: ManageUserUi? = null
         runComposeUiTest {

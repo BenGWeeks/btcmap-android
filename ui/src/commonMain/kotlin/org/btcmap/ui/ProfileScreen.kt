@@ -75,6 +75,8 @@ import org.maplibre.spatialk.geojson.Position
 /** Test tags so a test can drive the profile forms. */
 const val PROFILE_USERNAME_FIELD_TAG = "profile-username-field"
 const val PROFILE_USERNAME_SAVE_TAG = "profile-username-save"
+const val PROFILE_DISPLAY_NAME_FIELD_TAG = "profile-display-name-field"
+const val PROFILE_DISPLAY_NAME_SAVE_TAG = "profile-display-name-save"
 const val PROFILE_PASSWORD_CURRENT_TAG = "profile-password-current"
 const val PROFILE_PASSWORD_NEW_TAG = "profile-password-new"
 const val PROFILE_PASSWORD_CONFIRM_TAG = "profile-password-confirm"
@@ -108,10 +110,14 @@ data class ProfileFormLabels(
     val zoom: String = "Zoom",
     val zoomIn: String = "Zoom in",
     val zoomOut: String = "Zoom out",
+    val displayName: String = "Display name",
+    val changeDisplayNameTitle: String = "Change display name",
+    val displayNameHint: String = "Shown publicly instead of your username. Leave blank to remove it.",
+    val displayNameChanged: String = "Display name updated",
 )
 
 /** The profile page the signed-in account sees, or one of its edit forms. */
-private enum class ProfileEdit { Username, Password }
+private enum class ProfileEdit { Username, DisplayName, Password }
 
 /**
  * The signed-in account page: the shared [UserProfileScreen] over the cached
@@ -416,6 +422,17 @@ fun ProfileScreen(
             },
         )
 
+        editing == ProfileEdit.DisplayName -> ChangeDisplayNameForm(
+            currentDisplayName = current.displayName,
+            labels = formLabels,
+            onCancel = { editing = null },
+            save = { displayName ->
+                AccountSession.changeDisplayName(api, db, displayName)
+                message = formLabels.displayNameChanged
+                reload()
+            },
+        )
+
         editing == ProfileEdit.Password -> ChangePasswordForm(
             labels = formLabels,
             onCancel = { editing = null },
@@ -432,11 +449,17 @@ fun ProfileScreen(
                 labels = profileLabels,
                 avatarUrl = avatarUrl,
                 hasAvatar = hasAvatar == true,
+                displayName = current.displayName,
             ),
             onEditUsername = {
                 message = null
                 errorMessage = null
                 editing = ProfileEdit.Username
+            },
+            onEditDisplayName = {
+                message = null
+                errorMessage = null
+                editing = ProfileEdit.DisplayName
             },
             onEditPassword = {
                 message = null
@@ -576,6 +599,82 @@ fun ChangeUsernameForm(
                     }
                 },
                 modifier = Modifier.testTag(PROFILE_USERNAME_SAVE_TAG),
+            ) {
+                Text(labels.save)
+            }
+            TextButton(onClick = onCancel, enabled = !busy) { Text(labels.cancel) }
+        }
+    }
+}
+
+/**
+ * The change-display-name form: one optional field. A blank value clears the
+ * display name (falling back to the username), while a non-blank value is
+ * saved trimmed; the server cleans and caps it.
+ */
+@Composable
+fun ChangeDisplayNameForm(
+    currentDisplayName: String?,
+    labels: ProfileFormLabels,
+    onCancel: () -> Unit,
+    save: suspend (String?) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(currentDisplayName.orEmpty()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val message = error
+    val hint = labels.displayNameHint
+    val supportingText: (@Composable () -> Unit)? = when {
+        message != null -> { { SelectionContainer { Text(message) } } }
+        hint.isNotBlank() -> { { Text(hint) } }
+        else -> null
+    }
+
+    ContentColumn(
+        maxWidth = CONTENT_MAX_WIDTH,
+        scroll = true,
+        margin = true,
+        modifier = Modifier.padding(vertical = 16.dp),
+    ) {
+        Text(text = labels.changeDisplayNameTitle, style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(
+            value = name,
+            onValueChange = {
+                name = it.withoutLineBreaks()
+                error = null
+            },
+            label = { Text(labels.displayName) },
+            singleLine = true,
+            isError = error != null,
+            supportingText = supportingText,
+            enabled = !busy,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp)
+                .testTag(PROFILE_DISPLAY_NAME_FIELD_TAG),
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 16.dp),
+        ) {
+            Button(
+                enabled = !busy,
+                onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        try {
+                            save(name.trim().ifEmpty { null })
+                            onCancel()
+                        } catch (t: Throwable) {
+                            error = t.message ?: t.toString()
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                modifier = Modifier.testTag(PROFILE_DISPLAY_NAME_SAVE_TAG),
             ) {
                 Text(labels.save)
             }

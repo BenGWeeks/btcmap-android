@@ -1,6 +1,7 @@
 package org.btcmap.api
 
 import io.ktor.http.HttpMethod
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -9,6 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
+import org.btcmap.util.rethrowIfCancellation
 import org.btcmap.util.toJsonArray
 import org.btcmap.util.toJsonObject
 
@@ -19,12 +21,16 @@ data class User(
     val savedPlaces: List<SavedItem>,
     val savedAreas: List<SavedItem>,
     val geofence: List<Long> = emptyList(),
+    /** Optional public display name; null falls back to [name]. */
+    val displayName: String? = null,
 )
 
 /** A user's public display record, for labelling public comments. */
 data class PublicUser(
     val id: Long,
     val name: String,
+    /** Optional public display name; null falls back to [name]. */
+    val displayName: String? = null,
 )
 
 /** One user returned by the admin/root user search. */
@@ -35,7 +41,21 @@ data class UserSearchResult(
     val createdAt: String,
     val geofence: List<Long>,
     val npub: String?,
+    /** Optional public display name; null falls back to [name]. */
+    val displayName: String? = null,
 )
+
+/** The name to show for this user: the display name when set, else the username. */
+val User.preferredName: String
+    get() = displayName?.takeIf { it.isNotBlank() } ?: name
+
+/** The name to show for this user: the display name when set, else the username. */
+val PublicUser.preferredName: String
+    get() = displayName?.takeIf { it.isNotBlank() } ?: name
+
+/** The name to show for this user: the display name when set, else the username. */
+val UserSearchResult.preferredName: String
+    get() = displayName?.takeIf { it.isNotBlank() } ?: name
 
 data class CreateTokenResponse(
     val token: String,
@@ -86,6 +106,7 @@ suspend fun Api.getPublicUser(id: Long): PublicUser {
             PublicUser(
                 id = parsed.long("id"),
                 name = parsed.string("name"),
+                displayName = parsed.stringOrNull("display_name"),
             )
         }
     } catch (e: ApiException) {
@@ -107,6 +128,21 @@ suspend fun Api.getPublicUser(id: Long): PublicUser {
 }
 
 /**
+ * Resolves the name to show for [userId], preferring the account's display name
+ * over its username. Returns [fallback] when there is no id or the lookup fails,
+ * so displaying a photo never fails just because the profile is unavailable.
+ */
+suspend fun Api.preferredPublicUserName(userId: Long?, fallback: String? = null): String? {
+    userId ?: return fallback
+    return try {
+        getPublicUser(userId).preferredName
+    } catch (t: Throwable) {
+        t.rethrowIfCancellation()
+        fallback
+    }
+}
+
+/**
  * Searches users by a case-insensitive substring of their name, ordered by
  * name. Restricted to `admin` and `root` users; the server rejects anyone else
  * with 403. An empty [query] lists users up to [limit]; soft-deleted users are
@@ -124,15 +160,17 @@ suspend fun Api.searchUsers(query: String, limit: Int = 100): List<UserSearchRes
 }
 
 /**
- * Partially updates a user (`PATCH /v4/users/{id}`): a replacement role set
- * and/or geofence, leaving an omitted field untouched. Restricted to admins and
- * roots; the server enforces the exact policy and rejects anything else with
- * 403. Returns the updated user.
+ * Partially updates a user (`PATCH /v4/users/{id}`): a replacement role set,
+ * geofence and/or display name, leaving omitted fields untouched. Restricted to
+ * admins and roots, except that users may set their own display name; the
+ * server enforces the exact policy and rejects anything else with 403. Returns
+ * the updated user.
  */
 suspend fun Api.updateUser(
     userId: Long,
     roles: List<String>? = null,
     geofence: List<Long>? = null,
+    displayName: String? = null,
 ): UserSearchResult {
     val url = buildUrl("v4", "users", "$userId")
 
@@ -143,11 +181,38 @@ suspend fun Api.updateUser(
         geofence?.let { ids ->
             put("geofence", buildJsonArray { ids.forEach { add(JsonPrimitive(it)) } })
         }
+        displayName?.let { put("display_name", it) }
     }
 
     return call(HttpMethod.Patch, url, body = req) { body ->
         body.toJsonObject().toUserSearchResult()
     }
+}
+
+/**
+ * Updates the authenticated user's display name (`PATCH /v4/users/{id}` with
+ * `display_name`). A null [displayName] clears it, falling back to the
+ * username. Unlike [updateUser], an explicit null is sent to clear the field.
+ */
+suspend fun Api.updateDisplayName(userId: Long, displayName: String?): UserSearchResult {
+    val base = url
+    val requestUrl = buildUrl("v4", "users", "$userId")
+
+    val req = buildJsonObject {
+        put("display_name", displayName?.let(::JsonPrimitive) ?: JsonNull)
+    }
+
+    val user = call(HttpMethod.Patch, requestUrl, body = req) { body ->
+        body.toJsonObject().toUserSearchResult()
+    }
+    writePublicUserCache(
+        baseUrl = base,
+        id = user.id,
+        entry = PublicUserCacheEntry.Found(
+            PublicUser(id = user.id, name = user.name, displayName = user.displayName),
+        ),
+    )
+    return user
 }
 
 suspend fun Api.updateUsername(username: String): User {
@@ -163,7 +228,9 @@ suspend fun Api.updateUsername(username: String): User {
     writePublicUserCache(
         baseUrl = base,
         id = user.id,
-        entry = PublicUserCacheEntry.Found(PublicUser(id = user.id, name = user.name)),
+        entry = PublicUserCacheEntry.Found(
+            PublicUser(id = user.id, name = user.name, displayName = user.displayName),
+        ),
     )
     return user
 }
@@ -240,6 +307,7 @@ private fun JsonObject.toUser(): User {
         savedPlaces = arrayOrNull("saved_places")?.map { it.jsonObject.toSavedItem() } ?: emptyList(),
         savedAreas = arrayOrNull("saved_areas")?.map { it.jsonObject.toSavedItem() } ?: emptyList(),
         geofence = arrayOrNull("geofence")?.map { it.jsonPrimitive.long } ?: emptyList(),
+        displayName = stringOrNull("display_name"),
     )
 }
 
@@ -258,5 +326,6 @@ private fun JsonObject.toUserSearchResult(): UserSearchResult {
         createdAt = string("created_at"),
         geofence = arrayOrNull("geofence")?.map { it.jsonPrimitive.long } ?: emptyList(),
         npub = stringOrNull("npub"),
+        displayName = stringOrNull("display_name"),
     )
 }

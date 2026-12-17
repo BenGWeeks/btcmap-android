@@ -93,6 +93,49 @@ class AccountSessionTest {
     }
 
     @Test
+    fun changeDisplayName_updatesTheCachedProfileAndKeepsSavedItems() = runTest {
+        val db = database()
+        val settings = settings(db)
+        signedIn(db, settings, roles = listOf("user"))
+        db.user.insert(
+            db.user.select()!!.copy(
+                savedPlaces = listOf(org.btcmap.db.table.user.SavedItem(10, "Cafe")),
+                savedAreas = listOf(org.btcmap.db.table.user.SavedItem(20, "Warsaw")),
+            ),
+        )
+        serverRule.server.enqueue(
+            MockResponse.Builder()
+                .addHeader("Content-Type", "application/json")
+                .body(
+                    """
+                    {
+                        "id": 1,
+                        "name": "satoshi",
+                        "display_name": "Satoshi N.",
+                        "roles": ["user"],
+                        "created_at": "2024-01-01T00:00:00Z",
+                        "geofence": []
+                    }
+                    """.trimIndent(),
+                )
+                .build(),
+        )
+
+        val updated = AccountSession.changeDisplayName(createApi(), db, "Satoshi N.")
+
+        Assert.assertEquals("Satoshi N.", updated.displayName)
+        Assert.assertEquals("Satoshi N.", db.user.select()!!.displayName)
+        Assert.assertEquals(
+            listOf(org.btcmap.db.table.user.SavedItem(10, "Cafe")),
+            db.user.select()!!.savedPlaces,
+        )
+        Assert.assertEquals(
+            listOf(org.btcmap.db.table.user.SavedItem(20, "Warsaw")),
+            db.user.select()!!.savedAreas,
+        )
+    }
+
+    @Test
     fun refresh_returnsFalseWhenNothingChanged() = runTest {
         val db = database()
         val settings = settings(db)

@@ -54,6 +54,10 @@ data class UserProfileLabels(
     val myComments: String,
     val profilePhoto: String = "Profile photo",
     val deletePhoto: String = "Delete photo",
+    /** The account card's display-name edit row. */
+    val editDisplayName: String = "Change display name",
+    /** The profile header's label when a display name is set. */
+    val displayName: String = "Display name",
 )
 
 data class UserProfileUiState(
@@ -62,6 +66,8 @@ data class UserProfileUiState(
     val labels: UserProfileLabels,
     val avatarUrl: String? = null,
     val hasAvatar: Boolean = false,
+    /** The optional public display name; null shows the username publicly. */
+    val displayName: String? = null,
 )
 
 /** The window width at or above which the account uses its two-pane layout. */
@@ -99,6 +105,7 @@ fun UserProfileScreen(
     onEditAvatar: () -> Unit = {},
     onDeleteAvatar: () -> Unit = {},
     onAvatarAvailability: (Boolean) -> Unit = {},
+    onEditDisplayName: () -> Unit = {},
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val twoPane = maxWidth >= PROFILE_EXPANDED_WIDTH
@@ -132,7 +139,7 @@ fun UserProfileScreen(
                                 onDeleteAvatar,
                                 onAvatarAvailability,
                             )
-                            AccountCard(state, onEditUsername, onEditPassword)
+                            AccountCard(state, onEditUsername, onEditPassword, onEditDisplayName)
                             LogOutButton(state.labels.logOut, onLogOut)
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -149,7 +156,7 @@ fun UserProfileScreen(
                     }
                 } else {
                     ProfileHeader(state, onEditAvatar, onDeleteAvatar, onAvatarAvailability)
-                    AccountCard(state, onEditUsername, onEditPassword)
+                    AccountCard(state, onEditUsername, onEditPassword, onEditDisplayName)
                     ContentCard(
                         state = state,
                         onOpenSavedPlaces = onOpenSavedPlaces,
@@ -166,7 +173,7 @@ fun UserProfileScreen(
     }
 }
 
-/** The avatar and username at the top of the account page. */
+/** The avatar and preferred name at the top of the account page. */
 @Composable
 private fun ProfileHeader(
     state: UserProfileUiState,
@@ -174,6 +181,8 @@ private fun ProfileHeader(
     onDeleteAvatar: () -> Unit,
     onAvatarAvailability: (Boolean) -> Unit,
 ) {
+    val displayName = state.displayName?.takeIf { it.isNotBlank() }
+    val primaryName = displayName ?: state.username
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -187,7 +196,7 @@ private fun ProfileHeader(
                 .clickable(role = Role.Button, onClick = onEditAvatar),
         ) {
             UserAvatar(
-                name = state.username,
+                name = primaryName,
                 imageUrl = state.avatarUrl,
                 textStyle = MaterialTheme.typography.headlineMedium,
                 size = 80.dp,
@@ -227,12 +236,12 @@ private fun ProfileHeader(
         Spacer(Modifier.width(20.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = state.labels.username,
+                text = if (displayName != null) state.labels.displayName else state.labels.username,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = state.username,
+                text = primaryName,
                 style = MaterialTheme.typography.headlineSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -241,12 +250,13 @@ private fun ProfileHeader(
     }
 }
 
-/** The username and password rows. */
+/** The username, display name and password rows. */
 @Composable
 private fun AccountCard(
     state: UserProfileUiState,
     onEditUsername: () -> Unit,
     onEditPassword: () -> Unit,
+    onEditDisplayName: () -> Unit,
 ) {
     ProfileCard {
         EditRow(
@@ -254,6 +264,13 @@ private fun AccountCard(
             title = state.labels.editUsername,
             value = state.username,
             onClick = onEditUsername,
+        )
+        ListDivider()
+        EditRow(
+            glyph = "badge",
+            title = state.labels.editDisplayName,
+            value = state.displayName,
+            onClick = onEditDisplayName,
         )
         ListDivider()
         EditRow(

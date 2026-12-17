@@ -45,6 +45,7 @@ class UserApiTest : ApiTestBase() {
             {
                 "id": 1,
                 "name": "satoshi",
+                "display_name": "Satoshi",
                 "roles": ["user"],
                 "saved_places": [{"id": 1, "name": "Bitcoin Cafe"}],
                 "saved_areas": [{"id": 2, "name": "Downtown"}],
@@ -63,11 +64,12 @@ class UserApiTest : ApiTestBase() {
         Assert.assertEquals(1L, user.savedPlaces.single().id)
         Assert.assertEquals("Bitcoin Cafe", user.savedPlaces.single().name)
         Assert.assertEquals(listOf(3L, 7L), user.geofence)
+        Assert.assertEquals("Satoshi", user.displayName)
     }
 
     @Test
     fun getPublicUser_parsesIdAndName() = runTest {
-        enqueueJson("""{"id":124,"name":"natinfosec"}""")
+        enqueueJson("""{"id":124,"name":"natinfosec","display_name":"Nati"}""")
 
         val user = api().getPublicUser(124L)
 
@@ -76,6 +78,35 @@ class UserApiTest : ApiTestBase() {
         Assert.assertEquals("/v4/users/124", request.url.encodedPath)
         Assert.assertEquals(124L, user.id)
         Assert.assertEquals("natinfosec", user.name)
+        Assert.assertEquals("Nati", user.displayName)
+    }
+
+    @Test
+    fun getPublicUser_toleratesNullDisplayName() = runTest {
+        enqueueJson("""{"id":124,"name":"natinfosec","display_name":null}""")
+
+        val user = api().getPublicUser(124L)
+
+        Assert.assertEquals("natinfosec", user.name)
+        Assert.assertNull(user.displayName)
+    }
+
+    @Test
+    fun preferredPublicUserName_prefersTheDisplayName() = runTest {
+        enqueueJson("""{"id":124,"name":"natinfosec","display_name":"Nati"}""")
+
+        val name = api().preferredPublicUserName(124L, fallback = "natinfosec")
+
+        Assert.assertEquals("Nati", name)
+    }
+
+    @Test
+    fun preferredPublicUserName_fallsBackWhenTheLookupFails() = runTest {
+        enqueueJson("""{"message":"not found"}""", code = 404)
+
+        val name = api().preferredPublicUserName(124L, fallback = "natinfosec")
+
+        Assert.assertEquals("natinfosec", name)
     }
 
     @Test
@@ -236,6 +267,78 @@ class UserApiTest : ApiTestBase() {
         Assert.assertEquals("/v4/users/124", request.url.encodedPath)
         Assert.assertEquals("""{"geofence":[3,7]}""", request.jsonBody())
         Assert.assertEquals(listOf(3L, 7L), user.geofence)
+    }
+
+    @Test
+    fun updateDisplayName_patchesAndParsesUser() = runTest {
+        enqueueJson(
+            """
+            {
+                "id": 124,
+                "name": "natinfosec",
+                "display_name": "Nati",
+                "roles": ["user"],
+                "created_at": "2024-01-01T00:00:00Z",
+                "geofence": []
+            }
+            """.trimIndent()
+        )
+
+        val user = api().updateDisplayName(124, "Nati")
+
+        val request = takeRequest()
+        Assert.assertEquals("PATCH", request.method)
+        Assert.assertEquals("/v4/users/124", request.url.encodedPath)
+        Assert.assertEquals("""{"display_name":"Nati"}""", request.jsonBody())
+        Assert.assertEquals("Nati", user.displayName)
+    }
+
+    @Test
+    fun updateDisplayName_clearsWithNull() = runTest {
+        enqueueJson(
+            """
+            {
+                "id": 124,
+                "name": "natinfosec",
+                "display_name": null,
+                "roles": ["user"],
+                "created_at": "2024-01-01T00:00:00Z",
+                "geofence": []
+            }
+            """.trimIndent()
+        )
+
+        val user = api().updateDisplayName(124, null)
+
+        val request = takeRequest()
+        Assert.assertEquals("PATCH", request.method)
+        Assert.assertEquals("/v4/users/124", request.url.encodedPath)
+        Assert.assertEquals("""{"display_name":null}""", request.jsonBody())
+        Assert.assertNull(user.displayName)
+    }
+
+    @Test
+    fun updateUser_patchesDisplayName() = runTest {
+        enqueueJson(
+            """
+            {
+                "id": 124,
+                "name": "natinfosec",
+                "display_name": "Nati",
+                "roles": ["user"],
+                "created_at": "2024-01-01T00:00:00Z",
+                "geofence": []
+            }
+            """.trimIndent()
+        )
+
+        val user = api().updateUser(124, displayName = "Nati")
+
+        val request = takeRequest()
+        Assert.assertEquals("PATCH", request.method)
+        Assert.assertEquals("/v4/users/124", request.url.encodedPath)
+        Assert.assertEquals("""{"display_name":"Nati"}""", request.jsonBody())
+        Assert.assertEquals("Nati", user.displayName)
     }
 
     @Test
