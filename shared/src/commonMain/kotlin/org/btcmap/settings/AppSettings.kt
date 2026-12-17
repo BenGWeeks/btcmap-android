@@ -169,6 +169,15 @@ var Settings.mapTiltEnabled: Boolean
         putBoolean(KEY_MAP_TILT_ENABLED, value)
     }
 
+private const val KEY_GLOBE_MODE = "globe_mode"
+
+/** Whether the map shows the Earth as a globe when zoomed out (the default). */
+var Settings.globeMode: Boolean
+    get() = getBoolean(KEY_GLOBE_MODE, true)
+    set(value) {
+        putBoolean(KEY_GLOBE_MODE, value)
+    }
+
 /**
  * Whether [this] style draws a dark basemap. [MapStyle.Auto] follows the system
  * theme, so the caller tells us whether the system is in dark mode.

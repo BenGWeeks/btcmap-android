@@ -276,6 +276,8 @@ fun appLabels(
         mapRotationSecondary = strings["map_rotation_secondary"],
         mapTilt = strings["map_tilt"],
         mapTiltSecondary = strings["map_tilt_secondary"],
+        globeMode = strings["globe_mode"],
+        globeModeSecondary = strings["globe_mode_secondary"],
         dbStats = strings["database_stats"],
         dbStatsSecondary = strings["database_stats_secondary"],
         imageStats = strings["image_stats"],

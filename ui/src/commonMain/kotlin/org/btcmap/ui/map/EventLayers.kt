@@ -2,11 +2,8 @@ package org.btcmap.ui.map
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.btcmap.map.EVENT_MARKER_ICON_NAME
-import org.btcmap.map.ICON_OFFSET_Y
 import org.btcmap.map.MAP_OBJECT_KIND_EVENT
 import org.maplibre.compose.expression.dsl.all
 import org.maplibre.compose.expression.dsl.const
@@ -26,12 +23,12 @@ import org.maplibre.compose.source.rememberGeoJsonSource
 const val EVENT_CLUSTER_BACKGROUND_LAYER_ID = "event_cluster_background"
 const val EVENT_CLUSTER_COUNT_LAYER_ID = "event_cluster_count"
 const val EVENT_MARKER_LAYER_ID = "event_marker"
-const val EVENT_ICON_LAYER_ID = "event_icon"
 
 /**
  * The event layer pipeline, ported from `org.btcmap.map.layer.createEventLayers`.
- * Its markers share the plain pin and draw the event glyph from
- * [EVENT_MARKER_ICON_NAME] on a second layer.
+ * Its markers use a single bitmap carrying the normal marker pin and event
+ * glyph, so MapLibre's collision placement can hide one marker as a whole when
+ * two events are too close to draw without overlapping.
  */
 @Composable
 fun EventLayers(
@@ -69,6 +66,8 @@ fun EventLayers(
         } else {
             LayerDefaults.FontNames
         }
+        textAllowOverlap = const(true)
+        textIgnorePlacement = const(true)
     }
 
     if (showMarkers) {
@@ -93,23 +92,15 @@ internal fun EventMarkerLayers(
         filter = eventMarkerFilter()
         iconImage = image(EVENT_PIN_IMAGE_ID)
         iconAnchor = const(SymbolAnchor.Bottom)
-        iconAllowOverlap = const(true)
-        iconIgnorePlacement = const(true)
+        // Let MapLibre place event markers without overlap: two events in
+        // different grid cells can still be close enough for their pins to
+        // cover each other at low zoom. Without ignore-placement, each placed
+        // marker also reserves its box so a later event cannot cover it.
+        iconAllowOverlap = const(false)
+        iconIgnorePlacement = const(false)
         interactions {
             onClick { event -> event.onMarkerClick(event.hits.map { it.feature }) }
         }
-    }
-
-    SymbolLayer(
-        id = EVENT_ICON_LAYER_ID,
-        source = source,
-    ) {
-        filter = eventMarkerFilter()
-        iconImage = image(EVENT_MARKER_ICON_NAME)
-        iconAnchor = const(SymbolAnchor.Center)
-        iconOffset = const(DpOffset(0.dp, ICON_OFFSET_Y.dp))
-        iconAllowOverlap = const(true)
-        iconIgnorePlacement = const(true)
     }
 }
 

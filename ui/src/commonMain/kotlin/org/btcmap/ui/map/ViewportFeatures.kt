@@ -43,6 +43,11 @@ fun <T : Any> rememberViewportData(
      * only queues work in front of the kinds the user is waiting for.
      */
     enabled: Boolean = true,
+    /**
+     * Whether the map uses the globe projection, whose visible bounds can omit
+     * part of the globe when its corners fall outside the sphere.
+     */
+    globeProjection: Boolean = false,
     fetch: suspend (ViewportBounds) -> List<T>,
 ): State<Set<T>> {
     val latestFetch by rememberUpdatedState(fetch)
@@ -52,7 +57,7 @@ fun <T : Any> rememberViewportData(
     // browser is most of a frame and leaves the map waiting behind it.
     val snapshot = remember { mutableStateOf<Set<T>>(emptySet()) }
 
-    LaunchedEffect(state, state.style.loadState, reloadKey, enabled) {
+    LaunchedEffect(state, state.style.loadState, reloadKey, enabled, globeProjection) {
         if (!enabled) {
             snapshot.value = emptySet()
             return@LaunchedEffect
@@ -118,8 +123,7 @@ fun <T : Any> rememberViewportData(
                 // for it instead of bailing, so the features around the initial
                 // camera load without the user having to move the map.
                 val viewport = state.viewport ?: state.awaitViewport()
-                val visible = viewport.visibleBounds() ?: continue
-                val bounds = ViewportBounds(visible)
+                val bounds = viewportQueryBounds(viewport, globeProjection) ?: continue
                 val rows = withContext(ioDispatcher) { latestFetch(bounds) }
 
                 // The camera may have moved while the query ran. While it is
@@ -127,8 +131,8 @@ fun <T : Any> rememberViewportData(
                 // the pins that did arrive beats leaving the map bare mid-pan;
                 // once it has stopped, only an exact match is published.
                 val current = state.viewport
-                val currentVisible = current?.visibleBounds()
-                val moved = currentVisible != null && ViewportBounds(currentVisible) != bounds
+                val currentBounds = current?.let { viewportQueryBounds(it, globeProjection) }
+                val moved = currentBounds != null && currentBounds != bounds
                 if (moved) {
                     // Drop it and wait for the next refresh: asking again right
                     // away would spawn a query per completion, and the worker

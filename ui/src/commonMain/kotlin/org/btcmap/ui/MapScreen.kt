@@ -40,9 +40,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
@@ -67,6 +64,7 @@ import org.btcmap.db.Database
 import org.btcmap.platform.currentLanguage
 import org.btcmap.platform.ioDispatcher
 import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.event.soonestPerLocation
 import org.btcmap.db.table.note.Note as DbNote
 import org.btcmap.db.table.place.Place
 import org.btcmap.map.EMPTY_GEOJSON
@@ -126,8 +124,10 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import org.maplibre.compose.ExperimentalMaplibreComposeApi
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
+import org.maplibre.compose.expression.value.ProjectionType
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.GestureOptions
 import org.maplibre.compose.interaction.MapInteractions
@@ -146,9 +146,25 @@ import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.overlay.BasicDisappearingCompassButton
 import org.maplibre.compose.overlay.CompassButtonStyle
 import org.maplibre.compose.style.BaseStyle
+import org.maplibre.compose.style.Projection
+import org.maplibre.compose.style.StyleOptions
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Position
 import kotlin.time.Instant
+
+/**
+ * Globe mode: the map draws the Earth as a sphere when zoomed out and blends
+ * into the flat Web Mercator map by zoom 12, staying flat at street-level zoom.
+ */
+@OptIn(ExperimentalMaplibreComposeApi::class)
+private val GLOBE_STYLE_OPTIONS = StyleOptions {
+    projection = Projection(ProjectionType.Globe)
+}
+
+/** Flat mode: the map always uses Web Mercator. */
+private val FLAT_STYLE_OPTIONS = StyleOptions {
+    projection = Projection(ProjectionType.Mercator)
+}
 
 /**
  * The shared MapLibre Compose map: the app's base style, the merchant, event,
@@ -191,6 +207,8 @@ fun MapScreen(
      * are unaffected, so the map can still be pitched at a place.
      */
     mapTiltEnabled: Boolean = false,
+    /** Whether the map uses the globe projection when zoomed out. */
+    globeMode: Boolean = true,
     iconFont: FontFamily?,
     placeSheetStrings: PlaceSheetStrings,
     searchActions: SearchActions? = null,
@@ -449,26 +467,6 @@ fun MapScreen(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
 
-    // The part of the map the search bar and the place sheet leave visible, so a
-    // selected place can be centred in it rather than under the sheet.
-    var searchBarBottomPx by remember { mutableStateOf(0f) }
-    var viewportTopPx by remember { mutableStateOf(0f) }
-    var viewportHeightPx by remember { mutableStateOf(0f) }
-
-    // The camera focus that centres a selected place or event between the
-    // search bar's bottom and the sheet's top edge. The sheet opens at half the
-    // viewport, so its top edge sits there; horizontally the focus stays in the
-    // middle of the map.
-    fun sheetFocus(): TransformOrigin? {
-        if (!placeSheet || searchBarBottomPx <= 0f || viewportHeightPx <= 0f) return null
-        val top = (searchBarBottomPx - viewportTopPx).coerceAtLeast(0f)
-        val bottom = viewportHeightPx / 2f
-        val frameHeight = viewportHeightPx - top - bottom
-        if (frameHeight <= 0f) return null
-        val y = ((top + frameHeight / 2f) / viewportHeightPx).coerceIn(0f, 1f)
-        return TransformOrigin(0.5f, y)
-    }
-
     // Opening a place's or an event's sheet is a coordinate jump: the zoom the
     // user is at is kept when it is already close enough (15+, where the cluster
     // layers stop clustering), otherwise the map zooms in to 15 so the feature is
@@ -477,7 +475,6 @@ fun MapScreen(
         CameraUpdate(
             center = Position(lon, lat),
             zoom = if (currentZoom != null && currentZoom < PLACE_MIN_ZOOM) PLACE_MIN_ZOOM else null,
-            focus = sheetFocus(),
         )
 
     // Makes sure a kind the map wants to show (a deep-linked place, a focused
@@ -494,17 +491,6 @@ fun MapScreen(
     // the style draws), shown in its own sheet. Independent of the place sheet,
     // which only the app's own marker layers open.
     var shownPoi by remember { mutableStateOf<PoiInfo?>(null) }
-    // Bumped on every marker tap, even for the feature already selected, so the
-    // recentring effect below runs again; [recenterTarget] is what it centres on.
-    var recenterKey by remember { mutableStateOf(0) }
-    var recenterTarget by remember { mutableStateOf<Pair<Double, Double>?>(null) }
-    // Centres and zooms to a place, event or note whose sheet has just opened.
-    // The map state the camera belongs to is not in scope here, so the move
-    // itself runs in the effect below.
-    fun recenterOn(lat: Double, lon: Double) {
-        recenterTarget = lat to lon
-        recenterKey++
-    }
     // The point a right-click opened the map context menu at (in map-local dp,
     // where it is anchored) and the geographic point its actions use. Null while
     // no menu is open.
@@ -548,15 +534,11 @@ fun MapScreen(
                 if (isEvent) {
                     withContext(ioDispatcher) { db.event.selectById(id) }?.let { event ->
                         onSelectEvent(event)
-                        // The event sheet opens at the same half height a place's
-                        // does, so centre and zoom to it the same way.
-                        recenterOn(event.lat, event.lon)
                     }
                 } else {
                     withContext(ioDispatcher) { db.place.selectById(id) }?.let {
                         selectedPlace = it
                         onPlaceSelected(it)
-                        recenterOn(it.lat, it.lon)
                     }
                 }
             }
@@ -575,9 +557,6 @@ fun MapScreen(
                 shownPoi = null
                 withContext(ioDispatcher) { db.note.selectById(id) }?.let { note ->
                     shownNote = note
-                    // The note panel opens over the map like a place's sheet, so
-                    // centre and zoom to the note the same way.
-                    recenterOn(note.lat, note.lon)
                 }
             }
             ClickResult.Consume
@@ -669,6 +648,7 @@ fun MapScreen(
         // The bundled styles are handed over as JSON: the Compose map cannot
         // read the asset:// style the Android SDK uses.
         baseStyle = baseStyle,
+        styleOptions = if (globeMode) GLOBE_STYLE_OPTIONS else FLAT_STYLE_OPTIONS,
         initialCameraPosition = CameraPosition(
             center = Position(initialLon, initialLat),
             zoom = initialZoom,
@@ -713,9 +693,9 @@ fun MapScreen(
     // aggregates the places, and the merge below aggregates the events and
     // notes with them, so one square never produces two overlapping bubbles.
     // A derived state so the camera's continuous position does not recompose
-    // this screen on every pan frame: the value only changes at a zoom step.
+    // this screen on every pan frame: the value only changes at a half-zoom step.
     val clusterCellDegrees = remember(state) {
-        derivedStateOf { markerCellDegrees(state.cameraPosition.zoom.toInt().toDouble()) }
+        derivedStateOf { markerCellDegrees(state.cameraPosition.zoom) }
     }
 
     // A tap that no marker layer consumed is either on a basemap POI the style
@@ -828,16 +808,6 @@ fun MapScreen(
 
     val areas = rememberMapAreas(state, db, reloadKey)
 
-    // A marker tap centres the place, event or note between the search bar and the
-    // sheet. The padding stays when the sheet closes, so dismissing it does not
-    // shift the map back.
-    LaunchedEffect(recenterKey) {
-        if (recenterKey == 0) return@LaunchedEffect
-        recenterTarget?.let { (lat, lon) ->
-            state.animateCamera(sheetCameraUpdate(lat, lon, state.cameraPosition.zoom))
-        }
-    }
-
     // The host may want to remember where the user left the map. The callback is
     // read through a live state so a recomposition that hands over a new lambda
     // never restarts the collector: `state.events` is replay-less, so a restart
@@ -900,11 +870,6 @@ fun MapScreen(
         shownPoi = null
         selectedPlace = place
         onPlaceSelected(place)
-        // MapLibre keeps the sheet focus apart from the camera target, so the
-        // restored camera would leave the place at the viewport centre, behind
-        // the reopened sheet. Wait for the search bar and viewport to be
-        // measured, then apply the same focused camera a marker tap does.
-        snapshotFlow { searchBarBottomPx > 0f && viewportHeightPx > 0f }.first { it }
         state.animateCamera(sheetCameraUpdate(place.lat, place.lon, state.cameraPosition.zoom))
     }
 
@@ -971,7 +936,6 @@ fun MapScreen(
                             current.copy(
                                 center = Position(place.lon, place.lat),
                                 zoom = maxOf(current.zoom, PLACE_MIN_ZOOM),
-                                focus = sheetFocus() ?: TransformOrigin.Center,
                             ).toCameraUpdate(),
                         )
                     }
@@ -988,7 +952,6 @@ fun MapScreen(
                             current.copy(
                                 center = Position(event.lon, event.lat),
                                 zoom = maxOf(current.zoom, PLACE_MIN_ZOOM),
-                                focus = sheetFocus() ?: TransformOrigin.Center,
                             ).toCameraUpdate(),
                         )
                     }
@@ -1059,6 +1022,7 @@ fun MapScreen(
         state = state,
         reloadKey = reloadKey,
         enabled = MarkerKind.Merchants in visibleMarkerKinds,
+        globeProjection = globeMode,
     ) { bounds ->
         val cellDegrees = clusterCellDegrees.value
         bounds.longitudeRanges().flatMap { (minLon, maxLon) ->
@@ -1077,6 +1041,7 @@ fun MapScreen(
         state = state,
         reloadKey = reloadKey,
         enabled = MarkerKind.Exchanges in visibleMarkerKinds,
+        globeProjection = globeMode,
     ) { bounds ->
         val cellDegrees = clusterCellDegrees.value
         bounds.longitudeRanges().flatMap { (minLon, maxLon) ->
@@ -1096,11 +1061,14 @@ fun MapScreen(
         state = state,
         reloadKey = reloadKey,
         enabled = MarkerKind.Events in visibleMarkerKinds,
+        globeProjection = globeMode,
     ) { bounds ->
         val now = Clock.System.now()
         bounds.longitudeRanges().flatMap { (minLon, maxLon) ->
             db.event.selectByBounds(bounds.south, bounds.north, minLon, maxLon)
-        }.filter { it.startsAt.isUpcoming(now) }
+        }
+            .filter { it.startsAt.isUpcoming(now) }
+            .soonestPerLocation()
     }
 
     // The viewport sets are read inside these effects rather than in the
@@ -1150,12 +1118,7 @@ fun MapScreen(
 
     AppTheme(iconFont = iconFont) {
         Box(
-            modifier = modifier
-                .fillMaxSize()
-                .onGloballyPositioned {
-                    viewportTopPx = it.positionInRoot().y
-                    viewportHeightPx = it.size.height.toFloat()
-                },
+            modifier = modifier.fillMaxSize(),
         ) {
             MaplibreMap(
                 modifier = Modifier.fillMaxSize(),
@@ -1476,11 +1439,6 @@ fun MapScreen(
                     // 3's unfocused search-bar margin.
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(mapSearchBarMargin)
-                    // Its bottom edge, with the map's origin as the reference,
-                    // bounds the top of the gap a selected place is centred in.
-                    .onGloballyPositioned {
-                        searchBarBottomPx = it.positionInRoot().y + it.size.height
-                    },
             )
             // The context menu a right-click opened, anchored at the click.
             mapContextMenu?.let { menu ->
@@ -1564,11 +1522,18 @@ private const val PLACE_MIN_ZOOM = 15.0
 /**
  * The grid cell, in degrees, that markers are grouped into before they reach
  * the map: roughly one cell per 80 screen pixels at the equator, which tracks
- * the radius the map's own clustering used. Zero from [MARKER_CLUSTER_MAX_ZOOM]
- * up, where every marker is drawn on its own.
+ * the radius the map's own clustering used. The zoom is rounded to half levels
+ * so the value changes in a few steps while zooming and the cell stays near
+ * that size instead of doubling between whole levels. Zero from
+ * [MARKER_CLUSTER_MAX_ZOOM] up, where every marker is drawn on its own.
  */
-private fun markerCellDegrees(zoom: Double): Double =
-    if (zoom >= MARKER_CLUSTER_MAX_ZOOM) 0.0 else 80.0 / 2.0.pow(zoom)
+internal fun markerCellDegrees(zoom: Double): Double =
+    if (zoom >= MARKER_CLUSTER_MAX_ZOOM) {
+        0.0
+    } else {
+        val quantizedZoom = (zoom * 2.0).roundToInt() / 2.0
+        360.0 * 80.0 / (512.0 * 2.0.pow(quantizedZoom))
+    }
 
 /** The zoom from which every marker is drawn on its own. */
 private const val MARKER_CLUSTER_MAX_ZOOM = 14.0

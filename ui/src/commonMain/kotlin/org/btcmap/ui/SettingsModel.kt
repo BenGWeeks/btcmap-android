@@ -25,6 +25,8 @@ data class SettingsStrings(
     val mapRotationSecondary: String,
     val mapTilt: String,
     val mapTiltSecondary: String,
+    val globeMode: String,
+    val globeModeSecondary: String,
     val dbStats: String,
     val dbStatsSecondary: String,
     val imageStats: String,
@@ -77,6 +79,7 @@ fun settingsItems(
     showAttribution: Boolean,
     mapRotationEnabled: Boolean,
     mapTiltEnabled: Boolean,
+    globeModeEnabled: Boolean = true,
     includeImageStats: Boolean = true,
     includeManageUsers: Boolean = false,
     includeManageAreas: Boolean = false,
@@ -153,6 +156,15 @@ fun settingsItems(
             strings.mapTiltSecondary,
             mapTiltEnabled,
             icon = "view_in_ar",
+        )
+    )
+    add(
+        SettingsItem.Toggle(
+            "globeMode",
+            strings.globeMode,
+            strings.globeModeSecondary,
+            globeModeEnabled,
+            icon = "public",
         )
     )
     add(SettingsItem.Header("headerData", strings.sectionData))

@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import org.btcmap.db.table.user.User
 import org.btcmap.platform.languageOverride
 import org.btcmap.settings.MapStyle
+import org.btcmap.settings.globeMode
 import org.btcmap.settings.language
 import org.btcmap.settings.mapBearing
 import org.btcmap.settings.mapStyle
@@ -46,8 +47,11 @@ class SettingsPageTest {
             onNodeWithText("Show attribution").assertIsDisplayed()
             onNodeWithText("Allow map rotation").assertIsDisplayed()
             onNodeWithText("Allow map tilt").assertIsDisplayed()
-            onNodeWithText("Database").assertIsDisplayed()
             onNodeWithText("Account").assertIsDisplayed()
+            onNode(hasScrollAction()).performScrollToNode(hasText("Globe mode"))
+            onNodeWithText("Globe mode").assertIsDisplayed()
+            onNode(hasScrollAction()).performScrollToNode(hasText("Database"))
+            onNodeWithText("Database").assertIsDisplayed()
         }
     }
 
@@ -79,6 +83,7 @@ class SettingsPageTest {
         var opened = false
         runComposeUiTest {
             setContent { SettingsPage(settings, db, TEST_SETTINGS_PAGE_LABELS, onOpenAccount = {}, onOpenColors = {}, onOpenDbStats = { opened = true }) }
+            onNode(hasScrollAction()).performScrollToNode(hasText("Database"))
             onNodeWithText("Database").performClick()
         }
         assertTrue(opened)
@@ -141,6 +146,18 @@ class SettingsPageTest {
             onAllNodes(isToggleable())[2].performClick()
         }
         assertEquals(0.0, settings.mapTilt)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun togglingGlobeMode_writesItThrough() {
+        assertTrue(settings.globeMode)
+        runComposeUiTest {
+            setContent { SettingsPage(settings, db, TEST_SETTINGS_PAGE_LABELS, onOpenAccount = {}, onOpenColors = {}, onOpenDbStats = {}) }
+            // Show attribution, Map rotation, Map tilt, then Globe mode.
+            onAllNodes(isToggleable())[3].performClick()
+        }
+        assertFalse(settings.globeMode)
     }
 
     @OptIn(ExperimentalTestApi::class)

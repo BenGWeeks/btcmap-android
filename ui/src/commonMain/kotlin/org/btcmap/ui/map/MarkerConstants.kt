@@ -6,10 +6,7 @@ import androidx.compose.ui.unit.dp
 /** The style image id the plain pin is registered under. */
 const val MARKER_PIN_IMAGE_ID = "btcmap-marker"
 
-/**
- * The style image id an event's pin is registered under. Events wear the
- * boosted marker colours so they stand out from places and exchanges.
- */
+/** The style image id an event's pin is registered under. */
 const val EVENT_PIN_IMAGE_ID = "btcmap-event-marker"
 
 /**

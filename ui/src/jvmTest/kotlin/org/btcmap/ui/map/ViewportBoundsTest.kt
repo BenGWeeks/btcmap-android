@@ -79,6 +79,28 @@ class ViewportBoundsTest {
     }
 
     @Test
+    fun longitudeRanges_whenViewportWiderThanWorld_returnsWholeWorld() {
+        val ranges = ViewportBounds(south = -10.0, north = 10.0, west = -200.0, east = 200.0)
+            .longitudeRanges()
+
+        assertEquals(listOf(-180.0 to 180.0), ranges)
+    }
+
+    @Test
+    fun viewportCornersOutsideGlobe_whenGlobeSmallerThanViewportDiagonal() {
+        // At zoom 0.6 the globe is ~247 dp across, well inside a 459x343 dp
+        // viewport; its corners are off the globe.
+        assertTrue(viewportCornersOutsideGlobe(widthDp = 459.0, heightDp = 343.0, zoom = 0.6))
+    }
+
+    @Test
+    fun viewportCornersOutsideGlobe_whenGlobeCoversViewport() {
+        // At zoom 6 the globe is far larger than the viewport, so every corner
+        // lands on the map.
+        assertFalse(viewportCornersOutsideGlobe(widthDp = 2195.0, heightDp = 1155.0, zoom = 6.0))
+    }
+
+    @Test
     fun covers_worldCoversAnyViewport() {
         val world = bounds(south = -90.0, north = 90.0, west = -180.0, east = 180.0)
 

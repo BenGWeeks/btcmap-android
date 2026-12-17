@@ -329,7 +329,8 @@ class PlaceQueries(private val conn: SQLiteConnection) {
                     MIN($BOOSTED_UNTIL), MIN($REQUIRED_APP_URL), MIN($VERIFIED_AT)
                 FROM $TABLE
                 WHERE $whereClause
-                GROUP BY CAST($LAT / ?6 AS INTEGER), CAST($LON / ?6 AS INTEGER)
+                GROUP BY CAST(($LAT + 90.0) / ?6 AS INTEGER),
+                    CAST(($LON + 180.0) / ?6 AS INTEGER)
                 ORDER BY AVG($LAT) DESC;
             """
         ).use {

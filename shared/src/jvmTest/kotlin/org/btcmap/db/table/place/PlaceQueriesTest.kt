@@ -764,6 +764,34 @@ class PlaceQueriesTest {
     }
 
     @Test
+    fun selectMarkerCellsByBounds_doesNotMergeAcrossEquatorOrPrimeMeridian() = runBlocking<Unit> {
+        val db = createDatabase()
+        db.place.insert(
+            listOf(
+                createPlace(id = 1L, lat = 5.0, lon = 5.0),
+                createPlace(id = 2L, lat = -5.0, lon = 5.0),
+                createPlace(id = 3L, lat = 5.0, lon = -5.0),
+                createPlace(id = 4L, lat = 5.1, lon = 5.1),
+            ),
+        )
+
+        val cells = db.place.selectMarkerCellsByBounds(
+            minLat = -10.0,
+            maxLat = 10.0,
+            minLon = -10.0,
+            maxLon = 10.0,
+            cellDegrees = 10.0,
+        )
+
+        Assert.assertEquals(3, cells.size)
+        Assert.assertEquals(2, cells.first { it.count == 2 }.count)
+        Assert.assertEquals(
+            setOf(2L, 3L),
+            cells.filter { it.count == 1 }.mapNotNull { it.marker?.id }.toSet(),
+        )
+    }
+
+    @Test
     fun selectMarkerCellsByBounds_withoutACellSizeReturnsEveryPlace() = runBlocking<Unit> {
         val db = createDatabase()
         db.place.insert(

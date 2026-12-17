@@ -40,6 +40,7 @@ import org.btcmap.saved.SavedItems
 import org.btcmap.settings.saveMapCamera
 import org.btcmap.settings.apiUrl
 import org.btcmap.settings.authorized
+import org.btcmap.settings.globeMode
 import org.btcmap.settings.isDark
 import org.btcmap.settings.mapBearing
 import org.btcmap.settings.mapCenterLat
@@ -257,6 +258,7 @@ internal fun MapRoute(
         onMarkerKindsChange = onMarkerKindsChange,
         mapRotationEnabled = services.settings.mapRotationEnabled,
         mapTiltEnabled = services.settings.mapTiltEnabled,
+        globeMode = services.settings.globeMode,
         iconFont = services.iconFont,
         placeSheetStrings = labels.placeStrings,
         searchActions = SearchActions(onSettings = { onNavigate(AppRoute.Settings) }),

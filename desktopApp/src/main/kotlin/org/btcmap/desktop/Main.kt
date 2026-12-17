@@ -188,6 +188,7 @@ import org.btcmap.settings.isDark
 import org.btcmap.settings.mapBearing
 import org.btcmap.settings.mapCenterLat
 import org.btcmap.settings.mapCenterLon
+import org.btcmap.settings.globeMode
 import org.btcmap.settings.mapRotationEnabled
 import org.btcmap.settings.mapStyle
 import org.btcmap.settings.mapTilt
@@ -727,6 +728,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             onMarkerKindsChange = { setVisibleMarkerKinds(it) },
                             mapRotationEnabled = settings.mapRotationEnabled,
                             mapTiltEnabled = settings.mapTiltEnabled,
+                            globeMode = settings.globeMode,
                             showAttribution = settings.showAttribution,
                             syncVisible = syncState != SyncState.Idle,
                             updateVisible = availableUpdate != null,

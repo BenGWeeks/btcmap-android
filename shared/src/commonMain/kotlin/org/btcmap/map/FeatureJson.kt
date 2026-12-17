@@ -86,12 +86,14 @@ fun StringBuilder.appendClusterFeature(lat: Double, lon: Double, count: Int, kin
 }
 
 /**
- * The grid cell [latitude]/[longitude] falls into, as one long key. Truncating
- * towards zero matches the `CAST(... AS INTEGER)` the database groups by, so a
- * cell computed here and one aggregated in SQL line up.
+ * The grid cell [latitude]/[longitude] falls into, as one long key. The grid is
+ * anchored at the south pole and antimeridian and shifted to non-negative
+ * coordinates before truncating, matching the `CAST(... AS INTEGER)` the
+ * database groups by, so a cell computed here and one aggregated in SQL line
+ * up without merging cells across zero.
  */
 fun cellKey(latitude: Double, longitude: Double, cellDegrees: Double): Long {
-    val y = (latitude / cellDegrees).toInt().toLong()
-    val x = (longitude / cellDegrees).toInt().toLong()
+    val y = ((latitude + 90.0) / cellDegrees).toInt().toLong()
+    val x = ((longitude + 180.0) / cellDegrees).toInt().toLong()
     return (y shl 32) xor (x and 0xffffffffL)
 }

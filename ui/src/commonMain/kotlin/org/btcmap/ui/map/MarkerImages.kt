@@ -6,8 +6,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.btcmap.map.EVENT_ICON
-import org.btcmap.map.EVENT_MARKER_ICON_NAME
 import org.btcmap.map.EXCHANGE_MARKER_ICON_PREFIX
 import org.btcmap.map.MAX_COMMENT_BADGE
 import org.btcmap.map.MERCHANT_MARKER_IMAGE_PREFIX
@@ -73,8 +71,7 @@ private class MarkerImageResolver(
     private fun bitmapFor(id: String): ImageBitmap? = when {
         id == MARKER_PIN_IMAGE_ID -> factory.pin()
         id == CLUSTER_BUBBLE_IMAGE_ID -> factory.clusterBubble()
-        id == EVENT_PIN_IMAGE_ID -> factory.boostedPin()
-        id == EVENT_MARKER_ICON_NAME -> factory.boostedMarkerIcon(EVENT_ICON)
+        id == EVENT_PIN_IMAGE_ID -> factory.eventPin()
         id.startsWith(NOTE_MARKER_IMAGE_PREFIX) ->
             factory.notePin(id.removePrefix(NOTE_MARKER_IMAGE_PREFIX))
         id.startsWith(EXCHANGE_MARKER_ICON_PREFIX) ->

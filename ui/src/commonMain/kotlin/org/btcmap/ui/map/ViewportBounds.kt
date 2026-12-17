@@ -1,6 +1,10 @@
 package org.btcmap.ui.map
 
+import kotlin.math.PI
+import kotlin.math.hypot
+import kotlin.math.pow
 import org.maplibre.compose.camera.VisibleBounds
+import org.maplibre.compose.camera.Viewport
 
 /**
  * The viewport expanded so markers just off screen are preloaded, ported from
@@ -86,6 +90,9 @@ data class ViewportBounds(
      * it crosses the antimeridian.
      */
     fun longitudeRanges(): List<Pair<Double, Double>> {
+        if (east - west >= 360.0) {
+            return listOf(-180.0 to 180.0)
+        }
         val west = normalizeLongitude(west)
         val east = normalizeLongitude(east)
         return if (west <= east) {
@@ -102,3 +109,44 @@ private fun normalizeLongitude(longitude: Double): Double {
     while (normalized < -180.0) normalized += 360.0
     return normalized
 }
+
+/**
+ * The bounds to query for [viewport]. On a globe, once the sphere is small
+ * enough that the viewport's corners fall outside it, unprojecting those
+ * corners yields points on the horizon rather than the visible disc, and the
+ * resulting box can omit the centre of the globe. When that happens query the
+ * whole world: at those low zooms the database has already grouped places into
+ * a few hundred cells, and the whole world is much smaller than the features
+ * the globe view would otherwise lose.
+ */
+internal fun viewportQueryBounds(viewport: Viewport, globeProjection: Boolean): ViewportBounds? {
+    val visible = viewport.visibleBounds() ?: return null
+    if (globeProjection) {
+        val width = viewport.size.width.value.toDouble()
+        val height = viewport.size.height.value.toDouble()
+        if (viewportCornersOutsideGlobe(width, height, viewport.cameraPosition.zoom)) {
+            return ViewportBounds(
+                south = -90.0,
+                north = 90.0,
+                west = -180.0,
+                east = 180.0,
+            )
+        }
+    }
+    return ViewportBounds(visible)
+}
+
+/**
+ * Whether the viewport's corners can fall outside the rendered globe. The globe
+ * renders with a circumference equal to MapLibre's world width at the current
+ * zoom, so its diameter is `worldWidth / PI`. Keep a margin so a globe whose
+ * corners are just inside the sphere still uses the regular visible bounds.
+ */
+internal fun viewportCornersOutsideGlobe(widthDp: Double, heightDp: Double, zoom: Double): Boolean {
+    val globeDiameter = WORLD_WIDTH_DP_AT_ZOOM_0 * 2.0.pow(zoom) / PI
+    val viewportDiagonal = hypot(widthDp, heightDp)
+    return globeDiameter <= viewportDiagonal * GLOBE_CORNER_MARGIN
+}
+
+private const val WORLD_WIDTH_DP_AT_ZOOM_0 = 512.0
+private const val GLOBE_CORNER_MARGIN = 1.15

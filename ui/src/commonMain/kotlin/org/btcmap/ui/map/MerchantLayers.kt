@@ -77,6 +77,8 @@ fun MerchantLayers(
         } else {
             LayerDefaults.FontNames
         }
+        textAllowOverlap = const(true)
+        textIgnorePlacement = const(true)
     }
 
     if (showMarkers) {

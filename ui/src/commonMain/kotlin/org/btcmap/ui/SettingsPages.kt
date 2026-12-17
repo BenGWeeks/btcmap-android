@@ -49,6 +49,7 @@ import org.btcmap.settings.Settings
 import org.btcmap.settings.apiUrl
 import org.btcmap.settings.applyLanguage
 import org.btcmap.settings.authorized
+import org.btcmap.settings.globeMode
 import org.btcmap.settings.language
 import org.btcmap.settings.mapBearing
 import org.btcmap.settings.mapColor
@@ -104,6 +105,8 @@ data class SettingsPageLabels(
     val mapRotationSecondary: String,
     val mapTilt: String,
     val mapTiltSecondary: String,
+    val globeMode: String,
+    val globeModeSecondary: String,
     val dbStats: String,
     val dbStatsSecondary: String,
     val imageStats: String,
@@ -175,6 +178,7 @@ fun SettingsPage(
     var attribution by remember { mutableStateOf(settings.showAttribution) }
     var rotation by remember { mutableStateOf(settings.mapRotationEnabled) }
     var tilt by remember { mutableStateOf(settings.mapTiltEnabled) }
+    var globe by remember { mutableStateOf(settings.globeMode) }
     var mapStyle by remember { mutableStateOf(settings.mapStyle) }
     var verifiedYears by remember { mutableStateOf(settings.verifiedFilterYears) }
     var language by remember { mutableStateOf(settings.language) }
@@ -251,6 +255,8 @@ fun SettingsPage(
                 mapRotationSecondary = labels.mapRotationSecondary,
                 mapTilt = labels.mapTilt,
                 mapTiltSecondary = labels.mapTiltSecondary,
+                globeMode = labels.globeMode,
+                globeModeSecondary = labels.globeModeSecondary,
                 dbStats = labels.dbStats,
                 dbStatsSecondary = labels.dbStatsSecondary,
                 imageStats = labels.imageStats,
@@ -278,6 +284,7 @@ fun SettingsPage(
             showAttribution = attribution,
             mapRotationEnabled = rotation,
             mapTiltEnabled = tilt,
+            globeModeEnabled = globe,
             includeImageStats = includeImageStats,
             includeManageUsers = canManageUsers,
             includeManageAreas = canManageAreas,
@@ -327,6 +334,11 @@ fun SettingsPage(
                     // back to straight down so a saved tilt cannot leave it
                     // pitched once tilt is blocked.
                     settings.mapTilt = DEFAULT_MAP_TILT
+                }
+
+                "globeMode" -> {
+                    globe = checked
+                    settings.globeMode = checked
                 }
             }
         },

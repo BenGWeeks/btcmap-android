@@ -132,9 +132,9 @@ class MarkerBitmapFactory(
     )
 
     /**
-     * The stock event pin: the marker-coloured teardrop with the event glyph,
-     * i.e. the marker the map draws for an event. The add-event screen previews
-     * it as its positioning pin.
+     * The stock event pin: the normal marker-coloured teardrop with the event
+     * glyph, as the map draws it. The mini, positioning and preview maps use the
+     * same bitmap so an event looks the same everywhere.
      */
     fun eventPin(): ImageBitmap = render(
         character = EVENT_ICON,

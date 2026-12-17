@@ -302,6 +302,8 @@ internal val EN: Map<String, String> = mapOf(
         "map_style" to "Map style",
         "map_tilt" to "Allow map tilt",
         "map_tilt_secondary" to "Tilt the map for a bird's-eye view",
+        "globe_mode" to "Globe mode",
+        "globe_mode_secondary" to "Show the Earth as a globe when zoomed out",
         "marker_background_color" to "Marker background",
         "marker_icon_color" to "Marker icon",
         "more_actions" to "More actions",

@@ -16,3 +16,14 @@ import org.btcmap.db.table.area.AreaGeometry
  * tests many events against the same area parses the GeoJSON once.
  */
 fun Event.isWithin(geometry: AreaGeometry): Boolean = geometry.contains(lat, lon)
+
+/**
+ * Keeps only the soonest event for each exact coordinate. A recurring meetup
+ * repeats the same venue latitude and longitude for every occurrence, so drawing
+ * all of them would turn one location into a cluster of copies instead of the
+ * next meetup.
+ */
+fun Iterable<Event>.soonestPerLocation(): List<Event> =
+    groupBy { it.lat to it.lon }.values.map { sameLocation ->
+        sameLocation.minWith(compareBy<Event>({ it.startsAt }, { it.id }))
+    }

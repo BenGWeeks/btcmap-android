@@ -62,6 +62,16 @@ class SettingsPersistenceTest {
     }
 
     @Test
+    fun globeMode_defaultsToEnabled_andPersistsSelection() = runBlocking<Unit> {
+        val prefs = settings(testDatabase())
+        Assert.assertTrue(prefs.globeMode)
+
+        prefs.globeMode = false
+
+        Assert.assertFalse(prefs.globeMode)
+    }
+
+    @Test
     fun mapStyle_rendersLocalizedName() {
         Assert.assertEquals(
             "OpenFreeMap Dark",

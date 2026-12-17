@@ -73,6 +73,10 @@ fun MapObjectLayers(
         } else {
             LayerDefaults.FontNames
         }
+        // A count must never disappear because it collided with another symbol
+        // such as a nearby event pin: it is the only content of its bubble.
+        textAllowOverlap = const(true)
+        textIgnorePlacement = const(true)
     }
 
     if (showMarkers) {
