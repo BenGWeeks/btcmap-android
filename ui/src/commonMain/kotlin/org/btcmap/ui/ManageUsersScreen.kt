@@ -67,6 +67,8 @@ data class ManageUserUi(
     val npub: String? = null,
     /** Optional public display name; null falls back to [name]. */
     val displayName: String? = null,
+    /** The user's avatar URL, or null to show their initials. */
+    val avatarUrl: String? = null,
 )
 
 /** The name to show for this user: the display name when set, else the username. */
@@ -74,7 +76,7 @@ val ManageUserUi.preferredName: String
     get() = preferredUserName(name, displayName)
 
 /** The row/record model for a user the API returned. */
-fun UserSearchResult.toManageUserUi(): ManageUserUi = ManageUserUi(
+fun UserSearchResult.toManageUserUi(avatarUrl: String? = null): ManageUserUi = ManageUserUi(
     id = id,
     name = name,
     roles = roles,
@@ -82,6 +84,7 @@ fun UserSearchResult.toManageUserUi(): ManageUserUi = ManageUserUi(
     geofence = geofence,
     npub = npub,
     displayName = displayName,
+    avatarUrl = avatarUrl,
 )
 
 /** The manage-users screen's strings, so the screen stays resource-free. */
@@ -209,9 +212,10 @@ fun ManageUsersScreen(
 }
 
 /**
- * One user: the person glyph centred against the name, roles and creation date,
- * with a trailing chevron showing the row opens the record. Tapping it calls
- * [onClick].
+ * One user: their avatar centred against the name, roles and creation date, with
+ * a trailing chevron showing the row opens the record. The avatar falls back to
+ * the user's initials when no picture is set or it fails to load. Tapping it
+ * calls [onClick].
  *
  * A plain [Row] rather than a [ListItem]: when the supporting slot measures as
  * more than one line — which the two supporting lines here always do — material3
@@ -234,10 +238,11 @@ private fun ManageUserRow(
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .semantics(mergeDescendants = true) {},
     ) {
-        MaterialSymbol(
-            glyph = "person",
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        UserAvatar(
+            name = user.preferredName,
+            imageUrl = user.avatarUrl,
+            textStyle = MaterialTheme.typography.titleSmall,
+            size = 40.dp,
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {

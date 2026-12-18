@@ -71,6 +71,7 @@ internal fun AreaRoute(
     var events by remember { mutableStateOf(emptyList<GetEventsItem>()) }
     var issues by remember { mutableStateOf<AreaIssues?>(null) }
     var maintainers by remember { mutableStateOf<List<PublicUser>?>(null) }
+    var maintainerAvatarUrls by remember { mutableStateOf(emptyMap<Long, String>()) }
     var saved by remember { mutableStateOf(false) }
     var packed by remember { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember { mutableStateOf(false) }
@@ -91,7 +92,11 @@ internal fun AreaRoute(
         issues = loadSection {
             AreaSections.placeIssues(services.api, services.db, loaded.id, limit = 1L)
         }
-        maintainers = loadSection { AreaSections.maintainers(services.api, loaded.id) }
+        val loadedMaintainers = loadSection { AreaSections.maintainers(services.api, loaded.id) }
+        maintainers = loadedMaintainers
+        maintainerAvatarUrls = loadedMaintainers.orEmpty().associate { maintainer ->
+            maintainer.id to services.api.avatarThumbnailUrl(maintainer.id)
+        }
     }
 
     LaunchedEffect(route.areaId) {
@@ -125,7 +130,7 @@ internal fun AreaRoute(
     // changes the map style uses that style's hosted URL, and a pack from an
     // earlier style is reported as a mismatch.
     val offlineStyleUrl = services.offlineStyleUrlFor(services.settings.mapStyle)
-    val showWebsite = shouldShowWebsite(loaded.type)
+    val showWebsite = shouldShowWebsite(loaded.type, loaded.websiteUrl)
     val mapStyle = services.rememberMapStyle()
     val mapPreview: (@Composable (Modifier) -> Unit)? = if (bounds != null) {
         { mapModifier ->
@@ -216,6 +221,7 @@ internal fun AreaRoute(
             onDownload = { showOfflineDialog = true },
             onDelete = { showDeleteConfirm = true },
             maintainers = maintainers,
+            maintainerAvatarUrls = maintainerAvatarUrls,
             onClaimArea = onClaimArea,
             iconUrl = loaded.icon ?: loaded.iconWide,
             offlineDialog = if (showOfflineDialog && bounds != null) {

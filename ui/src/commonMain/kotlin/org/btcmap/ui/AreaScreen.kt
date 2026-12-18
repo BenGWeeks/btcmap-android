@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,8 +86,14 @@ const val AREA_OFFLINE_DELETE_TAG = "area-offline-delete"
 /** The side of the round area icon drawn at the top-left of the body. */
 private val AREA_ICON_SIZE = 96.dp
 
-/** A smaller icon on phone-width windows so the description keeps a good measure. */
+/** A smaller icon on phone-width and wide layouts so the description keeps a good measure. */
 private val AREA_ICON_SIZE_COMPACT = 72.dp
+
+/** The fixed width of the map column on extra-wide windows. */
+private val AREA_MAP_COLUMN_WIDTH = 300.dp
+
+/** The map preview's landscape frame; shorter than a square so it does not tower over the body. */
+private const val AREA_MAP_ASPECT_RATIO = 4f / 3f
 
 /** The Material 3 expanded size class: from here the body uses two panes. */
 private val AREA_EXPANDED_WIDTH = 840.dp
@@ -100,7 +105,7 @@ private val AREA_EXTRA_WIDE_LAYOUT_WIDTH = 1200.dp
 private val AREA_WIDE_MAX_WIDTH = 1000.dp
 
 /** The widest the three-column extra-wide body grows before it stops and centres. */
-private val AREA_EXTRA_WIDE_MAX_WIDTH = 1440.dp
+private val AREA_EXTRA_WIDE_MAX_WIDTH = 1280.dp
 
 /** The gap between the wide body's panes. */
 private val AREA_WIDE_GAP = 24.dp
@@ -179,6 +184,11 @@ fun AreaScreen(
      * example offline). An empty list shows the claim-area call to action.
      */
     maintainers: List<PublicUser>? = null,
+    /**
+     * Maintainer avatar URLs keyed by user id. A missing id falls back to the
+     * maintainer's initials.
+     */
+    maintainerAvatarUrls: Map<Long, String> = emptyMap(),
     onClaimArea: () -> Unit = {},
     /**
      * The area's square icon URL, drawn at the top-left of the body. Null hides
@@ -215,49 +225,43 @@ fun AreaScreen(
             expanded -> AREA_WIDE_MAX_WIDTH
             else -> CONTENT_MAX_WIDTH
         }
-        val iconSize = if (compact) AREA_ICON_SIZE_COMPACT else AREA_ICON_SIZE
-        // The capped column is centred when the window is wider than it; shift
-        // the icon left by half of that margin so it stays centred between the
-        // window's left edge and the description text.
-        val contentMargin = if (maxWidth > contentWidth) (maxWidth - contentWidth) / 2 else 0.dp
-        val iconShift = if (extraWide) 0.dp else contentMargin / 2
+        val iconSize = if (compact || expanded) AREA_ICON_SIZE_COMPACT else AREA_ICON_SIZE
 
         Column(
             modifier = Modifier
                 .widthIn(max = contentWidth)
                 .fillMaxWidth()
-                // The icon is the first child; an 8dp top matches the 8dp spacer
-                // under it, so the header's spacing is symmetrical. The bottom
-                // keeps the body's 16dp.
-                .padding(start = horizontal, end = horizontal, top = 8.dp, bottom = 16.dp),
+                // The icon is the first child; a 4dp top keeps the header compact
+                // above the body while the bottom keeps the body's 16dp.
+                .padding(start = horizontal, end = horizontal, top = 4.dp, bottom = 16.dp),
         ) {
             if (extraWideMap != null) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(AREA_WIDE_GAP),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.width(AREA_MAP_COLUMN_WIDTH)) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(1f)
+                                .aspectRatio(AREA_MAP_ASPECT_RATIO)
                                 .clip(RoundedCornerShape(12.dp))
                                 .testTag(AREA_MAP_TAG),
                         ) {
                             extraWideMap(Modifier.fillMaxSize())
                         }
                     }
-                    Column(modifier = Modifier.weight(if (hasSections) 1f else 2f)) {
+                    Column(modifier = Modifier.weight(if (hasSections) 1.5f else 1f)) {
                         AreaOverview(
                             areaName = areaName,
                             iconUrl = iconUrl,
                             iconSize = iconSize,
                             iconGap = horizontal,
-                            iconShift = iconShift,
                             description = description,
                             websiteText = websiteText,
                             onOpenWebsite = onOpenWebsite,
                             maintainers = maintainers,
+                            maintainerAvatarUrls = maintainerAvatarUrls,
                             onClaimArea = onClaimArea,
                             offlineState = offlineState,
                             offlineStyleMatches = offlineStyleMatches,
@@ -287,17 +291,17 @@ fun AreaScreen(
                     horizontalArrangement = Arrangement.spacedBy(AREA_WIDE_GAP),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1.4f)) {
                         AreaOverview(
                             areaName = areaName,
                             iconUrl = iconUrl,
                             iconSize = iconSize,
                             iconGap = horizontal,
-                            iconShift = iconShift,
                             description = description,
                             websiteText = websiteText,
                             onOpenWebsite = onOpenWebsite,
                             maintainers = maintainers,
+                            maintainerAvatarUrls = maintainerAvatarUrls,
                             onClaimArea = onClaimArea,
                             offlineState = offlineState,
                             offlineStyleMatches = offlineStyleMatches,
@@ -326,11 +330,11 @@ fun AreaScreen(
                     iconUrl = iconUrl,
                     iconSize = iconSize,
                     iconGap = horizontal,
-                    iconShift = iconShift,
                     description = description,
                     websiteText = websiteText,
                     onOpenWebsite = onOpenWebsite,
                     maintainers = maintainers,
+                    maintainerAvatarUrls = maintainerAvatarUrls,
                     onClaimArea = onClaimArea,
                     offlineState = offlineState,
                     offlineStyleMatches = offlineStyleMatches,
@@ -369,11 +373,11 @@ private fun AreaOverview(
     iconUrl: String?,
     iconSize: Dp,
     iconGap: Dp,
-    iconShift: Dp,
     description: String?,
     websiteText: String?,
     onOpenWebsite: (() -> Unit)?,
     maintainers: List<PublicUser>?,
+    maintainerAvatarUrls: Map<Long, String>,
     onClaimArea: () -> Unit,
     offlineState: OfflineAreaState?,
     offlineStyleMatches: (styleUrl: String) -> Boolean,
@@ -391,14 +395,10 @@ private fun AreaOverview(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .offset(x = -iconShift)
                     .size(iconSize)
                     .clip(CircleShape)
                     .testTag(AREA_HEADER_TAG),
             )
-            // Matching the screen margin (plus the centring shift applied to the
-            // icon) puts its centre halfway between the window's left edge and
-            // the text's left edge.
             Spacer(Modifier.width(iconGap))
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -409,6 +409,7 @@ private fun AreaOverview(
     MaintainersSection(
         areaName = areaName,
         maintainers = maintainers,
+        maintainerAvatarUrls = maintainerAvatarUrls,
         strings = strings,
         onClaimArea = onClaimArea,
     )
@@ -474,7 +475,9 @@ private fun AreaSectionsContent(
     }
 
     issues?.takeIf { it.totalIssues > 0 }?.let { issues ->
-        val top = if (sectionStarted) 24.dp else firstSectionTop
+        // Cards already carry a 16dp bottom gap, so the issues card follows them
+        // directly instead of adding another section-heading-sized gap.
+        val top = if (sectionStarted) 0.dp else firstSectionTop
         IssuesSummaryPanel(
             issues = issues,
             strings = strings,
@@ -531,6 +534,7 @@ private fun IssuesSummaryPanel(
 private fun MaintainersSection(
     areaName: String,
     maintainers: List<PublicUser>?,
+    maintainerAvatarUrls: Map<Long, String>,
     strings: AreaStrings,
     onClaimArea: () -> Unit,
 ) {
@@ -540,31 +544,32 @@ private fun MaintainersSection(
         return
     }
 
-    SectionTitle(strings.maintainers, AREA_MAINTAINERS_TITLE_TAG)
+    SectionTitle(
+        text = strings.maintainers,
+        tag = AREA_MAINTAINERS_TITLE_TAG,
+        bottomPadding = 8.dp,
+        trailing = {
+            TextButton(
+                onClick = onClaimArea,
+                modifier = Modifier.testTag(AREA_HELP_BUTTON_TAG),
+            ) {
+                Text(strings.wantToHelp)
+            }
+        },
+    )
     maintainers.forEach { maintainer ->
         val displayName = maintainer.displayName?.takeIf { it.isNotBlank() }
+        val name = preferredUserName(maintainer.name, maintainer.displayName)
         AreaCard(
             glyph = "person",
             iconTint = MaterialTheme.colorScheme.secondary,
-            title = preferredUserName(maintainer.name, maintainer.displayName),
+            title = name,
             subtitle = displayName?.let { "@${maintainer.name}" },
             tag = AREA_MAINTAINER_ROW_TAG,
             onClick = null,
+            avatarName = name,
+            avatarUrl = maintainerAvatarUrls[maintainer.id],
         )
-    }
-    Box(
-        contentAlignment = Alignment.Center,
-        // Pull the button up into the last card's 16dp bottom gap.
-        modifier = Modifier
-            .fillMaxWidth()
-            .offset(y = (-8).dp),
-    ) {
-        TextButton(
-            onClick = onClaimArea,
-            modifier = Modifier.testTag(AREA_HELP_BUTTON_TAG),
-        ) {
-            Text(strings.wantToHelp)
-        }
     }
 }
 
@@ -670,13 +675,27 @@ private fun WebsiteRow(text: String, onClick: (() -> Unit)?) {
 }
 
 @Composable
-private fun SectionTitle(text: String, tag: String, topPadding: Dp = 24.dp) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = topPadding, bottom = 16.dp).testTag(tag),
-    )
+private fun SectionTitle(
+    text: String,
+    tag: String,
+    topPadding: Dp = 24.dp,
+    bottomPadding: Dp = 16.dp,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = topPadding, bottom = bottomPadding),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).testTag(tag),
+        )
+        trailing?.invoke()
+    }
 }
 
 @Composable
@@ -687,6 +706,9 @@ internal fun AreaCard(
     subtitle: String?,
     tag: String,
     onClick: (() -> Unit)?,
+    /** When set, draws the user's avatar in place of [glyph]. */
+    avatarName: String? = null,
+    avatarUrl: String? = null,
 ) {
     val interaction = if (onClick != null) {
         Modifier.clickable(onClick = onClick)
@@ -707,8 +729,17 @@ internal fun AreaCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(16.dp),
         ) {
-            MaterialSymbol(glyph = glyph, contentDescription = null, tint = iconTint)
-            Column(modifier = Modifier.padding(start = 12.dp)) {
+            if (avatarName != null) {
+                UserAvatar(
+                    name = avatarName,
+                    imageUrl = avatarUrl,
+                    textStyle = MaterialTheme.typography.titleSmall,
+                    size = 40.dp,
+                )
+            } else {
+                MaterialSymbol(glyph = glyph, contentDescription = null, tint = iconTint)
+            }
+            Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                 title?.let {
                     Text(
                         text = it,
@@ -723,6 +754,14 @@ internal fun AreaCard(
                 subtitle?.let {
                     Text(text = it, style = MaterialTheme.typography.bodyLarge)
                 }
+            }
+            if (onClick != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                MaterialSymbol(
+                    glyph = "chevron_right",
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

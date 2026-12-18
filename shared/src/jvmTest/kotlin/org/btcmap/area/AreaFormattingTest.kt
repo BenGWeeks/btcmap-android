@@ -49,9 +49,20 @@ class AreaFormattingTest {
 
     @Test
     fun shouldShowWebsite_hidesGeneratedCountryAndCityPages() {
-        Assert.assertFalse(shouldShowWebsite("country"))
-        Assert.assertFalse(shouldShowWebsite("city"))
-        Assert.assertTrue(shouldShowWebsite("community"))
+        Assert.assertFalse(shouldShowWebsite("country", "https://example.com"))
+        Assert.assertFalse(shouldShowWebsite("city", "https://example.com"))
+        Assert.assertTrue(shouldShowWebsite("community", "https://example.com"))
+    }
+
+    @Test
+    fun shouldShowWebsite_hidesBtcmapLinks() {
+        Assert.assertFalse(shouldShowWebsite("community", "https://btcmap.org"))
+        Assert.assertFalse(shouldShowWebsite("community", "https://btcmap.org/community/grand-paris/"))
+        Assert.assertFalse(shouldShowWebsite("community", "http://www.btcmap.org/page"))
+        Assert.assertFalse(shouldShowWebsite("community", "https://app.btcmap.org?x=1"))
+        Assert.assertFalse(shouldShowWebsite("community", "BTCMAP.ORG/path"))
+        Assert.assertTrue(shouldShowWebsite("community", "https://notbtcmap.org"))
+        Assert.assertTrue(shouldShowWebsite("community", "https://example.com/btcmap.org"))
     }
 
     @Test

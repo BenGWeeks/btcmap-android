@@ -68,22 +68,21 @@ class AreaScreenTest {
                             onDownload = {},
                             onDelete = {},
                             iconUrl = "file:///nonexistent.png",
+                            maintainers = emptyList(),
                             modifier = Modifier.verticalScroll(rememberScrollState()),
                         )
                     }
                 }
             }
             val bounds = onNodeWithTag(AREA_HEADER_TAG).getBoundsInRoot()
-            // The round icon is centred between the window edge and the text,
-            // while the description stays in the capped and centred body.
+            // The round icon lines up with the body's content edge, while the
+            // description sits beside it in the capped and centred body.
             val description = onNodeWithTag(AREA_DESCRIPTION_TAG).getBoundsInRoot()
+            val claimPanel = onNodeWithTag(AREA_CLAIM_PANEL_TAG).getBoundsInRoot()
             assertEquals(96f, bounds.right.value - bounds.left.value, 2f)
             assertEquals(96f, bounds.bottom.value - bounds.top.value, 2f)
-            assertEquals(
-                description.left.value / 2f,
-                (bounds.left.value + bounds.right.value) / 2f,
-                2f,
-            )
+            assertEquals(claimPanel.left.value, bounds.left.value, 2f)
+            assertTrue(description.left > bounds.right, "description should sit beside the icon")
         }
     }
 
@@ -109,17 +108,20 @@ class AreaScreenTest {
                             onDownload = {},
                             onDelete = {},
                             iconUrl = "file:///nonexistent.png",
+                            maintainers = emptyList(),
                             modifier = Modifier.verticalScroll(rememberScrollState()),
                         )
                     }
                 }
             }
             // The wide body grows to AREA_WIDE_MAX_WIDTH (1000dp) and centres
-            // in the 1024dp canvas; the round icon shifts into the centring
-            // margin so it stays centred between the window edge and the text.
+            // in the 1024dp canvas; the round icon lines up with that body's
+            // content edge.
             val header = onNodeWithTag(AREA_HEADER_TAG).getBoundsInRoot()
-            assertEquals(96f, header.right.value - header.left.value, 2f)
-            assertEquals(96f, header.bottom.value - header.top.value, 2f)
+            assertEquals(72f, header.right.value - header.left.value, 2f)
+            assertEquals(72f, header.bottom.value - header.top.value, 2f)
+            val claimPanel = onNodeWithTag(AREA_CLAIM_PANEL_TAG).getBoundsInRoot()
+            assertEquals(claimPanel.left.value, header.left.value, 2f)
 
             // Description sits beside the round icon instead of leaving empty
             // space to its right; events move to the right pane.
@@ -127,13 +129,6 @@ class AreaScreenTest {
             assertTrue(
                 description.left > header.right,
                 "description should start to the right of the icon",
-            )
-            val iconCentre = (header.left.value + header.right.value) / 2f
-            assertEquals(
-                description.left.value / 2f,
-                iconCentre,
-                2f,
-                "icon should be centred between the screen edge and the description",
             )
             val eventCard = onNodeWithTag(AREA_EVENT_CARD_TAG).getBoundsInRoot()
             assertTrue(
@@ -173,6 +168,16 @@ class AreaScreenTest {
             onNodeWithTag(AREA_MAP_TAG).assertExists()
             onNodeWithTag(AREA_DESCRIPTION_TAG).assertExists()
             onNodeWithTag(AREA_EVENT_CARD_TAG).assertExists()
+
+            // The map is a compact 4:3 preview in a fixed-width column; the
+            // overview takes the lion's share and the sidebar stays narrower.
+            val map = onNodeWithTag(AREA_MAP_TAG).getBoundsInRoot()
+            assertEquals(300f, map.right.value - map.left.value, 2f)
+            assertEquals(225f, map.bottom.value - map.top.value, 2f)
+            val description = onNodeWithTag(AREA_DESCRIPTION_TAG).getBoundsInRoot()
+            val eventCard = onNodeWithTag(AREA_EVENT_CARD_TAG).getBoundsInRoot()
+            assertTrue(description.left > map.right, "description should sit beside the map")
+            assertTrue(eventCard.left > description.right, "event pane should sit right of the overview")
         }
     }
 
@@ -243,6 +248,14 @@ class AreaScreenTest {
             onAllNodesWithTag(AREA_MAINTAINER_ROW_TAG).assertCountEquals(2)
             onNodeWithTag(AREA_CLAIM_PANEL_TAG).assertDoesNotExist()
             onNodeWithText("I want to help").assertIsDisplayed()
+            val title = onNodeWithTag(AREA_MAINTAINERS_TITLE_TAG).getBoundsInRoot()
+            val help = onNodeWithTag(AREA_HELP_BUTTON_TAG).getBoundsInRoot()
+            val firstMaintainer = onAllNodesWithTag(AREA_MAINTAINER_ROW_TAG)[0].getBoundsInRoot()
+            val titleCentre = (title.top.value + title.bottom.value) / 2f
+            val helpCentre = (help.top.value + help.bottom.value) / 2f
+            assertEquals(titleCentre, helpCentre, 2f, "help action should share the heading row")
+            assertEquals(firstMaintainer.right.value, help.right.value, 2f, "help action should align right")
+            assertTrue(help.top < firstMaintainer.top, "help action should sit above the list")
             onNodeWithTag(AREA_HELP_BUTTON_TAG).performClick()
         }
         assertEquals(1, helpClicks)

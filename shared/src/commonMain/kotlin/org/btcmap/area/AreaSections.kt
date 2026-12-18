@@ -160,11 +160,23 @@ fun descriptionParagraphs(description: String?): List<String> {
 
 /**
  * Whether an area's website row is useful. Countries and cities link to their
- * generated btcmap.org pages, which add nothing to the screen, so those types
- * hide the row.
+ * generated btcmap.org pages, and community areas often point at btcmap.org
+ * itself, so those add nothing to the screen and hide the row.
  */
-fun shouldShowWebsite(areaType: String): Boolean =
-    areaType != "country" && areaType != "city"
+fun shouldShowWebsite(areaType: String, websiteUrl: String): Boolean =
+    areaType != "country" && areaType != "city" && !isBtcmapWebsite(websiteUrl)
+
+/**
+ * Whether [websiteUrl] points at btcmap.org or one of its subdomains, with or
+ * without a scheme, port, path, query or fragment.
+ */
+internal fun isBtcmapWebsite(websiteUrl: String): Boolean {
+    val trimmed = websiteUrl.trim()
+    val withoutScheme = trimmed.substringAfter("://", trimmed).removePrefix("//")
+    val authority = withoutScheme.substringBefore('/').substringBefore('?').substringBefore('#')
+    val host = authority.substringBefore(':').trimEnd('.').lowercase()
+    return host == "btcmap.org" || host.endsWith(".btcmap.org")
+}
 
 /** The website URL as it is shown next to its icon. */
 fun websiteDisplayText(websiteUrl: String): String {

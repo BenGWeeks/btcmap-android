@@ -1360,7 +1360,9 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 labels = LABELS.manageUsers,
                                 search = { query ->
                                     withContext(ioDispatcher) {
-                                        api.searchUsers(query).map { it.toManageUserUi() }
+                                        api.searchUsers(query).map { user ->
+                                            user.toManageUserUi(avatarUrl = api.avatarThumbnailUrl(user.id))
+                                        }
                                     }
                                 },
                                 onUserClick = { user ->
@@ -2551,6 +2553,7 @@ private fun DesktopAreaScreen(
     var events by remember(areaId) { mutableStateOf(emptyList<GetEventsItem>()) }
     var issues by remember(areaId) { mutableStateOf<AreaIssues?>(null) }
     var maintainers by remember(areaId) { mutableStateOf<List<PublicUser>?>(null) }
+    var maintainerAvatarUrls by remember(areaId) { mutableStateOf(emptyMap<Long, String>()) }
     var packed by remember(areaId) { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember(areaId) { mutableStateOf(false) }
     var showDeleteConfirm by remember(areaId) { mutableStateOf(false) }
@@ -2569,7 +2572,11 @@ private fun DesktopAreaScreen(
         boostedMerchants = loadSection { AreaSections.boostedMerchants(db, loaded) } ?: emptyList()
         events = loadSection { AreaSections.events(db, loaded) } ?: emptyList()
         issues = loadSection { AreaSections.placeIssues(api, db, areaId, limit = 1L) }
-        maintainers = loadSection { AreaSections.maintainers(api, areaId) }
+        val loadedMaintainers = loadSection { AreaSections.maintainers(api, areaId) }
+        maintainers = loadedMaintainers
+        maintainerAvatarUrls = loadedMaintainers.orEmpty().associate { maintainer ->
+            maintainer.id to api.avatarThumbnailUrl(maintainer.id)
+        }
     }
 
     // The offline pack state for this area, tracked in the app-scoped manager so
@@ -2624,10 +2631,10 @@ private fun DesktopAreaScreen(
                 iconUrl = loaded.icon ?: loaded.iconWide,
                 description = loaded.getLocalizedDescription(),
                 websiteText = loaded.websiteUrl
-                    .takeIf { shouldShowWebsite(loaded.type) && it.isNotBlank() }
+                    .takeIf { shouldShowWebsite(loaded.type, it) && it.isNotBlank() }
                     ?.let(::websiteDisplayText),
                 onOpenWebsite = loaded.websiteUrl
-                    .takeIf { shouldShowWebsite(loaded.type) && it.isNotBlank() }
+                    .takeIf { shouldShowWebsite(loaded.type, it) && it.isNotBlank() }
                     ?.let { url -> { openUrl(url) } },
                 boostedMerchants = boostedMerchants,
                 events = events,
@@ -2643,6 +2650,7 @@ private fun DesktopAreaScreen(
                 onDownload = { showOfflineDialog = true },
                 onDelete = { showDeleteConfirm = true },
                 maintainers = maintainers,
+                maintainerAvatarUrls = maintainerAvatarUrls,
                 onClaimArea = { onClaimArea(loaded.getLocalizedName()) },
                 boostedMarkerColor = boostedMarkerColor,
                 map = if (loaded.offlineBounds() != null) {

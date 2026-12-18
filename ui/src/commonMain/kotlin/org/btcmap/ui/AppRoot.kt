@@ -956,7 +956,9 @@ private fun ManageUsersRoute(
             labels = labels.manageUsers,
             search = { query ->
                 withContext(ioDispatcher) {
-                    services.api.searchUsers(query).map { it.toManageUserUi() }
+                    services.api.searchUsers(query).map { user ->
+                        user.toManageUserUi(avatarUrl = services.api.avatarThumbnailUrl(user.id))
+                    }
                 }
             },
             onUserClick = onOpenUser,
