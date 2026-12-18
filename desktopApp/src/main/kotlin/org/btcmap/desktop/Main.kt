@@ -69,6 +69,7 @@ import org.btcmap.account.canManageArea
 import org.btcmap.account.canManageEvents
 import org.btcmap.account.isAdmin
 import org.btcmap.api.ActivityFeedItem
+import org.btcmap.api.AreaActivityItem
 import org.btcmap.api.getActivity
 import org.btcmap.api.getDashboard
 import org.btcmap.api.getPendingEvents
@@ -2554,6 +2555,7 @@ private fun DesktopAreaScreen(
     var issues by remember(areaId) { mutableStateOf<AreaIssues?>(null) }
     var maintainers by remember(areaId) { mutableStateOf<List<PublicUser>?>(null) }
     var maintainerAvatarUrls by remember(areaId) { mutableStateOf(emptyMap<Long, String>()) }
+    var activity by remember(areaId) { mutableStateOf(emptyList<AreaActivityItem>()) }
     var packed by remember(areaId) { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember(areaId) { mutableStateOf(false) }
     var showDeleteConfirm by remember(areaId) { mutableStateOf(false) }
@@ -2577,6 +2579,7 @@ private fun DesktopAreaScreen(
         maintainerAvatarUrls = loadedMaintainers.orEmpty().associate { maintainer ->
             maintainer.id to api.avatarThumbnailUrl(maintainer.id)
         }
+        activity = loadSection { AreaSections.activity(api, areaId) } ?: emptyList()
     }
 
     // The offline pack state for this area, tracked in the app-scoped manager so
@@ -2638,6 +2641,8 @@ private fun DesktopAreaScreen(
                     ?.let { url -> { openUrl(url) } },
                 boostedMerchants = boostedMerchants,
                 events = events,
+                activity = activity,
+                onOpenActivity = { item -> openUrl(item.osmUrl) },
                 issues = issues,
                 offlineState = packed ?: OfflineAreaState.None,
                 offlineStyleMatches = { downloaded ->

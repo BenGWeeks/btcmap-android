@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.btcmap.api.AreaActivityItem
 import org.btcmap.api.GetEventsItem
 import org.btcmap.api.PublicUser
 import org.btcmap.area.AreaIssues
@@ -72,6 +73,7 @@ internal fun AreaRoute(
     var issues by remember { mutableStateOf<AreaIssues?>(null) }
     var maintainers by remember { mutableStateOf<List<PublicUser>?>(null) }
     var maintainerAvatarUrls by remember { mutableStateOf(emptyMap<Long, String>()) }
+    var activity by remember { mutableStateOf(emptyList<AreaActivityItem>()) }
     var saved by remember { mutableStateOf(false) }
     var packed by remember { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember { mutableStateOf(false) }
@@ -97,6 +99,7 @@ internal fun AreaRoute(
         maintainerAvatarUrls = loadedMaintainers.orEmpty().associate { maintainer ->
             maintainer.id to services.api.avatarThumbnailUrl(maintainer.id)
         }
+        activity = loadSection { AreaSections.activity(services.api, loaded.id) } ?: emptyList()
     }
 
     LaunchedEffect(route.areaId) {
@@ -209,6 +212,8 @@ internal fun AreaRoute(
             },
             boostedMerchants = boostedMerchants,
             events = events,
+            activity = activity,
+            onOpenActivity = { item -> platform.openUrl(item.osmUrl) },
             issues = issues,
             offlineState = packed ?: OfflineAreaState.None,
             offlineStyleMatches = { downloaded ->

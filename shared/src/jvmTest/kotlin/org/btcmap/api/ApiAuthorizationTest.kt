@@ -58,6 +58,9 @@ class ApiAuthorizationTest : ApiTestBase() {
         assertAuthorized { api.getActivity(areaIds = listOf("1")) }
 
         enqueueJson("[]")
+        assertAuthorized { api.getAreaActivity(areaId = "1") }
+
+        enqueueJson("[]")
         assertAuthorized { api.getAreas(updatedSince = Instant.parse("2026-01-01T00:00:00Z"), limit = 5) }
 
         enqueueJson("""{"id":1,"name":"n","type":"t","url_alias":"a","website_url":"https://x"}""")

@@ -1,6 +1,7 @@
 package org.btcmap.api
 
 import io.ktor.http.HttpMethod
+import kotlinx.serialization.json.jsonObject
 import org.btcmap.util.toJsonArray
 
 data class ActivityFeedItem(
@@ -23,6 +24,40 @@ data class ActivityFeedItem(
         const val TYPE_PLACE_BOOSTED = "place_boosted"
     }
 }
+
+/** One exact change in an archived OpenStreetMap place version. */
+data class AreaActivityChange(
+    val type: String,
+    val key: String?,
+    val oldValue: String?,
+    val newValue: String?,
+    val description: String,
+) {
+    companion object {
+        const val TYPE_TAG_ADDED = "tag_added"
+        const val TYPE_TAG_REMOVED = "tag_removed"
+        const val TYPE_TAG_CHANGED = "tag_changed"
+        const val TYPE_DELETED = "deleted"
+        const val TYPE_RESTORED = "restored"
+        const val TYPE_MOVED = "moved"
+    }
+}
+
+/** One item of an area's OpenStreetMap edit history. */
+data class AreaActivityItem(
+    val placeId: Long,
+    val placeName: String?,
+    val osmType: String,
+    val osmId: Long,
+    val version: Long,
+    val changesetId: Long?,
+    val osmUserId: Long?,
+    val osmUserName: String?,
+    val osmUrl: String,
+    val summary: String,
+    val changes: List<AreaActivityChange>,
+    val date: String,
+)
 
 /**
  * Fetches the merged activity feed. [areaIds] accepts numeric area ids or url
@@ -51,6 +86,24 @@ suspend fun Api.getActivity(
     return call(HttpMethod.Get, url) { it.toActivityFeedItems() }
 }
 
+/**
+ * Fetches an area's OpenStreetMap edit history (`GET
+ * /v4/areas/{id}/activity`). [areaId] accepts a numeric id or url alias; the
+ * response is newest-first.
+ */
+suspend fun Api.getAreaActivity(
+    areaId: String,
+    days: Int = 30,
+    limit: Int = 100,
+): List<AreaActivityItem> {
+    val url = buildUrl("v4", "areas", areaId, "activity") {
+        parameters.append("days", "$days")
+        parameters.append("limit", "$limit")
+    }
+
+    return call(HttpMethod.Get, url) { it.toAreaActivityItems() }
+}
+
 private fun String.toActivityFeedItems(): List<ActivityFeedItem> {
     return toJsonArray().map {
         ActivityFeedItem(
@@ -64,6 +117,37 @@ private fun String.toActivityFeedItems(): List<ActivityFeedItem> {
             date = it.string("date"),
             durationDays = it.longOrNull("duration_days"),
             comment = it.nonBlankStringOrNull("comment"),
+        )
+    }
+}
+
+private fun String.toAreaActivityItems(): List<AreaActivityItem> {
+    return toJsonArray().map { element ->
+        val item = element.jsonObject
+        AreaActivityItem(
+            placeId = item.long("place_id"),
+            placeName = item.nonBlankStringOrNull("place_name"),
+            osmType = item.string("osm_type"),
+            osmId = item.long("osm_id"),
+            version = item.long("version"),
+            changesetId = item.longOrNull("changeset_id"),
+            osmUserId = item.longOrNull("osm_user_id"),
+            osmUserName = item.nonBlankStringOrNull("osm_user_name"),
+            osmUrl = item.string("osm_url"),
+            summary = item.string("summary"),
+            changes = item.arrayOrNull("changes")
+                ?.map { changeElement ->
+                    val change = changeElement.jsonObject
+                    AreaActivityChange(
+                        type = change.string("type"),
+                        key = change.nonBlankStringOrNull("key"),
+                        oldValue = change.stringOrNull("old_value"),
+                        newValue = change.stringOrNull("new_value"),
+                        description = change.string("description"),
+                    )
+                }
+                .orEmpty(),
+            date = item.string("date"),
         )
     }
 }

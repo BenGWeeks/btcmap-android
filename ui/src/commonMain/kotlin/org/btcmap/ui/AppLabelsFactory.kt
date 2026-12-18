@@ -250,7 +250,7 @@ fun appLabels(
         viewOnOsm = strings["view_on_osm"],
         editOnOsm = strings["edit_on_osm"],
     ),
-    area = areaStrings(strings, formatBytes),
+    area = areaStrings(strings, formatBytes, formatFeedDate),
     areaClaimTitle = { areaName -> strings.format("claim_area_title", areaName) },
     areaClaim = areaClaimLabels(strings),
     areaIssuesTitle = { areaName -> strings.format("area_issues_title", areaName) },

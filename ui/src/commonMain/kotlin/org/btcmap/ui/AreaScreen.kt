@@ -50,6 +50,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import org.btcmap.api.AreaActivityChange
+import org.btcmap.api.AreaActivityItem
 import org.btcmap.api.GetEventsItem
 import org.btcmap.api.PublicUser
 import org.btcmap.area.AreaIssues
@@ -80,6 +82,13 @@ const val AREA_BOOSTED_TITLE_TAG = "area-boosted-title"
 const val AREA_BOOSTED_CARD_TAG = "area-boosted-card"
 const val AREA_EVENTS_TITLE_TAG = "area-events-title"
 const val AREA_EVENT_CARD_TAG = "area-event-card"
+const val AREA_ACTIVITY_TITLE_TAG = "area-activity-title"
+const val AREA_ACTIVITY_CARD_TAG = "area-activity-card"
+const val AREA_ACTIVITY_ROW_TAG = "area-activity-row"
+const val AREA_ACTIVITY_EXPAND_TAG = "area-activity-expand"
+
+/** How many activity entries the card shows before expanding. */
+private const val AREA_ACTIVITY_PREVIEW_COUNT = 5
 const val AREA_ISSUES_TITLE_TAG = "area-issues-title"
 const val AREA_ISSUES_PANEL_TAG = "area-issues-panel"
 const val AREA_ISSUES_ROW_TAG = "area-issues-row"
@@ -124,6 +133,10 @@ data class AreaStrings(
     val collapse: String,
     val boostedMerchants: String,
     val events: String,
+    val activity: String,
+    val activityTime: (date: String) -> String,
+    val activityShowAll: String,
+    val activityShowLess: String,
     val admins: String,
     val maintenance: String,
     val noMaintainersTitle: String,
@@ -181,6 +194,13 @@ fun AreaScreen(
     onOpenWebsite: (() -> Unit)? = null,
     boostedMerchants: List<Place>,
     events: List<GetEventsItem>,
+    /**
+     * The area's most recent OpenStreetMap edit history, newest first. Empty
+     * hides the activity section.
+     */
+    activity: List<AreaActivityItem> = emptyList(),
+    /** Opens an activity entry's OpenStreetMap page. */
+    onOpenActivity: (AreaActivityItem) -> Unit = {},
     issues: AreaIssues?,
     offlineState: OfflineAreaState?,
     offlineStyleMatches: (styleUrl: String) -> Boolean,
@@ -269,7 +289,7 @@ fun AreaScreen(
                             extraWideMap(Modifier.fillMaxSize())
                         }
                     }
-                    Column(modifier = Modifier.weight(if (hasSections) 1.5f else 1f)) {
+                    Column(modifier = Modifier.weight(if (hasSections) 1.3f else 1f)) {
                         AreaOverview(
                             areaName = areaName,
                             iconUrl = iconUrl,
@@ -278,6 +298,8 @@ fun AreaScreen(
                             description = description,
                             websiteText = websiteText,
                             onOpenWebsite = onOpenWebsite,
+                            activity = activity,
+                            onOpenActivity = onOpenActivity,
                             maintainers = maintainers,
                             maintainerAvatarUrls = maintainerAvatarUrls,
                             onClaimArea = onClaimArea,
@@ -313,7 +335,7 @@ fun AreaScreen(
                     horizontalArrangement = Arrangement.spacedBy(AREA_WIDE_GAP),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.weight(1.4f)) {
+                    Column(modifier = Modifier.weight(1.3f)) {
                         AreaOverview(
                             areaName = areaName,
                             iconUrl = iconUrl,
@@ -322,6 +344,8 @@ fun AreaScreen(
                             description = description,
                             websiteText = websiteText,
                             onOpenWebsite = onOpenWebsite,
+                            activity = activity,
+                            onOpenActivity = onOpenActivity,
                             maintainers = maintainers,
                             maintainerAvatarUrls = maintainerAvatarUrls,
                             onClaimArea = onClaimArea,
@@ -359,6 +383,8 @@ fun AreaScreen(
                     description = description,
                     websiteText = websiteText,
                     onOpenWebsite = onOpenWebsite,
+                    activity = activity,
+                    onOpenActivity = onOpenActivity,
                     maintainers = maintainers,
                     maintainerAvatarUrls = maintainerAvatarUrls,
                     onClaimArea = onClaimArea,
@@ -406,6 +432,8 @@ private fun AreaOverview(
     description: String?,
     websiteText: String?,
     onOpenWebsite: (() -> Unit)?,
+    activity: List<AreaActivityItem>,
+    onOpenActivity: (AreaActivityItem) -> Unit,
     maintainers: List<PublicUser>?,
     maintainerAvatarUrls: Map<Long, String>,
     onClaimArea: () -> Unit,
@@ -446,6 +474,18 @@ private fun AreaOverview(
         onDownload = onDownload,
         onDelete = onDelete,
     )
+    if (activity.isNotEmpty()) {
+        SectionTitle(
+            text = strings.activity,
+            tag = AREA_ACTIVITY_TITLE_TAG,
+            bottomPadding = 12.dp,
+        )
+        AreaActivityCard(
+            activity = activity,
+            strings = strings,
+            onOpenActivity = onOpenActivity,
+        )
+    }
 }
 
 @Composable
@@ -565,6 +605,100 @@ private fun AreaVerificationRow(
             )
         }
     }
+}
+
+/** The area's recent OpenStreetMap edits, each opening its OSM changeset page. */
+@Composable
+private fun AreaActivityCard(
+    activity: List<AreaActivityItem>,
+    strings: AreaStrings,
+    onOpenActivity: (AreaActivityItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember(activity) { mutableStateOf(false) }
+    val visible = if (expanded) activity else activity.take(AREA_ACTIVITY_PREVIEW_COUNT)
+    val hasMore = activity.size > AREA_ACTIVITY_PREVIEW_COUNT
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(AREA_ACTIVITY_CARD_TAG),
+    ) {
+        Column {
+            visible.forEachIndexed { index, item ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenActivity(item) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .testTag(AREA_ACTIVITY_ROW_TAG),
+                ) {
+                    MaterialSymbol(
+                        glyph = item.activityGlyph(),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = 12.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.summary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = strings.activityTime(item.date),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (hasMore) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                TextButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(AREA_ACTIVITY_EXPAND_TAG),
+                ) {
+                    Text(if (expanded) strings.activityShowLess else strings.activityShowAll)
+                }
+            }
+        }
+    }
+}
+
+private val ACTIVITY_UPDATED_WORD = Regex("""\bupdated\b""", RegexOption.IGNORE_CASE)
+private val ACTIVITY_ADDED_WORD = Regex("""\badded\b""", RegexOption.IGNORE_CASE)
+
+internal fun AreaActivityItem.activityGlyph(): String {
+    if (changes.any { it.type == AreaActivityChange.TYPE_DELETED }) return "delete"
+    if (changes.any { it.type == AreaActivityChange.TYPE_RESTORED }) return "restore"
+    if (changes.any { it.type == AreaActivityChange.TYPE_MOVED }) return "location_on"
+    val verificationKeys = setOf("check_date", "check_date:currency:XBT")
+    val verification = changes.isNotEmpty() && changes.all { change ->
+        change.type in setOf(
+            AreaActivityChange.TYPE_TAG_ADDED,
+            AreaActivityChange.TYPE_TAG_CHANGED,
+        ) && change.key in verificationKeys
+    }
+    if (verification) return "verified"
+    if (ACTIVITY_UPDATED_WORD.containsMatchIn(summary)) return "edit"
+    if (ACTIVITY_ADDED_WORD.containsMatchIn(summary)) return "add_location"
+    return "history"
 }
 
 /** The maintenance card: verification, maintainers and the area's open issues. */

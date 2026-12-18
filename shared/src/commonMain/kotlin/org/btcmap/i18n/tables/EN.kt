@@ -20,6 +20,8 @@ internal val EN: Map<String, String> = mapOf(
         "activity_interval_week" to "1w",
         "activity_interval_year" to "1y",
         "activity_just_now" to "just now",
+        "activity_show_all" to "Show all",
+        "activity_show_less" to "Show less",
         "activity_tab_local" to "Local",
         "activity_tab_saved" to "Saved",
         "activity_updated_by" to "Updated by %1\$s",

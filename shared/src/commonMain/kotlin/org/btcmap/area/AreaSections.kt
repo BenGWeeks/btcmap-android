@@ -3,9 +3,11 @@ package org.btcmap.area
 import kotlin.time.Clock
 import kotlin.time.Instant
 import org.btcmap.api.Api
+import org.btcmap.api.AreaActivityItem
 import org.btcmap.api.GetEventsItem
 import org.btcmap.api.PublicUser
 import org.btcmap.api.getArea
+import org.btcmap.api.getAreaActivity
 import org.btcmap.api.getPlaceIssues
 import org.btcmap.db.Database
 import org.btcmap.db.table.area.Area
@@ -51,6 +53,12 @@ object AreaSections {
 
     /** How many issue rows the endpoint is asked for. */
     const val PLACE_ISSUES_LIMIT = 50L
+
+    /** How many OSM history entries the area's activity card fetches. */
+    const val ACTIVITY_LIMIT = 100
+
+    /** Lookback window, in days, for the area's activity card. */
+    const val ACTIVITY_DAYS = 365
 
     /**
      * The area's currently boosted merchants, from the local cache so the
@@ -105,6 +113,17 @@ object AreaSections {
     /** The area's current maintainers, read from the single-area endpoint. */
     suspend fun maintainers(api: Api, areaId: Long): List<PublicUser> =
         api.getArea(areaId.toString()).maintainers
+
+    /**
+     * The area's most recent OpenStreetMap edit history, for the activity card.
+     */
+    suspend fun activity(
+        api: Api,
+        areaId: Long,
+        days: Int = ACTIVITY_DAYS,
+        limit: Int = ACTIVITY_LIMIT,
+    ): List<AreaActivityItem> =
+        api.getAreaActivity(areaId.toString(), days = days, limit = limit)
 
     /** One page of the area's place issues, with the true total. */
     suspend fun placeIssues(

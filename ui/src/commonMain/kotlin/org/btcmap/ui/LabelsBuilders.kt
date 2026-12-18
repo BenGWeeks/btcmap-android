@@ -7,12 +7,20 @@ import org.btcmap.i18n.Strings
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** The shared strings for the area screen, with byte sizes left to the host. */
-fun areaStrings(strings: Strings, formatBytes: (Long) -> String): AreaStrings = AreaStrings(
+/** The shared strings for the area screen, with byte sizes and dates left to the host. */
+fun areaStrings(
+    strings: Strings,
+    formatBytes: (Long) -> String,
+    formatDate: (String) -> String = { it },
+): AreaStrings = AreaStrings(
     readMore = strings["read_more"],
     collapse = strings["collapse"],
     boostedMerchants = strings["boosted_merchants"],
     events = strings["events"],
+    activity = strings["activity_feed_title"],
+    activityTime = { date -> relativeTime(strings, date, formatDate) },
+    activityShowAll = strings["activity_show_all"],
+    activityShowLess = strings["activity_show_less"],
     admins = strings["area_admins"],
     maintenance = strings["area_maintenance"],
     noMaintainersTitle = strings["area_no_maintainers_title"],
@@ -167,7 +175,7 @@ fun activityFeedRow(
 private fun ActivityFeedItem.byUser(strings: Strings, key: String): String =
     osmUserName?.let { strings.format(key, it) }.orEmpty()
 
-private fun relativeTime(strings: Strings, dateString: String, formatDate: (String) -> String): String {
+internal fun relativeTime(strings: Strings, dateString: String, formatDate: (String) -> String): String {
     val date = try {
         Instant.parse(dateString)
     } catch (_: Exception) {
