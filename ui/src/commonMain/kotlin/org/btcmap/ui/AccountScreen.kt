@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.btcmap.api.Api
@@ -53,12 +54,14 @@ data class AccountLabels(
     val password: String,
     val confirmPassword: String,
     val required: String,
+    val usernameInvalidCharacters: String,
     val passwordTooShort: (minLength: Int) -> String,
     val passwordsDoNotMatch: String,
     val signIn: String,
     val createAccount: String,
     val alreadyHaveAccount: String,
     val createAnAccount: String,
+    val createAccountHeading: String,
     val accountCreated: String,
     /** Announced by a hidden password's visibility toggle. */
     val showPassword: String,
@@ -115,14 +118,18 @@ fun AccountScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = if (signUp) labels.createAnAccount else labels.signIn,
+            text = if (signUp) labels.createAccountHeading else labels.signIn,
             style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
         if (!signUp && labels.signInSubtitle.isNotBlank()) {
             Text(
                 text = labels.signInSubtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         AccountAuthForm(
@@ -241,6 +248,7 @@ internal fun AccountAuthForm(
         else -> AuthValidation.signIn(username.trim(), password)
     }
     val usernameError = errors.contains(AuthError.UsernameRequired)
+    val usernameInvalidCharacters = errors.contains(AuthError.UsernameInvalidCharacters)
     val passwordTooShort = errors.contains(AuthError.PasswordTooShort)
     val passwordError = passwordTooShort || errors.contains(AuthError.PasswordRequired)
     val confirmationError = errors.contains(AuthError.PasswordsDoNotMatch)
@@ -251,7 +259,12 @@ internal fun AccountAuthForm(
             label = labels.username,
             value = username,
             isPassword = false,
-            error = if (usernameError) labels.required else null,
+            error = when {
+                usernameError -> labels.required
+                usernameInvalidCharacters -> labels.usernameInvalidCharacters
+                else -> null
+            },
+            helper = if (signUp) labels.usernameInvalidCharacters else null,
             imeAction = AuthImeAction.Next,
             contentType = if (signUp) ContentType.NewUsername else ContentType.Username,
             testTag = ACCOUNT_USERNAME_TAG,
@@ -349,7 +362,9 @@ internal fun AccountAuthForm(
             enabled = !busy,
             onClick = onToggleMode,
             contentPadding = PaddingValues(horizontal = 0.dp),
-            modifier = Modifier.testTag(ACCOUNT_TOGGLE_TAG),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(ACCOUNT_TOGGLE_TAG),
         ) {
             Text(text = if (signUp) labels.alreadyHaveAccount else labels.createAnAccount)
         }

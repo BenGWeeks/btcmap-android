@@ -11,6 +11,7 @@ package org.btcmap.auth
  */
 enum class AuthError {
     UsernameRequired,
+    UsernameInvalidCharacters,
     CurrentPasswordRequired,
     PasswordRequired,
     PasswordTooShort,
@@ -27,7 +28,10 @@ object AuthValidation {
     }
 
     fun signUp(username: String, password: String, confirmation: String): List<AuthError> = buildList {
-        if (username.isBlank()) add(AuthError.UsernameRequired)
+        when {
+            username.isBlank() -> add(AuthError.UsernameRequired)
+            !username.all { it.isUsernameCharacter() } -> add(AuthError.UsernameInvalidCharacters)
+        }
         when {
             password.isEmpty() -> add(AuthError.PasswordRequired)
             password.characterCount() < MIN_PASSWORD_LENGTH -> add(AuthError.PasswordTooShort)
@@ -55,4 +59,7 @@ object AuthValidation {
     }
 
     private fun String.characterCount(): Int = count { !it.isLowSurrogate() }
+
+    private fun Char.isUsernameCharacter(): Boolean =
+        this in 'A'..'Z' || this in 'a'..'z' || this in '0'..'9' || this == '_'
 }

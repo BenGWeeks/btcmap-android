@@ -27,6 +27,28 @@ class AuthValidationTest {
     }
 
     @Test
+    fun signUp_acceptsUsernameLettersDigitsAndUnderscore() {
+        val password = "a".repeat(AuthValidation.MIN_PASSWORD_LENGTH)
+
+        Assert.assertTrue(AuthValidation.signUp("Satoshi_123", password, password).isEmpty())
+    }
+
+    @Test
+    fun signUp_rejectsInvalidUsernameCharacters() {
+        val password = "a".repeat(AuthValidation.MIN_PASSWORD_LENGTH)
+
+        for (username in listOf("satoshi-1", "satoshi.1", "satoshi 1", "satoshi!", "satoshié")) {
+            val errors = AuthValidation.signUp(username, password, password)
+
+            Assert.assertEquals(
+                username,
+                listOf(AuthError.UsernameInvalidCharacters),
+                errors,
+            )
+        }
+    }
+
+    @Test
     fun signUp_requiresMatchingConfirmation() {
         val errors = AuthValidation.signUp(
             username = "satoshi",

@@ -22,12 +22,14 @@ class AccountScreenTest {
         password = "Password",
         confirmPassword = "Confirm password",
         required = "Required",
+        usernameInvalidCharacters = "Only letters, numbers, and underscores are allowed",
         passwordTooShort = { "At least $it characters" },
         passwordsDoNotMatch = "Passwords do not match",
         signIn = "Sign in",
         createAccount = "Create account",
         alreadyHaveAccount = "I already have an account",
-        createAnAccount = "Create an account",
+        createAnAccount = "I don't have an account",
+        createAccountHeading = "Create BTC Map account",
         accountCreated = "Account created. Please sign in.",
         showPassword = "Show password",
         hidePassword = "Hide password",
@@ -86,6 +88,31 @@ class AccountScreenTest {
             onNodeWithTag(ACCOUNT_SUBMIT_TAG).performClick()
 
             onNodeWithText("Passwords do not match").assertIsDisplayed()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun signUp_validatesUsernameCharacters() {
+        runComposeUiTest {
+            setContent {
+                AccountScreen(
+                    api = testApi(),
+                    db = db,
+                    settings = settings,
+                    tokenLabel = "test",
+                    labels = labels,
+                    profile = {},
+                )
+            }
+            onNodeWithTag(ACCOUNT_TOGGLE_TAG).performClick()
+            onNodeWithTag(ACCOUNT_USERNAME_TAG).performTextInput("alice!")
+            onNodeWithTag(ACCOUNT_PASSWORD_TAG).performTextInput("password1")
+            onNodeWithTag(ACCOUNT_CONFIRM_TAG).performTextInput("password1")
+            onNodeWithTag(ACCOUNT_SUBMIT_TAG).performClick()
+
+            onNodeWithText("Only letters, numbers, and underscores are allowed")
+                .assertIsDisplayed()
         }
     }
 }
