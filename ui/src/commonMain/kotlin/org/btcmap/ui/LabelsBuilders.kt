@@ -13,7 +13,12 @@ fun areaStrings(strings: Strings, formatBytes: (Long) -> String): AreaStrings = 
     collapse = strings["collapse"],
     boostedMerchants = strings["boosted_merchants"],
     events = strings["events"],
-    howToHelp = strings["how_to_help"],
+    maintainers = strings["area_maintainers"],
+    noMaintainersTitle = strings["area_no_maintainers_title"],
+    noMaintainersBody = { areaName -> strings.format("area_no_maintainers_body", areaName) },
+    claimArea = { areaName -> strings.format("area_claim", areaName) },
+    wantToHelp = strings["area_want_to_help"],
+    seeIssues = strings["area_see_issues"],
     offlineMap = strings["offline_map"],
     offlineDownload = strings["offline_map_download"],
     offlineDownloadAgain = strings["offline_map_download_again"],
@@ -47,6 +52,33 @@ fun areaStrings(strings: Strings, formatBytes: (Long) -> String): AreaStrings = 
     offlineDialogTooLarge = { size -> strings.format("offline_map_too_large", size) },
     offlineDialogEstimateNote = strings["offline_map_estimate_note"],
     formatBytes = formatBytes,
+)
+
+/** The shared strings for the area issues screen. */
+fun areaIssuesLabels(strings: Strings): AreaIssuesLabels = AreaIssuesLabels(
+    total = { total -> strings.format("issues_d", total) },
+    howToHelp = strings["how_to_help"],
+    empty = strings["area_issues_empty"],
+    failed = strings["area_issues_failed"],
+    retry = strings["retry"],
+    issueDescription = { code -> describeIssue(strings, code) },
+)
+
+/** The shared strings for the claim-area screen. */
+fun areaClaimLabels(strings: Strings): AreaClaimLabels = AreaClaimLabels(
+    title = { areaName -> strings.format("claim_area_title", areaName) },
+    intro = { areaName -> strings.format("claim_area_intro", areaName) },
+    stepSignUpTitle = strings["claim_area_step_sign_up_title"],
+    stepSignUpBody = strings["claim_area_step_sign_up_body"],
+    signIn = strings["claim_area_sign_in"],
+    signedInAs = { username -> strings.format("claim_area_signed_in", username) },
+    stepContactTitle = strings["claim_area_step_contact_title"],
+    stepContactBody = { areaName -> strings.format("claim_area_step_contact_body", areaName) },
+    contactMatrix = strings["claim_area_contact"],
+    contactTwitter = strings["claim_area_contact_twitter"],
+    contactEmail = strings["claim_area_contact_email"],
+    stepAccessTitle = strings["claim_area_step_access_title"],
+    stepAccessBody = strings["claim_area_step_access_body"],
 )
 
 /** The place-issue description for a data-quality code. */

@@ -4,6 +4,8 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import org.btcmap.api.Api
 import org.btcmap.api.GetEventsItem
+import org.btcmap.api.PublicUser
+import org.btcmap.api.getArea
 import org.btcmap.api.getPlaceIssues
 import org.btcmap.db.Database
 import org.btcmap.db.table.area.Area
@@ -100,14 +102,19 @@ object AreaSections {
             .sortedBy { it.startsAt }
     }
 
-    /** The area's place issues from the API, capped, with the true total. */
+    /** The area's current maintainers, read from the single-area endpoint. */
+    suspend fun maintainers(api: Api, areaId: Long): List<PublicUser> =
+        api.getArea(areaId.toString()).maintainers
+
+    /** One page of the area's place issues, with the true total. */
     suspend fun placeIssues(
         api: Api,
         db: Database,
         areaId: Long,
         limit: Long = PLACE_ISSUES_LIMIT,
+        offset: Long = 0,
     ): AreaIssues {
-        val response = api.getPlaceIssues(areaId, limit)
+        val response = api.getPlaceIssues(areaId, limit, offset)
         val places = db.place.selectByOsmIds(
             response.requestedIssues.map { "${it.elementOsmType}:${it.elementOsmId}" }.toSet(),
         )
@@ -150,6 +157,14 @@ fun descriptionParagraphs(description: String?): List<String> {
         ?.filter { it.isNotEmpty() }
         .orEmpty()
 }
+
+/**
+ * Whether an area's website row is useful. Countries and cities link to their
+ * generated btcmap.org pages, which add nothing to the screen, so those types
+ * hide the row.
+ */
+fun shouldShowWebsite(areaType: String): Boolean =
+    areaType != "country" && areaType != "city"
 
 /** The website URL as it is shown next to its icon. */
 fun websiteDisplayText(websiteUrl: String): String {

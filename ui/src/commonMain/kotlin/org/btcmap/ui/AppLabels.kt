@@ -71,6 +71,12 @@ data class AppLabels(
     /** The strings of the sheet a tapped basemap POI opens (see `PoiSheet`). */
     val poiSheet: PoiSheetLabels,
     val area: AreaStrings,
+    /** The claim-area screen's title and body strings. */
+    val areaClaimTitle: (areaName: String) -> String,
+    val areaClaim: AreaClaimLabels,
+    /** The area issues screen's title and body strings. */
+    val areaIssuesTitle: (areaName: String) -> String,
+    val areaIssues: AreaIssuesLabels,
     /** The current map style's display name, for the offline download dialog. */
     val offlineStyleName: String,
     /** The area screen's save action. */

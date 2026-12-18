@@ -121,6 +121,21 @@ sealed interface AppRoute {
         val urlAlias: String? = null,
     ) : AppRoute
 
+    /**
+     * How to claim an area without maintainers: create an account and ask the
+     * team for area manager access (see `AreaClaimScreen`).
+     */
+    data class AreaClaim(
+        val areaId: Long,
+        val areaName: String,
+    ) : AppRoute
+
+    /** The full list of an area's place issues (see `AreaIssuesScreen`). */
+    data class AreaIssues(
+        val areaId: Long,
+        val areaName: String,
+    ) : AppRoute
+
     /** The settings list (see `SettingsPage`). */
     data object Settings : AppRoute
 
@@ -205,6 +220,8 @@ fun AppRoute.key(): String = when (this) {
     is AppRoute.ImageStats -> "image-stats"
     is AppRoute.Feed -> "feed"
     is AppRoute.Area -> "area"
+    is AppRoute.AreaClaim -> "area-claim"
+    is AppRoute.AreaIssues -> "area-issues"
     is AppRoute.Settings -> "settings"
     is AppRoute.ManageUsers -> "manage-users"
     is AppRoute.UserAdmin -> "user-admin"

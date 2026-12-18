@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Add a third column with a square area map preview to the area screen on extra-wide windows (1200dp and wider), when a map is available, widening the body to 1440dp; the map sits on the left beside the overview and sections columns, while narrower windows keep the two-pane or single-column layout
+
+- Replace the area screen's inline issue list with a summary panel showing the total issue count and a "See issues" action; the panel (or its button) opens a dedicated "Issues in <area>" screen that loads every page of place issues, shows the count and a "How to help" link, and opens each issue's OpenStreetMap editor on tap
+
+- Offer X (`@btcmap`) and email (`support@btcmap.org`) contact options beside the Matrix Space on the claim-area screen, for people without a Matrix account; the step copy names all three channels, the access step promises area manager access and onboarding instructions, and the buttons wrap on narrow windows
+
+- Show the signed-in account's display name when set in the claim-area screen's "Signed in as" pill, falling back to the username; centralize that display-name-or-username rule in the shared `preferredUserName` helper used by the API, database and UI user models
+
+- Give each event row on the area screen the same type-specific glyph as the main map (meetup, conference, or the universal event fallback)
+
+- Hide the website row on country and city area screens, since those links point at generated btcmap.org pages that add nothing to the screen; the desktop host now follows the same rule as the shared root
+
+- Adapt the area screen to large windows and show its maintainers: on the Material 3 expanded size class (from 840 dp) the body grows to 1000 dp and splits into two panes, with the round area icon in the top-left corner beside the description and website — centred between the window edge and the description text — followed by the maintainers and offline panel on the left and events, boosted merchants and issues on the right; current area maintainers are fetched from the single-area endpoint and listed by preferred name, with an "I want to help" button below the list, and an area with none shows a "No maintainers yet" call-to-action panel leading to a new "Claim <area>" screen with the area's icon above a centred title and subtitle, explaining how to sign up, contact the BTC Map team in the Matrix room with the username, and receive area manager access — wired through the shared root (Android and web) and the desktop host
+
 - Upgrade to Kotlin 2.5.0 and MapLibre Compose 0.22.0: shared maps now render through the new Rust engine (`mln-rs`) on Android, desktop and web, which replaces MapLibre Native and GL JS with one engine and brings globe, terrain, plugins and updated style APIs; the app migrates to builder-based layers, `GestureOptions`, focus-based camera framing, location puck plugin registration and the new per-platform desktop runtime artifacts
 
 - Fix missing images on the web app in Firefox: image requests carried the app's custom User-Agent header, which triggered a CORS preflight the static image host rejected, so area header images (and other Coil images) stayed blank; the web image loader now uses a client without that header

@@ -48,5 +48,7 @@ class AppRouteUrlTest {
     fun screensWithoutAnAddressUseTheRootPath() {
         assertEquals("/", AppRoute.Settings.urlPath())
         assertEquals("/", AppRoute.UserProfile.urlPath())
+        assertEquals("/", AppRoute.AreaClaim(7L, "Grand Paris").urlPath())
+        assertEquals("/", AppRoute.AreaIssues(7L, "Grand Paris").urlPath())
     }
 }

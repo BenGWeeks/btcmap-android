@@ -4,6 +4,7 @@ import io.ktor.http.HttpMethod
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import org.btcmap.util.toJsonArray
 import org.btcmap.util.toJsonObject
@@ -20,6 +21,8 @@ data class GetAreaItem(
     val websiteUrl: String,
     val description: String?,
     val verifiedAt: String? = null,
+    /** Current area maintainers, as the single-area endpoint reports them. */
+    val maintainers: List<PublicUser> = emptyList(),
 )
 
 /**
@@ -90,6 +93,9 @@ suspend fun Api.getArea(
             websiteUrl = parsed.string("website_url"),
             description = parsed.nonBlankStringOrNull("description"),
             verifiedAt = parsed.nonBlankStringOrNull("verified_at"),
+            maintainers = parsed.arrayOrNull("maintainers")
+                ?.map { it.jsonObject.toPublicUser() }
+                .orEmpty(),
         )
     }
 }

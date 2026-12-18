@@ -1,6 +1,7 @@
 package org.btcmap.db.table.user
 
 import kotlinx.serialization.Serializable
+import org.btcmap.util.preferredUserName
 
 @Serializable
 data class User(
@@ -20,4 +21,4 @@ data class User(
 
 /** The name to show for this user: the display name when set, else the username. */
 val User.preferredName: String
-    get() = displayName?.takeIf { it.isNotBlank() } ?: name
+    get() = preferredUserName(name, displayName)

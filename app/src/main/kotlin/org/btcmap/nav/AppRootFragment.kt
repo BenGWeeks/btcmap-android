@@ -309,6 +309,16 @@ private fun AppRoute.toArgs(): Bundle = Bundle().apply {
             putString(ARG_AREA_ALIAS, urlAlias)
         }
 
+        is AppRoute.AreaClaim -> {
+            putLong(ARG_AREA_ID, areaId)
+            putString(ARG_AREA_NAME, areaName)
+        }
+
+        is AppRoute.AreaIssues -> {
+            putLong(ARG_AREA_ID, areaId)
+            putString(ARG_AREA_NAME, areaName)
+        }
+
         is AppRoute.AreaAdmin -> putLong(ARG_AREA_ID, areaId)
 
         is AppRoute.Place -> putLong(ARG_PLACE_ID, placeId)
@@ -406,6 +416,14 @@ private fun routeFromArgs(args: Bundle?): AppRoute = when (args?.getString(ARG_K
         areaId = args.getLong(ARG_AREA_ID),
         areaName = args.getString(ARG_AREA_NAME),
         urlAlias = args.getString(ARG_AREA_ALIAS),
+    )
+    "area-claim" -> AppRoute.AreaClaim(
+        areaId = args.getLong(ARG_AREA_ID),
+        areaName = args.getString(ARG_AREA_NAME).orEmpty(),
+    )
+    "area-issues" -> AppRoute.AreaIssues(
+        areaId = args.getLong(ARG_AREA_ID),
+        areaName = args.getString(ARG_AREA_NAME).orEmpty(),
     )
     "area-admin" -> AppRoute.AreaAdmin(areaId = args.getLong(ARG_AREA_ID))
 

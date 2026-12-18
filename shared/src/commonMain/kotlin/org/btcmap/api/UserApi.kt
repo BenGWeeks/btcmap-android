@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
+import org.btcmap.util.preferredUserName
 import org.btcmap.util.rethrowIfCancellation
 import org.btcmap.util.toJsonArray
 import org.btcmap.util.toJsonObject
@@ -47,15 +48,15 @@ data class UserSearchResult(
 
 /** The name to show for this user: the display name when set, else the username. */
 val User.preferredName: String
-    get() = displayName?.takeIf { it.isNotBlank() } ?: name
+    get() = preferredUserName(name, displayName)
 
 /** The name to show for this user: the display name when set, else the username. */
 val PublicUser.preferredName: String
-    get() = displayName?.takeIf { it.isNotBlank() } ?: name
+    get() = preferredUserName(name, displayName)
 
 /** The name to show for this user: the display name when set, else the username. */
 val UserSearchResult.preferredName: String
-    get() = displayName?.takeIf { it.isNotBlank() } ?: name
+    get() = preferredUserName(name, displayName)
 
 data class CreateTokenResponse(
     val token: String,
@@ -101,14 +102,7 @@ suspend fun Api.getPublicUser(id: Long): PublicUser {
 
     val requestUrl = buildUrl("v4", "users", "$id")
     val user = try {
-        call(HttpMethod.Get, requestUrl) { body ->
-            val parsed = body.toJsonObject()
-            PublicUser(
-                id = parsed.long("id"),
-                name = parsed.string("name"),
-                displayName = parsed.stringOrNull("display_name"),
-            )
-        }
+        call(HttpMethod.Get, requestUrl) { body -> body.toJsonObject().toPublicUser() }
     } catch (e: ApiException) {
         if (e.code == 404) {
             writePublicUserCache(
@@ -126,6 +120,13 @@ suspend fun Api.getPublicUser(id: Long): PublicUser {
     writePublicUserCache(base, id, PublicUserCacheEntry.Found(user))
     return user
 }
+
+/** Parses the public user shape shared by user lookups and area maintainers. */
+internal fun JsonObject.toPublicUser(): PublicUser = PublicUser(
+    id = long("id"),
+    name = string("name"),
+    displayName = stringOrNull("display_name"),
+)
 
 /**
  * Resolves the name to show for [userId], preferring the account's display name

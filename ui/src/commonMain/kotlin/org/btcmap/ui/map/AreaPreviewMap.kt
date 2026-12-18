@@ -45,7 +45,8 @@ private val AREA_PREVIEW_FIT_PADDING = 16.dp
  * attribution.
  *
  * [borderColor] is the user's marker background colour, used for both the
- * polygon's outline and its half-opaque fill.
+ * polygon's outline and its half-opaque fill. Set [showPolygon] to false to
+ * frame the area on a plain basemap without drawing its boundary.
  */
 @Composable
 fun AreaPreviewMap(
@@ -54,6 +55,7 @@ fun AreaPreviewMap(
     styleJson: String?,
     borderColor: Color,
     modifier: Modifier = Modifier,
+    showPolygon: Boolean = true,
 ) {
     val bounds = area.cachedBounds()
     val geoJson = remember(area) { area.toRenderGeoJson() }
@@ -65,23 +67,25 @@ fun AreaPreviewMap(
             zoom = AREA_PREVIEW_ZOOM,
         ),
     ) {
-        val source = rememberGeoJsonSource(data = GeoJsonData.JsonString(geoJson))
-        FillLayer(
-            id = AREA_PREVIEW_FILL_LAYER_ID,
-            source = source,
-        ) {
-            color = const(borderColor)
-            // The translucency must live on the layer's own `opacity`: a `Color`
-            // alpha inside `const(...)` is dropped and the fill renders fully
-            // transparent.
-            opacity = const(AREA_PREVIEW_FILL_OPACITY)
-        }
-        LineLayer(
-            id = AREA_PREVIEW_LINE_LAYER_ID,
-            source = source,
-        ) {
-            color = const(borderColor)
-            width = const(3.dp)
+        if (showPolygon) {
+            val source = rememberGeoJsonSource(data = GeoJsonData.JsonString(geoJson))
+            FillLayer(
+                id = AREA_PREVIEW_FILL_LAYER_ID,
+                source = source,
+            ) {
+                color = const(borderColor)
+                // The translucency must live on the layer's own `opacity`: a `Color`
+                // alpha inside `const(...)` is dropped and the fill renders fully
+                // transparent.
+                opacity = const(AREA_PREVIEW_FILL_OPACITY)
+            }
+            LineLayer(
+                id = AREA_PREVIEW_LINE_LAYER_ID,
+                source = source,
+            ) {
+                color = const(borderColor)
+                width = const(3.dp)
+            }
         }
     }
 

@@ -23,9 +23,10 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.btcmap.api.GetEventsItem
+import org.btcmap.api.PublicUser
 import org.btcmap.area.AreaIssues
 import org.btcmap.area.AreaSections
-import org.btcmap.area.osmEditUrl
+import org.btcmap.area.shouldShowWebsite
 import org.btcmap.area.websiteDisplayText
 import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.place.Place
@@ -38,9 +39,7 @@ import org.btcmap.saved.SavedItems
 import org.btcmap.util.rethrowIfCancellation
 import org.btcmap.settings.authorized
 import org.btcmap.settings.mapStyle
-import org.btcmap.ui.map.CITY_AREA_TYPE
-
-private const val JOIN_US_URL = "https://btcmap.org/join-us"
+import org.btcmap.ui.map.AreaPreviewMap
 
 /**
  * The area route: the shared [AreaScreen] body under the standard top bar, with
@@ -61,6 +60,8 @@ internal fun AreaRoute(
     onOpenEvent: (GetEventsItem) -> Unit,
     onShowAuth: () -> Unit,
     onEditArea: (Long) -> Unit,
+    onClaimArea: () -> Unit,
+    onOpenIssues: () -> Unit,
     authReload: Int = 0,
 ) {
     val scope = rememberCoroutineScope()
@@ -69,6 +70,7 @@ internal fun AreaRoute(
     var boostedMerchants by remember { mutableStateOf(emptyList<Place>()) }
     var events by remember { mutableStateOf(emptyList<GetEventsItem>()) }
     var issues by remember { mutableStateOf<AreaIssues?>(null) }
+    var maintainers by remember { mutableStateOf<List<PublicUser>?>(null) }
     var saved by remember { mutableStateOf(false) }
     var packed by remember { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember { mutableStateOf(false) }
@@ -86,7 +88,10 @@ internal fun AreaRoute(
         boostedMerchants = loadSection { AreaSections.boostedMerchants(services.db, loaded) }
             ?: emptyList()
         events = loadSection { AreaSections.events(services.db, loaded) } ?: emptyList()
-        issues = loadSection { AreaSections.placeIssues(services.api, services.db, loaded.id) }
+        issues = loadSection {
+            AreaSections.placeIssues(services.api, services.db, loaded.id, limit = 1L)
+        }
+        maintainers = loadSection { AreaSections.maintainers(services.api, loaded.id) }
     }
 
     LaunchedEffect(route.areaId) {
@@ -120,9 +125,22 @@ internal fun AreaRoute(
     // changes the map style uses that style's hosted URL, and a pack from an
     // earlier style is reported as a mismatch.
     val offlineStyleUrl = services.offlineStyleUrlFor(services.settings.mapStyle)
-    // A city's website is its generated btcmap.org page, which adds nothing to
-    // the screen, so the row is hidden for cities only.
-    val showWebsite = loaded.type != CITY_AREA_TYPE
+    val showWebsite = shouldShowWebsite(loaded.type)
+    val mapStyle = services.rememberMapStyle()
+    val mapPreview: (@Composable (Modifier) -> Unit)? = if (bounds != null) {
+        { mapModifier ->
+            AreaPreviewMap(
+                area = loaded,
+                styleUrl = mapStyle.url,
+                styleJson = mapStyle.json,
+                borderColor = markerPalette(services.settings).markerBackground,
+                modifier = mapModifier,
+                showPolygon = false,
+            )
+        }
+    } else {
+        null
+    }
 
     ScreenPage(
         title = name,
@@ -176,6 +194,7 @@ internal fun AreaRoute(
         },
     ) {
         AreaScreen(
+            areaName = name,
             description = loaded.getLocalizedDescription(),
             websiteText = if (showWebsite) websiteDisplayText(loaded.websiteUrl) else null,
             onOpenWebsite = if (showWebsite && loaded.websiteUrl.isNotBlank()) {
@@ -193,11 +212,12 @@ internal fun AreaRoute(
             strings = labels.area,
             onOpenPlace = platform::openPlace,
             onOpenEvent = onOpenEvent,
-            onOpenIssue = { issue -> platform.openUrl(issue.osmEditUrl()) },
-            onJoinUs = { platform.openUrl(JOIN_US_URL) },
+            onOpenIssues = onOpenIssues,
             onDownload = { showOfflineDialog = true },
             onDelete = { showDeleteConfirm = true },
-            headerImageUrl = loaded.iconWide ?: loaded.icon,
+            maintainers = maintainers,
+            onClaimArea = onClaimArea,
+            iconUrl = loaded.icon ?: loaded.iconWide,
             offlineDialog = if (showOfflineDialog && bounds != null) {
                 AreaOfflineDialog(
                     areaName = name,
@@ -221,6 +241,7 @@ internal fun AreaRoute(
                 }
             },
             boostedMarkerColor = markerPalette(services.settings).boostedMarkerBackground,
+            map = mapPreview,
             modifier = Modifier.verticalScroll(rememberScrollState()),
         )
     }

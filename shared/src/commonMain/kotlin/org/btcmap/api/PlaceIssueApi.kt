@@ -16,10 +16,15 @@ data class GetPlaceIssuesResponse(
     val requestedIssues: List<GetPlaceIssuesItem>,
 )
 
-suspend fun Api.getPlaceIssues(areaId: Long, limit: Long = 50): GetPlaceIssuesResponse {
+suspend fun Api.getPlaceIssues(
+    areaId: Long,
+    limit: Long = 50,
+    offset: Long = 0,
+): GetPlaceIssuesResponse {
     val url = buildUrl("v4", "place-issues") {
         parameters.append("area_id", areaId.toString())
         parameters.append("limit", limit.toString())
+        parameters.append("offset", offset.toString())
     }
 
     return call(HttpMethod.Get, url) { it.toGetPlaceIssuesResponse() }

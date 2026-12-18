@@ -80,6 +80,7 @@ import org.btcmap.api.setEventStatus
 import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.getPlaceImages
+import org.btcmap.api.PublicUser
 import org.btcmap.api.getPublicUser
 import org.btcmap.api.preferredName
 import org.btcmap.api.preferredPublicUserName
@@ -263,6 +264,11 @@ import org.btcmap.ui.SettingsPageLabels
 import org.btcmap.ui.StatsScreen
 import org.btcmap.ui.UserProfileLabels
 import org.btcmap.ui.AreaAdminPage
+import org.btcmap.ui.AreaClaimScreen
+import org.btcmap.ui.AreaIssuesScreen
+import org.btcmap.ui.AREA_CLAIM_CONTACT_URL
+import org.btcmap.ui.AREA_CLAIM_EMAIL_ADDRESS
+import org.btcmap.ui.AREA_CLAIM_TWITTER_URL
 import org.btcmap.ui.AreaEditAction
 import org.btcmap.ui.AreaScreen
 import org.btcmap.ui.AreaOfflineDialog
@@ -294,9 +300,11 @@ import org.btcmap.api.toEvent
 import org.btcmap.area.AreaIssues
 import org.btcmap.area.AreaSections
 import org.btcmap.area.osmEditUrl
+import org.btcmap.area.shouldShowWebsite
 import org.btcmap.area.websiteDisplayText
 import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.user.preferredName
 import org.btcmap.event.withoutEventWebsitePlaceholder
 import org.btcmap.db.table.place.Place
 import org.btcmap.db.table.place.toMarker
@@ -585,6 +593,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                     // returns to the stack entry below it, so the area that listed
                     // it and the map both return correctly.
                     var selectedAreaId by remember { mutableStateOf<Long?>(null) }
+                    var claimAreaName by remember { mutableStateOf("") }
+                    var issuesAreaName by remember { mutableStateOf("") }
                     var selectedEvent by remember { mutableStateOf<Event?>(null) }
                     // The user record the manage-users search opened. Carried in
                     // state because the search result is not reloadable by id.
@@ -1764,6 +1774,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     api = api,
                                     settings = settings,
                                     offlinePacks = offlinePacks,
+                                    mapStyleJson = styleJson,
                                     boostedMarkerColor = markerPalette(settings).boostedMarkerBackground,
                                     onBack = { nav.pop() },
                                     onOpenPlace = { placeId ->
@@ -1775,6 +1786,70 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                         nav.push(Route.Event)
                                     },
                                     onEdit = { nav.push(Route.AreaAdmin) },
+                                    onClaimArea = { areaName ->
+                                        claimAreaName = areaName
+                                        nav.push(Route.AreaClaim)
+                                    },
+                                    onOpenIssues = { areaName ->
+                                        issuesAreaName = areaName
+                                        nav.push(Route.AreaIssues)
+                                    },
+                                )
+                            }
+                        }
+
+                        Route.AreaClaim -> ScreenPage(
+                            title = LABELS.areaClaimTitle(claimAreaName),
+                            onBack = { nav.pop() },
+                            backContentDescription = LABELS.back,
+                        ) {
+                            var signedInName by remember { mutableStateOf<String?>(null) }
+                            var areaIconUrl by remember { mutableStateOf<String?>(null) }
+                            LaunchedEffect(Unit) {
+                                val area = withContext(ioDispatcher) {
+                                    selectedAreaId?.let { db.area.selectById(it) }
+                                }
+                                areaIconUrl = area?.icon ?: area?.iconWide
+                                signedInName = withContext(ioDispatcher) {
+                                    db.user.select()?.preferredName
+                                }
+                            }
+                            AreaClaimScreen(
+                                areaName = claimAreaName,
+                                signedInName = signedInName,
+                                labels = LABELS.areaClaim,
+                                onSignIn = { nav.push(Route.Account) },
+                                onMatrix = { openUrl(AREA_CLAIM_CONTACT_URL) },
+                                onTwitter = { openUrl(AREA_CLAIM_TWITTER_URL) },
+                                onEmail = { openUrl("mailto:$AREA_CLAIM_EMAIL_ADDRESS") },
+                                iconUrl = areaIconUrl,
+                            )
+                        }
+
+                        Route.AreaIssues -> ScreenPage(
+                            title = LABELS.areaIssuesTitle(issuesAreaName),
+                            onBack = { nav.pop() },
+                            backContentDescription = LABELS.back,
+                        ) {
+                            val areaId = selectedAreaId
+                            if (areaId == null) {
+                                LaunchedEffect(Unit) { nav.pop() }
+                            } else {
+                                AreaIssuesScreen(
+                                    labels = LABELS.areaIssues,
+                                    load = { offset, limit ->
+                                        withContext(ioDispatcher) {
+                                            AreaSections.placeIssues(
+                                                api = api,
+                                                db = db,
+                                                areaId = areaId,
+                                                limit = limit,
+                                                offset = offset,
+                                            )
+                                        }
+                                    },
+                                    onOpenIssue = { issue -> openUrl(issue.osmEditUrl()) },
+                                    onJoinUs = { openUrl(JOIN_US_URL) },
                                 )
                             }
                         }
@@ -2461,17 +2536,21 @@ private fun DesktopAreaScreen(
     api: Api,
     settings: Settings,
     offlinePacks: OfflinePacks,
+    mapStyleJson: String?,
     boostedMarkerColor: Color,
     onBack: () -> Unit,
     onOpenPlace: (Long) -> Unit,
     onOpenEvent: (Event) -> Unit,
     onEdit: () -> Unit,
+    onClaimArea: (String) -> Unit,
+    onOpenIssues: (String) -> Unit,
 ) {
     var area by remember(areaId) { mutableStateOf<Area?>(null) }
     var missing by remember(areaId) { mutableStateOf(false) }
     var boostedMerchants by remember(areaId) { mutableStateOf(emptyList<Place>()) }
     var events by remember(areaId) { mutableStateOf(emptyList<GetEventsItem>()) }
     var issues by remember(areaId) { mutableStateOf<AreaIssues?>(null) }
+    var maintainers by remember(areaId) { mutableStateOf<List<PublicUser>?>(null) }
     var packed by remember(areaId) { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember(areaId) { mutableStateOf(false) }
     var showDeleteConfirm by remember(areaId) { mutableStateOf(false) }
@@ -2489,7 +2568,8 @@ private fun DesktopAreaScreen(
         area = loaded
         boostedMerchants = loadSection { AreaSections.boostedMerchants(db, loaded) } ?: emptyList()
         events = loadSection { AreaSections.events(db, loaded) } ?: emptyList()
-        issues = loadSection { AreaSections.placeIssues(api, db, areaId) }
+        issues = loadSection { AreaSections.placeIssues(api, db, areaId, limit = 1L) }
+        maintainers = loadSection { AreaSections.maintainers(api, areaId) }
     }
 
     // The offline pack state for this area, tracked in the app-scoped manager so
@@ -2540,12 +2620,15 @@ private fun DesktopAreaScreen(
         val loaded = area
         when {
             loaded != null -> AreaScreen(
-                headerImageUrl = loaded.iconWide ?: loaded.icon,
+                areaName = loaded.getLocalizedName(),
+                iconUrl = loaded.icon ?: loaded.iconWide,
                 description = loaded.getLocalizedDescription(),
-                websiteText = loaded.websiteUrl.takeIf { it.isNotBlank() }?.let(::websiteDisplayText),
-                onOpenWebsite = loaded.websiteUrl.takeIf { it.isNotBlank() }?.let { url ->
-                    { openUrl(url) }
-                },
+                websiteText = loaded.websiteUrl
+                    .takeIf { shouldShowWebsite(loaded.type) && it.isNotBlank() }
+                    ?.let(::websiteDisplayText),
+                onOpenWebsite = loaded.websiteUrl
+                    .takeIf { shouldShowWebsite(loaded.type) && it.isNotBlank() }
+                    ?.let { url -> { openUrl(url) } },
                 boostedMerchants = boostedMerchants,
                 events = events,
                 issues = issues,
@@ -2556,11 +2639,26 @@ private fun DesktopAreaScreen(
                 strings = DESKTOP_AREA_STRINGS,
                 onOpenPlace = onOpenPlace,
                 onOpenEvent = { onOpenEvent(it.toEvent()) },
-                onOpenIssue = { openUrl(it.osmEditUrl()) },
-                onJoinUs = { openUrl(JOIN_US_URL) },
+                onOpenIssues = { onOpenIssues(loaded.getLocalizedName()) },
                 onDownload = { showOfflineDialog = true },
                 onDelete = { showDeleteConfirm = true },
+                maintainers = maintainers,
+                onClaimArea = { onClaimArea(loaded.getLocalizedName()) },
                 boostedMarkerColor = boostedMarkerColor,
+                map = if (loaded.offlineBounds() != null) {
+                    { mapModifier ->
+                        AreaPreviewMap(
+                            area = loaded,
+                            styleUrl = HOSTED_STYLE_URL,
+                            styleJson = mapStyleJson,
+                            borderColor = markerPalette(settings).markerBackground,
+                            modifier = mapModifier,
+                            showPolygon = false,
+                        )
+                    }
+                } else {
+                    null
+                },
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 offlineDialog = if (showOfflineDialog && bounds != null) {
                     AreaOfflineDialog(
@@ -2627,7 +2725,7 @@ private fun DesktopAreaScreen(
 private const val JOIN_US_URL = "https://btcmap.org/join-us"
 
 /** The desktop app's full-window pages. */
-private enum class Route { Map, Area, AreaAdmin, Place, Event, EditEvent, Feed, Settings, Colors, DbStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
+private enum class Route { Map, Area, AreaClaim, AreaIssues, AreaAdmin, Place, Event, EditEvent, Feed, Settings, Colors, DbStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
 
 /**
  * What the add-event screen opens with. From the map it is just the centre; from

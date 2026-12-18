@@ -16,6 +16,7 @@ class PlaceIssueApiTest : ApiTestBase() {
         Assert.assertEquals("/v4/place-issues", request.url.encodedPath)
         Assert.assertEquals("120", request.url.queryParameter("area_id"))
         Assert.assertEquals("50", request.url.queryParameter("limit"))
+        Assert.assertEquals("0", request.url.queryParameter("offset"))
 
         Assert.assertEquals(5, response.totalIssues)
         Assert.assertEquals(2, response.requestedIssues.size)
@@ -38,6 +39,17 @@ class PlaceIssueApiTest : ApiTestBase() {
 
         Assert.assertEquals(0, response.totalIssues)
         Assert.assertTrue(response.requestedIssues.isEmpty())
+    }
+
+    @Test
+    fun getPlaceIssues_sendsPaginationOffset() = runTest {
+        enqueueJson("""{"total_issues": 5, "requested_issues": []}""")
+
+        api().getPlaceIssues(areaId = 120, limit = 2, offset = 3)
+
+        val request = takeRequest()
+        Assert.assertEquals("2", request.url.queryParameter("limit"))
+        Assert.assertEquals("3", request.url.queryParameter("offset"))
     }
 
     private companion object {

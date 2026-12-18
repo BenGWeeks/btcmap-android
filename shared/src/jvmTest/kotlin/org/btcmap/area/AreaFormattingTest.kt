@@ -48,6 +48,13 @@ class AreaFormattingTest {
     }
 
     @Test
+    fun shouldShowWebsite_hidesGeneratedCountryAndCityPages() {
+        Assert.assertFalse(shouldShowWebsite("country"))
+        Assert.assertFalse(shouldShowWebsite("city"))
+        Assert.assertTrue(shouldShowWebsite("community"))
+    }
+
+    @Test
     fun websiteDisplayText_stripsSchemeAndTrailingSlash() {
         Assert.assertEquals(
             "btcmap.org/community/grand-paris",

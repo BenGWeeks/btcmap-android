@@ -20,7 +20,11 @@ class AreaApiTest : ApiTestBase() {
                 "icon": "https://static/icon.png",
                 "icon_wide": "https://static/wide.png",
                 "website_url": "https://btcmap.org/community/grand-paris",
-                "description": "Greater Paris"
+                "description": "Greater Paris",
+                "maintainers": [
+                    {"id": 42, "name": "satoshi", "display_name": "Satoshi"},
+                    {"id": 43, "name": "nati", "display_name": null}
+                ]
             }
             """.trimIndent()
         )
@@ -33,6 +37,13 @@ class AreaApiTest : ApiTestBase() {
         Assert.assertEquals("https://static/icon.png", area.icon)
         Assert.assertEquals("https://static/wide.png", area.iconWide)
         Assert.assertEquals("Greater Paris", area.description)
+        Assert.assertEquals(
+            listOf(
+                PublicUser(id = 42, name = "satoshi", displayName = "Satoshi"),
+                PublicUser(id = 43, name = "nati", displayName = null),
+            ),
+            area.maintainers,
+        )
     }
 
     @Test
@@ -57,6 +68,7 @@ class AreaApiTest : ApiTestBase() {
         Assert.assertNull(area.icon)
         Assert.assertNull(area.iconWide)
         Assert.assertNull(area.description)
+        Assert.assertEquals(emptyList<PublicUser>(), area.maintainers)
     }
 
     @Test

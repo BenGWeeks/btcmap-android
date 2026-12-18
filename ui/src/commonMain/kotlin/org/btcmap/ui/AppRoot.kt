@@ -499,7 +499,41 @@ fun AppRoot(
                 onOpenEvent = { event -> nav.push(AppRoute.EventDetails(event.toEvent())) },
                 onShowAuth = { showAuth = true },
                 onEditArea = { areaId -> nav.push(AppRoute.AreaAdmin(areaId)) },
+                onClaimArea = {
+                    nav.push(
+                        AppRoute.AreaClaim(
+                            areaId = route.areaId,
+                            areaName = route.areaName ?: route.areaId.toString(),
+                        ),
+                    )
+                },
+                onOpenIssues = {
+                    nav.push(
+                        AppRoute.AreaIssues(
+                            areaId = route.areaId,
+                            areaName = route.areaName ?: route.areaId.toString(),
+                        ),
+                    )
+                },
                 authReload = authReload,
+            )
+
+            is AppRoute.AreaClaim -> AreaClaimRoute(
+                services = services,
+                platform = platform,
+                labels = labels,
+                route = route,
+                authReload = authReload,
+                onBack = back,
+                onShowAuth = { showAuth = true },
+            )
+
+            is AppRoute.AreaIssues -> AreaIssuesRoute(
+                services = services,
+                platform = platform,
+                labels = labels,
+                route = route,
+                onBack = back,
             )
 
             AppRoute.Settings -> ScreenPage(

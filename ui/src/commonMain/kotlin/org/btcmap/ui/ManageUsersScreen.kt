@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.btcmap.api.UserSearchResult
+import org.btcmap.util.preferredUserName
 import org.btcmap.util.rethrowIfCancellation
 
 /** The test tag of the manage-users search field. */
@@ -70,7 +71,7 @@ data class ManageUserUi(
 
 /** The name to show for this user: the display name when set, else the username. */
 val ManageUserUi.preferredName: String
-    get() = displayName?.takeIf { it.isNotBlank() } ?: name
+    get() = preferredUserName(name, displayName)
 
 /** The row/record model for a user the API returned. */
 fun UserSearchResult.toManageUserUi(): ManageUserUi = ManageUserUi(

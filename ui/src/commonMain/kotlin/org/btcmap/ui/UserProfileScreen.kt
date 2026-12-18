@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.btcmap.util.preferredUserName
 
 /** The already-resolved strings [UserProfileScreen] renders. */
 data class UserProfileLabels(
@@ -182,7 +183,7 @@ private fun ProfileHeader(
     onAvatarAvailability: (Boolean) -> Unit,
 ) {
     val displayName = state.displayName?.takeIf { it.isNotBlank() }
-    val primaryName = displayName ?: state.username
+    val primaryName = preferredUserName(state.username, state.displayName)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

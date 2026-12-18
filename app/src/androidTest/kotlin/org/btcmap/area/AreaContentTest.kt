@@ -18,6 +18,7 @@ import org.btcmap.ui.AREA_DESCRIPTION_TAG
 import org.btcmap.ui.AREA_EVENTS_TITLE_TAG
 import org.btcmap.ui.AREA_EVENT_CARD_TAG
 import org.btcmap.ui.AREA_HEADER_TAG
+import org.btcmap.ui.AREA_ISSUES_PANEL_TAG
 import org.btcmap.ui.AREA_ISSUES_TITLE_TAG
 import org.btcmap.ui.AREA_ISSUE_CARD_TAG
 import org.btcmap.ui.AREA_READ_MORE_TAG
@@ -150,10 +151,10 @@ class AreaContentTest : AreaScreenTest() {
     }
 
     @Test
-    fun placeIssues_renderCardsAndTruncatedCount() = runBlocking<Unit> {
+    fun placeIssues_showSummaryAndOpenIssuesScreen() = runBlocking<Unit> {
         apiRule.server.dispatcher = areaDispatcher(
             issuesBody = issuesJson(
-                total = 5,
+                total = 2,
                 issueJson("node", 987654321, "Bitcoin ATM", "missing_icon"),
                 issueJson("way", 456789123, "Satoshi's Pub", "outdated"),
             ),
@@ -162,10 +163,15 @@ class AreaContentTest : AreaScreenTest() {
         databaseRule.db.place.insert(listOf(place(osmId = "node:987654321", icon = "local_atm")))
 
         withArea { _, area ->
+            composeTestRule.waitUntil(8_000) { hasTag(AREA_ISSUES_PANEL_TAG) }
+
+            composeTestRule.onNodeWithTag(AREA_ISSUES_TITLE_TAG, useUnmergedTree = true)
+                .assertTextContains("Issues (2)")
+            composeTestRule.onNodeWithTag(AREA_ISSUE_CARD_TAG).assertDoesNotExist()
+
+            composeTestRule.onNodeWithText(Strings.current()["area_see_issues"]).performClick()
             composeTestRule.waitUntil(8_000) { issueCount() == 2 }
 
-            composeTestRule.onNodeWithTag(AREA_ISSUES_TITLE_TAG)
-                .assertTextContains("Issues (2 of 5)")
             issueCards()[0].assertTextContains("Bitcoin ATM")
             issueCards()[0].assertTextContains("Missing icon")
             issueCards()[1].assertTextContains("Outdated, needs verification")
@@ -173,7 +179,7 @@ class AreaContentTest : AreaScreenTest() {
     }
 
     @Test
-    fun placeIssues_fullCountHasNoTruncationSuffix() = runBlocking<Unit> {
+    fun placeIssues_singleIssueShowsCountOne() = runBlocking<Unit> {
         apiRule.server.dispatcher = areaDispatcher(
             issuesBody = issuesJson(
                 total = 1,
@@ -183,11 +189,10 @@ class AreaContentTest : AreaScreenTest() {
         databaseRule.db.area.insert(listOf(area()))
 
         withArea { _, area ->
-            composeTestRule.waitUntil(8_000) { issueCount() == 1 }
+            composeTestRule.waitUntil(8_000) { hasTag(AREA_ISSUES_PANEL_TAG) }
 
-            composeTestRule.onNodeWithTag(AREA_ISSUES_TITLE_TAG)
+            composeTestRule.onNodeWithTag(AREA_ISSUES_TITLE_TAG, useUnmergedTree = true)
                 .assertTextContains("Issues (1)")
-            issueCards()[0].assertTextContains("Not verified")
         }
     }
 
@@ -203,6 +208,8 @@ class AreaContentTest : AreaScreenTest() {
         databaseRule.db.area.insert(listOf(area()))
 
         withArea { _, area ->
+            composeTestRule.waitUntil(8_000) { hasTag(AREA_ISSUES_PANEL_TAG) }
+            composeTestRule.onNodeWithText(Strings.current()["area_see_issues"]).performClick()
             composeTestRule.waitUntil(8_000) { issueCount() == 2 }
 
             issueCards()[0].assertTextContains("Invalid value for name")
@@ -218,7 +225,7 @@ class AreaContentTest : AreaScreenTest() {
         withArea { _, area ->
             composeTestRule.waitUntil(8_000) { hasTag(AREA_DESCRIPTION_TAG) }
 
-            composeTestRule.onNodeWithTag(AREA_ISSUES_TITLE_TAG).assertDoesNotExist()
+            composeTestRule.onNodeWithTag(AREA_ISSUES_PANEL_TAG).assertDoesNotExist()
         }
     }
 
