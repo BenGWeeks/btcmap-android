@@ -2651,6 +2651,7 @@ private fun DesktopAreaScreen(
                 onDelete = { showDeleteConfirm = true },
                 maintainers = maintainers,
                 maintainerAvatarUrls = maintainerAvatarUrls,
+                verifiedAt = loaded.verifiedAt,
                 onClaimArea = { onClaimArea(loaded.getLocalizedName()) },
                 boostedMarkerColor = boostedMarkerColor,
                 map = if (loaded.offlineBounds() != null) {

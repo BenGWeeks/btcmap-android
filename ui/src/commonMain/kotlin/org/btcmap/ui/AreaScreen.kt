@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -42,6 +45,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -69,12 +74,15 @@ const val AREA_MAINTAINER_ROW_TAG = "area-maintainer-row"
 const val AREA_CLAIM_PANEL_TAG = "area-claim-panel"
 const val AREA_CLAIM_BUTTON_TAG = "area-claim-button"
 const val AREA_HELP_BUTTON_TAG = "area-help-button"
+const val AREA_MAINTENANCE_TITLE_TAG = "area-maintenance-title"
+const val AREA_VERIFICATION_TAG = "area-verification"
 const val AREA_BOOSTED_TITLE_TAG = "area-boosted-title"
 const val AREA_BOOSTED_CARD_TAG = "area-boosted-card"
 const val AREA_EVENTS_TITLE_TAG = "area-events-title"
 const val AREA_EVENT_CARD_TAG = "area-event-card"
 const val AREA_ISSUES_TITLE_TAG = "area-issues-title"
 const val AREA_ISSUES_PANEL_TAG = "area-issues-panel"
+const val AREA_ISSUES_ROW_TAG = "area-issues-row"
 const val AREA_SEE_ISSUES_BUTTON_TAG = "area-see-issues-button"
 const val AREA_ISSUE_CARD_TAG = "area-issue-card"
 const val AREA_OFFLINE_TAG = "area-offline"
@@ -116,11 +124,14 @@ data class AreaStrings(
     val collapse: String,
     val boostedMerchants: String,
     val events: String,
-    val maintainers: String,
+    val admins: String,
+    val maintenance: String,
     val noMaintainersTitle: String,
     val noMaintainersBody: (areaName: String) -> String,
     val claimArea: (areaName: String) -> String,
     val wantToHelp: String,
+    val verifiedAt: (date: String) -> String,
+    val notVerified: String,
     val seeIssues: String,
     val offlineMap: String,
     val offlineDownload: String,
@@ -191,6 +202,11 @@ fun AreaScreen(
     maintainerAvatarUrls: Map<Long, String> = emptyMap(),
     onClaimArea: () -> Unit = {},
     /**
+     * The area's last verification date (ISO-8601), or null when it has never
+     * been verified. Shown in the maintenance section.
+     */
+    verifiedAt: String? = null,
+    /**
      * The area's square icon URL, drawn at the top-left of the body. Null hides
      * it.
      */
@@ -216,7 +232,9 @@ fun AreaScreen(
         val horizontal = if (compact) 16.dp else 24.dp
         val hasSections = events.isNotEmpty() ||
             boostedMerchants.isNotEmpty() ||
-            (issues?.totalIssues ?: 0) > 0
+            (issues?.totalIssues ?: 0) > 0 ||
+            verifiedAt != null ||
+            !maintainers.isNullOrEmpty()
         val extraWideMap = map?.takeIf { maxWidth >= AREA_EXTRA_WIDE_LAYOUT_WIDTH }
         val extraWide = extraWideMap != null
         val contentWidth = when {
@@ -276,6 +294,10 @@ fun AreaScreen(
                                 events = events,
                                 boostedMerchants = boostedMerchants,
                                 issues = issues,
+                                verifiedAt = verifiedAt,
+                                maintainers = maintainers,
+                                maintainerAvatarUrls = maintainerAvatarUrls,
+                                onClaimArea = onClaimArea,
                                 strings = strings,
                                 onOpenPlace = onOpenPlace,
                                 onOpenEvent = onOpenEvent,
@@ -315,6 +337,10 @@ fun AreaScreen(
                             events = events,
                             boostedMerchants = boostedMerchants,
                             issues = issues,
+                            verifiedAt = verifiedAt,
+                            maintainers = maintainers,
+                            maintainerAvatarUrls = maintainerAvatarUrls,
+                            onClaimArea = onClaimArea,
                             strings = strings,
                             onOpenPlace = onOpenPlace,
                             onOpenEvent = onOpenEvent,
@@ -346,6 +372,10 @@ fun AreaScreen(
                     events = events,
                     boostedMerchants = boostedMerchants,
                     issues = issues,
+                    verifiedAt = verifiedAt,
+                    maintainers = maintainers,
+                    maintainerAvatarUrls = maintainerAvatarUrls,
+                    onClaimArea = onClaimArea,
                     strings = strings,
                     onOpenPlace = onOpenPlace,
                     onOpenEvent = onOpenEvent,
@@ -406,13 +436,9 @@ private fun AreaOverview(
             websiteText?.let { WebsiteRow(it, onOpenWebsite) }
         }
     }
-    MaintainersSection(
-        areaName = areaName,
-        maintainers = maintainers,
-        maintainerAvatarUrls = maintainerAvatarUrls,
-        strings = strings,
-        onClaimArea = onClaimArea,
-    )
+    if (maintainers != null && maintainers.isEmpty()) {
+        ClaimAreaPanel(areaName = areaName, strings = strings, onClaimArea = onClaimArea)
+    }
     OfflinePanel(
         state = offlineState,
         styleMatches = offlineStyleMatches,
@@ -427,6 +453,10 @@ private fun AreaSectionsContent(
     events: List<GetEventsItem>,
     boostedMerchants: List<Place>,
     issues: AreaIssues?,
+    verifiedAt: String?,
+    maintainers: List<PublicUser>?,
+    maintainerAvatarUrls: Map<Long, String>,
+    onClaimArea: () -> Unit,
     strings: AreaStrings,
     onOpenPlace: (Long) -> Unit,
     onOpenEvent: (GetEventsItem) -> Unit,
@@ -474,28 +504,82 @@ private fun AreaSectionsContent(
         }
     }
 
-    issues?.takeIf { it.totalIssues > 0 }?.let { issues ->
-        // Cards already carry a 16dp bottom gap, so the issues card follows them
-        // directly instead of adding another section-heading-sized gap.
-        val top = if (sectionStarted) 0.dp else firstSectionTop
-        IssuesSummaryPanel(
-            issues = issues,
+    val activeIssues = issues?.takeIf { it.totalIssues > 0 }
+    val activeMaintainers = maintainers.orEmpty()
+    if (activeIssues != null || verifiedAt != null || activeMaintainers.isNotEmpty()) {
+        SectionTitle(
+            text = strings.maintenance,
+            tag = AREA_MAINTENANCE_TITLE_TAG,
+            topPadding = if (sectionStarted) 24.dp else firstSectionTop,
+            bottomPadding = 12.dp,
+        )
+        MaintenancePanel(
+            issues = activeIssues,
+            verifiedAt = verifiedAt,
+            maintainers = activeMaintainers,
+            maintainerAvatarUrls = maintainerAvatarUrls,
             strings = strings,
             onOpenIssues = onOpenIssues,
-            modifier = Modifier.padding(top = top, bottom = 16.dp),
+            onClaimArea = onClaimArea,
+            modifier = Modifier.padding(bottom = 16.dp),
         )
     }
 }
 
+/** The area's verification status: its last verification date, or a warning. */
 @Composable
-private fun IssuesSummaryPanel(
-    issues: AreaIssues,
+private fun AreaVerificationRow(
+    verifiedAt: String?,
+    strings: AreaStrings,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(AREA_VERIFICATION_TAG),
+    ) {
+        if (verifiedAt == null) {
+            MaterialSymbol(
+                glyph = "warning",
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = strings.notVerified,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            MaterialSymbol(
+                glyph = "verified",
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = strings.verifiedAt(verifiedAt),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The maintenance card: verification, maintainers and the area's open issues. */
+@Composable
+private fun MaintenancePanel(
+    issues: AreaIssues?,
+    verifiedAt: String?,
+    maintainers: List<PublicUser>,
+    maintainerAvatarUrls: Map<Long, String>,
     strings: AreaStrings,
     onOpenIssues: () -> Unit,
+    onClaimArea: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        onClick = onOpenIssues,
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -503,73 +587,110 @@ private fun IssuesSummaryPanel(
             .fillMaxWidth()
             .testTag(AREA_ISSUES_PANEL_TAG),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        ) {
-            MaterialSymbol(
-                glyph = "warning",
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
+        Column {
+            if (maintainers.isNotEmpty()) {
+                MaintainerAvatarsRow(
+                    maintainers = maintainers,
+                    maintainerAvatarUrls = maintainerAvatarUrls,
+                    strings = strings,
+                    onClaimArea = onClaimArea,
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            AreaVerificationRow(
+                verifiedAt = verifiedAt,
+                strings = strings,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
-            Text(
-                text = strings.issues(issues.totalIssues, issues.totalIssues),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-                    .testTag(AREA_ISSUES_TITLE_TAG),
-            )
-            TextButton(
-                onClick = onOpenIssues,
-                modifier = Modifier.testTag(AREA_SEE_ISSUES_BUTTON_TAG),
-            ) {
-                Text(strings.seeIssues)
+            if (issues != null) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenIssues)
+                        .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                        .testTag(AREA_ISSUES_ROW_TAG),
+                ) {
+                    MaterialSymbol(
+                        glyph = "warning",
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        text = strings.issues(issues.totalIssues, issues.totalIssues),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 12.dp)
+                            .testTag(AREA_ISSUES_TITLE_TAG),
+                    )
+                    TextButton(
+                        onClick = onOpenIssues,
+                        modifier = Modifier.testTag(AREA_SEE_ISSUES_BUTTON_TAG),
+                    ) {
+                        Text(strings.seeIssues)
+                    }
+                }
             }
         }
     }
 }
 
+/** The maintainers as a compact row of avatars, with the help action. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MaintainersSection(
-    areaName: String,
-    maintainers: List<PublicUser>?,
+private fun MaintainerAvatarsRow(
+    maintainers: List<PublicUser>,
     maintainerAvatarUrls: Map<Long, String>,
     strings: AreaStrings,
     onClaimArea: () -> Unit,
 ) {
-    if (maintainers == null) return
-    if (maintainers.isEmpty()) {
-        ClaimAreaPanel(areaName = areaName, strings = strings, onClaimArea = onClaimArea)
-        return
-    }
-
-    SectionTitle(
-        text = strings.maintainers,
-        tag = AREA_MAINTAINERS_TITLE_TAG,
-        bottomPadding = 8.dp,
-        trailing = {
-            TextButton(
-                onClick = onClaimArea,
-                modifier = Modifier.testTag(AREA_HELP_BUTTON_TAG),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = strings.admins,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag(AREA_MAINTAINERS_TITLE_TAG),
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(strings.wantToHelp)
+                maintainers.forEach { maintainer ->
+                    val name = preferredUserName(maintainer.name, maintainer.displayName)
+                    Box(
+                        modifier = Modifier
+                            .testTag(AREA_MAINTAINER_ROW_TAG)
+                            .semantics { contentDescription = name },
+                    ) {
+                        UserAvatar(
+                            name = name,
+                            imageUrl = maintainerAvatarUrls[maintainer.id],
+                            textStyle = MaterialTheme.typography.labelMedium,
+                            size = 32.dp,
+                        )
+                    }
+                }
             }
-        },
-    )
-    maintainers.forEach { maintainer ->
-        val displayName = maintainer.displayName?.takeIf { it.isNotBlank() }
-        val name = preferredUserName(maintainer.name, maintainer.displayName)
-        AreaCard(
-            glyph = "person",
-            iconTint = MaterialTheme.colorScheme.secondary,
-            title = name,
-            subtitle = displayName?.let { "@${maintainer.name}" },
-            tag = AREA_MAINTAINER_ROW_TAG,
-            onClick = null,
-            avatarName = name,
-            avatarUrl = maintainerAvatarUrls[maintainer.id],
-        )
+        }
+        TextButton(
+            onClick = onClaimArea,
+            modifier = Modifier.testTag(AREA_HELP_BUTTON_TAG),
+        ) {
+            Text(strings.wantToHelp)
+        }
     }
 }
 
@@ -706,9 +827,6 @@ internal fun AreaCard(
     subtitle: String?,
     tag: String,
     onClick: (() -> Unit)?,
-    /** When set, draws the user's avatar in place of [glyph]. */
-    avatarName: String? = null,
-    avatarUrl: String? = null,
 ) {
     val interaction = if (onClick != null) {
         Modifier.clickable(onClick = onClick)
@@ -729,16 +847,7 @@ internal fun AreaCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(16.dp),
         ) {
-            if (avatarName != null) {
-                UserAvatar(
-                    name = avatarName,
-                    imageUrl = avatarUrl,
-                    textStyle = MaterialTheme.typography.titleSmall,
-                    size = 40.dp,
-                )
-            } else {
-                MaterialSymbol(glyph = glyph, contentDescription = null, tint = iconTint)
-            }
+            MaterialSymbol(glyph = glyph, contentDescription = null, tint = iconTint)
             Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                 title?.let {
                     Text(

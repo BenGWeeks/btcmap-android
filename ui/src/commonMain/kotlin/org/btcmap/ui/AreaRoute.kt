@@ -222,6 +222,7 @@ internal fun AreaRoute(
             onDelete = { showDeleteConfirm = true },
             maintainers = maintainers,
             maintainerAvatarUrls = maintainerAvatarUrls,
+            verifiedAt = loaded.verifiedAt,
             onClaimArea = onClaimArea,
             iconUrl = loaded.icon ?: loaded.iconWide,
             offlineDialog = if (showOfflineDialog && bounds != null) {

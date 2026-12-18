@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -237,25 +238,42 @@ class AreaScreenTest {
                             PublicUser(id = 1L, name = "alice", displayName = "Alice"),
                             PublicUser(id = 2L, name = "bob"),
                         ),
+                        verifiedAt = "2025-06-30",
                         onClaimArea = { helpClicks++ },
                     )
                 }
             }
+            onNodeWithTag(AREA_MAINTENANCE_TITLE_TAG).assertIsDisplayed()
             onNodeWithTag(AREA_MAINTAINERS_TITLE_TAG).assertIsDisplayed()
-            onNodeWithText("Alice").assertIsDisplayed()
-            onNodeWithText("@alice").assertIsDisplayed()
-            onNodeWithText("bob").assertIsDisplayed()
+            onNodeWithText("Admins").assertIsDisplayed()
+            onNodeWithText("Last verified 2025-06-30").assertIsDisplayed()
+            val adminsLabel = onNodeWithTag(AREA_MAINTAINERS_TITLE_TAG).getBoundsInRoot()
+            val verification = onNodeWithTag(AREA_VERIFICATION_TAG).getBoundsInRoot()
+            assertTrue(
+                adminsLabel.top < verification.top,
+                "admins should appear above the verification row",
+            )
+            // Maintainers are shown as avatars only, with the full name kept
+            // for accessibility.
+            onNodeWithContentDescription("Alice").assertIsDisplayed()
+            onNodeWithContentDescription("bob").assertIsDisplayed()
+            onNodeWithText("Alice").assertDoesNotExist()
+            onNodeWithText("@alice").assertDoesNotExist()
+            onNodeWithText("bob").assertDoesNotExist()
             onAllNodesWithTag(AREA_MAINTAINER_ROW_TAG).assertCountEquals(2)
             onNodeWithTag(AREA_CLAIM_PANEL_TAG).assertDoesNotExist()
             onNodeWithText("I want to help").assertIsDisplayed()
-            val title = onNodeWithTag(AREA_MAINTAINERS_TITLE_TAG).getBoundsInRoot()
+            val card = onNodeWithTag(AREA_ISSUES_PANEL_TAG).getBoundsInRoot()
             val help = onNodeWithTag(AREA_HELP_BUTTON_TAG).getBoundsInRoot()
             val firstMaintainer = onAllNodesWithTag(AREA_MAINTAINER_ROW_TAG)[0].getBoundsInRoot()
-            val titleCentre = (title.top.value + title.bottom.value) / 2f
-            val helpCentre = (help.top.value + help.bottom.value) / 2f
-            assertEquals(titleCentre, helpCentre, 2f, "help action should share the heading row")
-            assertEquals(firstMaintainer.right.value, help.right.value, 2f, "help action should align right")
-            assertTrue(help.top < firstMaintainer.top, "help action should sit above the list")
+            assertTrue(
+                firstMaintainer.top >= card.top && firstMaintainer.bottom <= card.bottom,
+                "maintainer avatars should sit inside the maintenance card",
+            )
+            assertTrue(
+                help.top >= card.top && help.bottom <= card.bottom,
+                "help action should sit inside the maintenance card",
+            )
             onNodeWithTag(AREA_HELP_BUTTON_TAG).performClick()
         }
         assertEquals(1, helpClicks)
@@ -291,7 +309,7 @@ class AreaScreenTest {
             onNodeWithText("No maintainers yet").assertIsDisplayed()
             onNodeWithText("No one is maintaining Grand Paris yet.").assertIsDisplayed()
             onNodeWithText("Claim Grand Paris").assertIsDisplayed()
-            onNodeWithTag(AREA_MAINTAINERS_TITLE_TAG).assertDoesNotExist()
+            onNodeWithTag(AREA_MAINTENANCE_TITLE_TAG).assertDoesNotExist()
             onNodeWithTag(AREA_CLAIM_BUTTON_TAG).performClick()
         }
         assertEquals(1, claimClicks)
@@ -323,18 +341,60 @@ class AreaScreenTest {
                         onOpenIssues = { clicks++ },
                         onDownload = {},
                         onDelete = {},
+                        verifiedAt = "2025-06-30",
                     )
                 }
             }
+            onNodeWithTag(AREA_MAINTENANCE_TITLE_TAG).assertIsDisplayed()
+            onNodeWithText("Last verified 2025-06-30").assertIsDisplayed()
+            val title = onNodeWithTag(AREA_MAINTENANCE_TITLE_TAG).getBoundsInRoot()
+            val verification = onNodeWithTag(AREA_VERIFICATION_TAG, useUnmergedTree = true)
+                .getBoundsInRoot()
+            val card = onNodeWithTag(AREA_ISSUES_PANEL_TAG).getBoundsInRoot()
+            assertTrue(title.top < card.top, "the heading should precede the maintenance card")
+            assertTrue(
+                verification.top >= card.top && verification.bottom <= card.bottom,
+                "the verification date should sit inside the maintenance card",
+            )
             onNodeWithTag(AREA_ISSUES_PANEL_TAG).assertIsDisplayed()
             onNodeWithTag(AREA_ISSUES_TITLE_TAG, useUnmergedTree = true)
                 .assertTextContains("Issues (385)")
             onNodeWithText("See issues").assertIsDisplayed()
             onNodeWithTag(AREA_ISSUE_CARD_TAG).assertDoesNotExist()
-            onNodeWithTag(AREA_ISSUES_PANEL_TAG).performClick()
+            onNodeWithTag(AREA_ISSUES_ROW_TAG).performClick()
             onNodeWithTag(AREA_SEE_ISSUES_BUTTON_TAG).performClick()
         }
         assertEquals(2, clicks)
+    }
+
+    @Test
+    fun maintenance_showsNotVerifiedWhenAreaNeverVerified() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    AreaScreen(
+                        areaName = "Grand Paris",
+                        description = "A place to spend sats.",
+                        websiteText = null,
+                        boostedMerchants = emptyList(),
+                        events = emptyList(),
+                        issues = AreaIssues(rows = emptyList(), totalIssues = 3),
+                        offlineState = null,
+                        offlineStyleMatches = { true },
+                        strings = strings(),
+                        onOpenPlace = {},
+                        onOpenEvent = {},
+                        onOpenIssues = {},
+                        onDownload = {},
+                        onDelete = {},
+                        verifiedAt = null,
+                    )
+                }
+            }
+            onNodeWithTag(AREA_MAINTENANCE_TITLE_TAG).assertIsDisplayed()
+            onNodeWithText("Not verified").assertIsDisplayed()
+            onNodeWithTag(AREA_ISSUES_PANEL_TAG).assertIsDisplayed()
+        }
     }
 
     @Test
@@ -361,7 +421,7 @@ class AreaScreenTest {
                     )
                 }
             }
-            onNodeWithTag(AREA_MAINTAINERS_TITLE_TAG).assertDoesNotExist()
+            onNodeWithTag(AREA_MAINTENANCE_TITLE_TAG).assertDoesNotExist()
             onNodeWithTag(AREA_CLAIM_PANEL_TAG).assertDoesNotExist()
         }
     }
@@ -371,11 +431,14 @@ class AreaScreenTest {
         collapse = "Collapse",
         boostedMerchants = "Boosted merchants",
         events = "Events",
-        maintainers = "Maintainers",
+        admins = "Admins",
+        maintenance = "Maintenance",
         noMaintainersTitle = "No maintainers yet",
         noMaintainersBody = { "No one is maintaining $it yet." },
         claimArea = { "Claim $it" },
         wantToHelp = "I want to help",
+        verifiedAt = { "Last verified $it" },
+        notVerified = "Not verified",
         seeIssues = "See issues",
         offlineMap = "Offline map",
         offlineDownload = "Download",
