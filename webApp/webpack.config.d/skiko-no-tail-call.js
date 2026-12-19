@@ -34,7 +34,7 @@
         throw new Error(`Skiko tail-call loader not found at ${loaderCandidates.join(" or ")}`);
     }
     config.module.rules.push({
-        test: /[\\/]skiko\.mjs$/,
+        test: /[\\/]skiko(?:-ganesh)?\.mjs$/,
         loader,
     });
 
