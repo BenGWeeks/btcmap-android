@@ -1,0 +1,87 @@
+{
+  "routes": [
+    { "name": "map", "path": "/" },
+    { "name": "merchant", "path": "/merchant/20423" },
+    { "name": "area", "path": "/areas/bitcoin-powerhouse" },
+    { "name": "event", "path": "/events/193" }
+  ],
+  "defaultProfiles": ["desktop", "pixel-10a-wifi"],
+  "profiles": {
+    "desktop": {
+      "description": "Fixed desktop reference: 1280x800 CSS viewport at DPR 1, no CPU/network throttling, SwiftShader WebGL for deterministic rendering.",
+      "renderer": "swiftshader",
+      "cpuThrottlingRate": 1,
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "deviceScaleFactor": 1,
+        "mobile": false,
+        "hardwareConcurrency": 4
+      },
+      "network": null
+    },
+    "pixel-10a-wifi": {
+      "description": "Google Pixel 10a approximation: 6.3in 1080x2424 screen (412x924 CSS @ 2.625 DPR), Android 16, Tensor G4 / 8 GB RAM / Mali-G715 MP7, Chrome for Android; 4x CPU throttle approximates mobile JS/Wasm speed and SwiftShader approximates software WebGL. Wi-Fi 6E-like network: 20 ms RTT, 20 Mbps down, 10 Mbps up.",
+      "renderer": "swiftshader",
+      "cpuThrottlingRate": 4,
+      "viewport": {
+        "width": 412,
+        "height": 848,
+        "deviceScaleFactor": 2.625,
+        "mobile": true,
+        "screenWidth": 412,
+        "screenHeight": 924,
+        "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{chromeMajor}.0.0.0 Mobile Safari/537.36",
+        "platform": "Linux armv81",
+        "hardwareConcurrency": 8
+      },
+      "network": {
+        "latencyMs": 20,
+        "downloadKbps": 20000,
+        "uploadKbps": 10000
+      }
+    },
+    "pixel-10a-lte": {
+      "description": "Google Pixel 10a approximation (same device emulation as pixel-10a-wifi) on a good LTE connection: 70 ms RTT, 10 Mbps down, 5 Mbps up.",
+      "renderer": "swiftshader",
+      "cpuThrottlingRate": 4,
+      "viewport": {
+        "width": 412,
+        "height": 848,
+        "deviceScaleFactor": 2.625,
+        "mobile": true,
+        "screenWidth": 412,
+        "screenHeight": 924,
+        "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{chromeMajor}.0.0.0 Mobile Safari/537.36",
+        "platform": "Linux armv81",
+        "hardwareConcurrency": 8
+      },
+      "network": {
+        "latencyMs": 70,
+        "downloadKbps": 10000,
+        "uploadKbps": 5000
+      }
+    },
+    "pixel-10a-slow4g": {
+      "description": "Google Pixel 10a approximation (same device emulation as pixel-10a-wifi) on Lighthouse mobileSlow4G: 150 ms RTT, 1.6 Mbps down, 750 kbps up. Expect long runtimes because the shell + Wasm payload is ~6 MB compressed.",
+      "renderer": "swiftshader",
+      "cpuThrottlingRate": 4,
+      "viewport": {
+        "width": 412,
+        "height": 848,
+        "deviceScaleFactor": 2.625,
+        "mobile": true,
+        "screenWidth": 412,
+        "screenHeight": 924,
+        "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{chromeMajor}.0.0.0 Mobile Safari/537.36",
+        "platform": "Linux armv81",
+        "hardwareConcurrency": 8
+      },
+      "network": {
+        "latencyMs": 150,
+        "downloadKbps": 1600,
+        "uploadKbps": 750
+      }
+    }
+  }
+}

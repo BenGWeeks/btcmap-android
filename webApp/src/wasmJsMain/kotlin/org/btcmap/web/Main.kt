@@ -97,6 +97,9 @@ private external fun jsPushPath(path: String)
 @JsFun("(path) => { window.history.replaceState(window.history.state, '', path); }")
 private external fun jsReplacePath(path: String)
 
+@JsFun("(name) => { window.performance.mark(name); }")
+private external fun performanceMark(name: String)
+
 /**
  * Compose renders into a canvas inside an open shadow root and sets an inline
  * `touch-action: pan-y pinch-zoom` on it, which the shell's `canvas` rule
@@ -170,6 +173,7 @@ private fun WebApp() {
         lockCanvasTouchAction()
         document.documentElement?.setAttribute("data-app-ready", "true")
         document.getElementById("startup")?.remove()
+        performanceMark("btcmap:first-frame")
     }
 
     var loaded by remember { mutableStateOf<WebServices?>(null) }
@@ -196,6 +200,7 @@ private fun WebApp() {
                 onMessage = { message = it },
                 onOpenPlace = { openPlaceId = it },
             )
+            performanceMark("btcmap:services-ready")
             when (val link = deepLinkForPath(window.location.pathname)) {
                 is DeepLink.Event -> {
                     val event = web.eventById(link.id)
@@ -223,6 +228,7 @@ private fun WebApp() {
 
                 null -> Unit
             }
+            performanceMark("btcmap:deep-link-resolved")
             loaded = web
         } catch (t: Throwable) {
             failure = t.message ?: t.toString()
@@ -311,6 +317,7 @@ private fun WebApp() {
                         onPendingRouteConsumed = { pendingRoute = null },
                         onRouteChanged = { route ->
                             document.title = titleFor(route)
+                            performanceMark("btcmap:route:" + route.urlPath())
                             if (firstRoute) {
                                 firstRoute = false
                             } else {
@@ -494,24 +501,32 @@ private class WebServices(
                 // every row from the API. The import fetches them lazily, after
                 // checking the database, so a seeded install downloads nothing.
                 seedPlaces = { onBatch ->
-                    BundledPlaces.import(db, onBatch) {
+                    val result = BundledPlaces.import(db, onBatch) {
                         bundleSource(http, BundledPlaces.FILE_NAME)
-                    }.placesImported
+                    }
+                    performanceMark("btcmap:seed:places")
+                    result.placesImported
                 },
                 seedEvents = {
-                    BundledEvents.import(db) {
+                    val result = BundledEvents.import(db) {
                         bundleSource(http, BundledEvents.FILE_NAME)
-                    }.eventsImported
+                    }
+                    performanceMark("btcmap:seed:events")
+                    result.eventsImported
                 },
                 seedComments = {
-                    BundledComments.import(db) {
+                    val result = BundledComments.import(db) {
                         bundleSource(http, BundledComments.FILE_NAME)
-                    }.commentsImported
+                    }
+                    performanceMark("btcmap:seed:comments")
+                    result.commentsImported
                 },
                 seedAreas = {
-                    BundledAreas.import(db) {
+                    val result = BundledAreas.import(db) {
                         bundleSource(http, BundledAreas.FILE_NAME)
-                    }.areasImported
+                    }
+                    performanceMark("btcmap:seed:areas")
+                    result.areasImported
                 },
             )
 

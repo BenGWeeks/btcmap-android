@@ -1,0 +1,18 @@
+{
+  "id": 671,
+  "name": "Phuket Bitcoin",
+  "type": "community",
+  "url_alias": "bitcoin-powerhouse",
+  "icon": "https://static.btcmap.org/images/areas/671_square.jpg",
+  "icon_wide": "https://static.btcmap.org/images/areas/671_wide.jpg",
+  "website_url": "https://btcmap.org/community/bitcoin-powerhouse",
+  "description": "Come join us for a laid-back meetup where we’ll dive into conversations about Bitcoin and related topics. It’s a perfect chance to exchange ideas, discuss, and trade in a chill atmosphere.",
+  "verified_at": "2026-10-07",
+  "maintainers": [
+    {
+      "id": 1256,
+      "name": "phuket_meetup",
+      "display_name": "Phuket Bitcoin Meetup"
+    }
+  ]
+}

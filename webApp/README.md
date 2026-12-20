@@ -12,6 +12,14 @@ area link pages.
 > with Compose Multiplatform `1.14.0-alpha01` and Kotlin `2.5.0` (December 2026).
 > Re-measure them when dependencies or map assets change.
 
+
+## Benchmark
+
+A repeatable CDP benchmark for the main map, merchant, area and event routes
+lives in [`benchmark/`](benchmark/README.md). It includes desktop and Pixel 10a
+device/network emulation profiles, mocked external services, and JSON output
+for tracking performance over time.
+
 ## Tech stack
 
 | Area | What it uses |
@@ -72,18 +80,18 @@ compressed form.
 
 | File | Raw | gzip | zstd |
 | --- | ---: | ---: | ---: |
-| `bundles/bundled-places.json` | 12.30 MiB | 2.70 MiB | 2.70 MiB |
-| `bundles/bundled-areas.json` | 13.96 MiB | 2.15 MiB | 2.18 MiB |
-| `bundles/bundled-comments.json` | 0.41 MiB | 0.10 MiB | 0.10 MiB |
-| `bundles/bundled-events.json` | 0.01 MiB | 0.00 MiB | 0.00 MiB |
-| **Total snapshots** | **26.68 MiB** | **4.95 MiB** | **4.98 MiB** |
+| `bundles/bundled-places.json` | 12.48 MiB | 2.74 MiB | 2.73 MiB |
+| `bundles/bundled-areas.json` | 14.11 MiB | 2.18 MiB | 2.21 MiB |
+| `bundles/bundled-comments.json` | 0.47 MiB | 0.10 MiB | 0.10 MiB |
+| `bundles/bundled-events.json` | 0.02 MiB | 0.00 MiB | 0.00 MiB |
+| **Total snapshots** | **27.07 MiB** | **5.03 MiB** | **5.05 MiB** |
 
 - A fresh profile downloads the snapshots once (unless already seeded); a seeded
   profile skips them and only syncs API deltas.
-- The full production directory excluding `*.map` is **56.33 MiB**; including
-  source maps it is **59.20 MiB**.
-- A first-ever visit therefore transfers roughly **15 MiB compressed** for the
-  app + snapshots (plus map tiles/images and API responses). A returning
+- The full production directory excluding `*.map` is **56.72 MiB**; including
+  source maps it is **59.59 MiB**.
+- A first-ever visit therefore transfers roughly **15.2 MiB compressed** for
+  the app + snapshots (plus map tiles/images and API responses). A returning
   visitor with cached immutable assets revalidates only the fixed-name shell
   files and skips the snapshots.
 
@@ -277,7 +285,7 @@ What changed in `1.14.0-alpha01`:
 
 - First frame needs ~18.13 MiB raw / ~6.0 MiB compressed of HTML+JS+WASM.
 - First-ever visit then fetches ~11.4 MiB raw / ~4 MiB compressed of SQLite,
-  icon font, map runtime and bundled styles, plus ~26.7 MiB raw / ~5 MiB
+  icon font, map runtime and bundled styles, plus ~27.1 MiB raw / ~5 MiB
   compressed of snapshots (if not already seeded), before map tiles/images and
   API deltas.
 - Hashed wasm and the icon font are cached for a year in the browser; returning

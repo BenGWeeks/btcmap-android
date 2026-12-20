@@ -1,0 +1,21 @@
+{
+  "id": 20423,
+  "lat": 7.8812324,
+  "lon": 98.3884695,
+  "icon": "sports_bar",
+  "name": "Chit Hole Phuket Brewery",
+  "localized_name": {
+    "ru": "Пивоварня Chit Hole"
+  },
+  "updated_at": "2026-12-16T11:21:10.627Z",
+  "boosted_until": "2025-10-07T06:06:54.480518341Z",
+  "verified_at": "2026-09-28",
+  "address": "50/2 ถนนตะกั่วป่า 83000",
+  "opening_hours": "Tu-Su 17:00-00:30",
+  "website": "https://chitholding.com/en/phuket-town/",
+  "phone": "+66 64 954 6616",
+  "email": "chitholehkt@gmail.com",
+  "facebook": "https://www.facebook.com/p/CHIT-HOLE-Phuket-61557203676376/",
+  "comments": 6,
+  "osm_id": "node:12098197068"
+}

@@ -1,0 +1,16 @@
+{
+  "id": 193,
+  "lat": 7.985401700000031,
+  "lon": 98.301405,
+  "name": "Bangtao Bitcoin Meetup",
+  "website": "https://btcmap.org",
+  "type": "other",
+  "status": "live",
+  "submitted_by": {
+    "id": 3,
+    "name": "igor"
+  },
+  "place_osm_id": "node/11617026903",
+  "description": "Join us for the Bangtao Bitcoin Meetup on December 14, 2026, starting at 19:00 at [Taste Bar & Restaurant](https://www.google.com/maps/place/Taste+Bar+%26+Restaurant/@7.9853408,98.2988352,1285m/data=!3m2!1e3!4b1!4m6!3m5!1s0x305039dd90284865:0x40a1d79d9662f5f3!8m2!3d7.9853408!4d98.3014101!16s%2Fg%2F11cs6c35nw?entry=ttu&g_ep=EgoyMDI2MTIwNy4wIKXMDSoASAFQAw%3D%3D) in Bangtao, whether you're a seasoned Bitcoiner, a curious beginner, or simply interested in the future of money, come enjoy an evening of open conversation, networking, and good food and drinks with like-minded people in a relaxed, friendly setting.\n\nJust ask the staff or the owner, Martin, to help you locate our table, we look forward to seeing you there!",
+  "starts_at": "2026-12-14T12:00:00Z"
+}

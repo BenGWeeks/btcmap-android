@@ -1,190 +1,15 @@
 [
   {
-    "id": 126,
-    "lat": 13.733638846756705,
-    "lon": 100.5284061557058,
-    "name": "Bitcoin Thailand 2026",
-    "website": "https://bitcointhailand.co/",
-    "status": "live",
-    "starts_at": "2026-10-28T09:00:00+07:00",
-    "ends_at": "2026-10-29T22:00:00+07:00",
-    "updated_at": "2026-09-24T05:38:12.141Z"
-  },
-  {
-    "id": 139,
-    "lat": 33.7760948,
-    "lon": -84.3988077,
-    "name": "TABConf",
-    "website": "https://7.tabconf.com/",
-    "status": "live",
-    "starts_at": "2026-10-12T09:00:00-04:00",
-    "ends_at": "2026-10-15T18:00:00-04:00",
-    "updated_at": "2026-09-24T05:38:18.323Z"
-  },
-  {
-    "id": 140,
-    "lat": 34.0194704,
-    "lon": -118.491227,
-    "name": "Bitcoin Alpha",
-    "website": "https://bitcoinalpha.org/",
-    "status": "live",
-    "starts_at": "2026-10-15T09:00:00-07:00",
-    "ends_at": "2026-10-17T18:00:00-07:00",
-    "updated_at": "2026-09-24T05:38:18.991Z"
-  },
-  {
-    "id": 141,
-    "lat": -33.644499,
-    "lon": 115.3488754,
-    "name": "Bitcoin Bush Bash Busselton",
-    "website": "https://bitcoinbushbash.info/busselton/",
-    "status": "live",
-    "starts_at": "2026-10-16T09:00:00+08:00",
-    "ends_at": "2026-10-18T18:00:00+08:00",
-    "updated_at": "2026-09-24T05:38:19.682Z"
-  },
-  {
-    "id": 142,
-    "lat": 46.0038007,
-    "lon": 8.9512275,
-    "name": "Future of Capital Markets",
-    "website": "https://thefutureofcapitalmarkets.com/",
-    "status": "live",
-    "starts_at": "2026-10-22T09:00:00+02:00",
-    "ends_at": "2026-10-22T18:00:00+02:00",
-    "updated_at": "2026-09-24T05:38:20.354Z"
-  },
-  {
-    "id": 143,
-    "lat": 46.0038007,
-    "lon": 8.9512275,
-    "name": "Plan B Forum Lugano",
-    "website": "https://planb.lugano.ch/planb-forum/",
-    "status": "live",
-    "starts_at": "2026-10-23T09:00:00+02:00",
-    "ends_at": "2026-10-24T18:00:00+02:00",
-    "updated_at": "2026-09-24T05:38:21.023Z"
-  },
-  {
-    "id": 144,
-    "lat": -41.2887953,
-    "lon": 174.7772114,
-    "name": "Bitkiwi XVII",
-    "website": "https://kiwibitcoinguide.org/home/bitkiwi-meetups/bitkiwi-xvii-october-2026-wellington/",
-    "status": "live",
-    "starts_at": "2026-10-24T09:00:00+13:00",
-    "ends_at": "2026-10-24T18:00:00+13:00",
-    "updated_at": "2026-09-24T05:38:21.707Z"
-  },
-  {
-    "id": 145,
-    "lat": 20.7813959,
-    "lon": -105.529442,
-    "name": "Mita Tech Talks",
-    "website": "https://2026.mitatechtalks.com/",
-    "status": "live",
-    "starts_at": "2026-10-25T09:00:00-06:00",
-    "ends_at": "2026-10-27T18:00:00-06:00",
-    "updated_at": "2026-09-24T05:38:22.389Z"
-  },
-  {
-    "id": 146,
-    "lat": 36.1622767,
-    "lon": -86.7742984,
-    "name": "Custody & Treasury Summit",
-    "website": "https://www.meetup.com/bitcoinpark/events/314966347/",
-    "status": "live",
-    "starts_at": "2026-10-28T09:00:00-05:00",
-    "ends_at": "2026-10-29T18:00:00-05:00",
-    "updated_at": "2026-09-24T05:38:23.063Z"
-  },
-  {
-    "id": 147,
-    "lat": -34.5707386,
-    "lon": -58.3955661,
-    "name": "LABITCONF",
-    "website": "https://labitconf.com/",
-    "status": "live",
-    "starts_at": "2026-10-30T09:00:00-03:00",
-    "ends_at": "2026-10-31T18:00:00-03:00",
-    "updated_at": "2026-09-24T05:38:23.74Z"
-  },
-  {
-    "id": 148,
-    "lat": 52.3730796,
-    "lon": 4.8924534,
-    "name": "Bitcoin for Corporations Symposium",
-    "website": "https://bitcoinforcorporations.com/events/amsterdam-symposium-2026/",
-    "status": "live",
-    "starts_at": "2026-11-04T09:00:00+01:00",
-    "ends_at": "2026-11-04T18:00:00+01:00",
-    "updated_at": "2026-09-24T05:38:24.424Z"
-  },
-  {
-    "id": 149,
-    "lat": 52.3730796,
-    "lon": 4.8924534,
-    "name": "Bitcoin Amsterdam",
-    "website": "https://www.bitcoin.amsterdam/2026",
-    "status": "live",
-    "starts_at": "2026-11-05T09:00:00+01:00",
-    "ends_at": "2026-11-06T18:00:00+01:00",
-    "updated_at": "2026-09-24T05:38:25.121Z"
-  },
-  {
-    "id": 150,
-    "lat": 37.5666791,
-    "lon": 126.9782914,
-    "name": "bitcoin++ Seoul",
-    "website": "https://btcpp.dev/seoul",
-    "status": "live",
-    "starts_at": "2026-11-05T09:00:00+09:00",
-    "ends_at": "2026-11-06T18:00:00+09:00",
-    "updated_at": "2026-09-24T05:38:25.817Z"
-  },
-  {
-    "id": 151,
-    "lat": 53.4424618,
-    "lon": -2.2324547,
-    "name": "Bitfest + Nostrshire",
-    "website": "https://bitfest.uk/",
-    "status": "live",
-    "starts_at": "2026-11-20T09:00:00Z",
-    "ends_at": "2026-11-22T18:00:00Z",
-    "updated_at": "2026-09-24T05:38:26.503Z"
-  },
-  {
-    "id": 152,
-    "lat": 35.7018928,
-    "lon": 139.7743684,
-    "name": "Bitcoin Japan",
-    "website": "https://btc-jpn.com",
-    "status": "live",
-    "starts_at": "2026-11-27T09:00:00+09:00",
-    "ends_at": "2026-11-28T18:00:00+09:00",
-    "updated_at": "2026-09-24T05:38:27.195Z"
-  },
-  {
-    "id": 153,
-    "lat": -15.7862543,
-    "lon": 35.0035694,
-    "name": "Africa Bitcoin Conference",
-    "website": "https://www.afrobitcoin.org/",
-    "status": "live",
-    "starts_at": "2026-12-02T09:00:00+02:00",
-    "ends_at": "2026-12-05T18:00:00+02:00",
-    "updated_at": "2026-09-24T05:38:27.865Z"
-  },
-  {
     "id": 154,
     "lat": 26.1421976,
     "lon": -81.7942944,
     "name": "Bitcoin Day Naples",
     "website": "https://bitcoinday.io/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-01-16T09:00:00-05:00",
     "ends_at": "2027-01-16T18:00:00-05:00",
-    "updated_at": "2026-09-24T05:38:28.546Z"
+    "updated_at": "2026-12-17T13:29:16.285Z"
   },
   {
     "id": 155,
@@ -192,10 +17,11 @@
     "lon": -89.191156,
     "name": "Plan B Forum El Salvador",
     "website": "https://planb.sv/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-01-29T09:00:00-06:00",
     "ends_at": "2027-01-30T18:00:00-06:00",
-    "updated_at": "2026-09-24T05:38:29.25Z"
+    "updated_at": "2026-12-17T13:29:16.906Z"
   },
   {
     "id": 156,
@@ -203,10 +29,11 @@
     "lon": -80.1220423,
     "name": "The Sovereign Summit",
     "website": "https://thesovereignsummit.com/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-02-04T09:00:00-05:00",
     "ends_at": "2027-02-07T18:00:00-05:00",
-    "updated_at": "2026-09-24T05:38:29.946Z"
+    "updated_at": "2026-12-17T13:29:17.524Z"
   },
   {
     "id": 157,
@@ -214,10 +41,11 @@
     "lon": 18.4172197,
     "name": "Adopting Bitcoin Cape Town",
     "website": "https://za27.adoptingbitcoin.org/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-02-26T09:00:00+02:00",
     "ends_at": "2027-02-27T18:00:00+02:00",
-    "updated_at": "2026-09-24T05:38:30.631Z"
+    "updated_at": "2026-12-17T13:29:18.142Z"
   },
   {
     "id": 158,
@@ -225,10 +53,11 @@
     "lon": -96.7968559,
     "name": "Mining Disrupt",
     "website": "https://miningdisrupt.com/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-03-22T09:00:00-05:00",
     "ends_at": "2027-03-24T18:00:00-05:00",
-    "updated_at": "2026-09-24T05:38:31.33Z"
+    "updated_at": "2026-12-17T13:29:18.77Z"
   },
   {
     "id": 159,
@@ -236,10 +65,11 @@
     "lon": -97.3477684,
     "name": "BitBlockBoom",
     "website": "https://bitblockboom.com/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-04-01T09:00:00-05:00",
     "ends_at": "2027-04-04T18:00:00-05:00",
-    "updated_at": "2026-09-24T05:38:32.017Z"
+    "updated_at": "2026-12-17T13:29:19.553Z"
   },
   {
     "id": 160,
@@ -247,10 +77,11 @@
     "lon": 168.7395712,
     "name": "Sovereignty Summit",
     "website": "https://sovereigntysummit.nz/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-04-02T09:00:00+13:00",
     "ends_at": "2027-04-03T18:00:00+13:00",
-    "updated_at": "2026-09-24T05:38:32.699Z"
+    "updated_at": "2026-12-17T13:29:20.252Z"
   },
   {
     "id": 161,
@@ -258,10 +89,11 @@
     "lon": 14.4212535,
     "name": "BTC Prague 2027",
     "website": "https://btcprague.com/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-05-06T09:00:00+02:00",
     "ends_at": "2027-05-08T18:00:00+02:00",
-    "updated_at": "2026-09-24T05:38:33.379Z"
+    "updated_at": "2026-12-17T13:29:22.329Z"
   },
   {
     "id": 162,
@@ -269,10 +101,11 @@
     "lon": -6.2605593,
     "name": "Bitcoin Ireland Conference",
     "website": "https://www.bitcoinireland.eu/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-05-21T09:00:00+01:00",
     "ends_at": "2027-05-23T18:00:00+01:00",
-    "updated_at": "2026-09-24T05:38:34.062Z"
+    "updated_at": "2026-12-17T13:29:23.201Z"
   },
   {
     "id": 163,
@@ -280,10 +113,11 @@
     "lon": 5.9108573,
     "name": "Adopting Bitcoin Arnhem",
     "website": "https://adoptingbitcoinarnhem.com/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-05-28T09:00:00+02:00",
     "ends_at": "2027-05-29T18:00:00+02:00",
-    "updated_at": "2026-09-24T05:38:34.738Z"
+    "updated_at": "2026-12-17T13:29:24.777Z"
   },
   {
     "id": 164,
@@ -291,10 +125,11 @@
     "lon": -2.5816622,
     "name": "Bitcoin Treasuries Summit",
     "website": "https://www.smarterwebcompany.co.uk/bitcoin-treasuries-unconference-uk-2027/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-05-28T09:00:00+01:00",
     "ends_at": "2027-05-28T18:00:00+01:00",
-    "updated_at": "2026-09-24T05:38:35.427Z"
+    "updated_at": "2026-12-17T13:29:24.073Z"
   },
   {
     "id": 165,
@@ -302,6 +137,7 @@
     "lon": 21.0711489,
     "name": "Bitcoin FilmFest",
     "website": "https://bitcoinfilmfest.com",
+    "type": "other",
     "status": "live",
     "starts_at": "2027-06-24T09:00:00+02:00",
     "ends_at": "2027-06-27T18:00:00+02:00",
@@ -313,10 +149,11 @@
     "lon": -86.7784512,
     "name": "Bitcoin 2027",
     "website": "https://conference.b.tc/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-07-15T09:00:00-05:00",
     "ends_at": "2027-07-17T18:00:00-05:00",
-    "updated_at": "2026-09-24T05:38:36.776Z"
+    "updated_at": "2026-12-17T13:29:26.417Z"
   },
   {
     "id": 167,
@@ -324,6 +161,7 @@
     "lon": -86.7742984,
     "name": "Bitcoin-Only Side Events Nashville",
     "website": "https://www.eventbrite.com/e/3-days-of-bitcoin-only-side-events-nashville-2027-including-pleb-party-tickets-1997169893915",
+    "type": "other",
     "status": "live",
     "starts_at": "2027-07-15T09:00:00-05:00",
     "ends_at": "2027-07-17T18:00:00-05:00",
@@ -335,10 +173,11 @@
     "lon": 114.1730688,
     "name": "Bitcoin Asia 2027",
     "website": "https://asia.b.tc/2027",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-08-27T09:00:00+08:00",
     "ends_at": "2027-08-28T18:00:00+08:00",
-    "updated_at": "2026-09-24T05:38:38.137Z"
+    "updated_at": "2026-12-17T13:29:27.115Z"
   },
   {
     "id": 169,
@@ -346,31 +185,462 @@
     "lon": 126.9782914,
     "name": "Origin Seoul 2027",
     "website": "https://originseoulbtc.com/",
+    "type": "conference",
     "status": "live",
     "starts_at": "2027-09-01T09:00:00+09:00",
     "ends_at": "2027-09-03T18:00:00+09:00",
-    "updated_at": "2026-09-24T05:38:38.822Z"
+    "updated_at": "2026-12-17T13:29:27.737Z"
   },
   {
-    "id": 170,
-    "lat": 46.31936754554545,
-    "lon": 7.986653406838201,
-    "name": "Bitcoin Wallis Walk",
-    "website": "https://bitcoin-wallis.ch",
+    "id": 195,
+    "lat": 7.899986200000021,
+    "lon": 98.36755920000002,
+    "name": "Central Bitcoin Meetup",
+    "website": "https://btcmap.org",
+    "type": "meetup",
     "status": "live",
-    "starts_at": "2026-10-10T13:13:00+02:00",
-    "ends_at": "2026-10-10T18:00:00+02:00",
-    "updated_at": "2026-09-24T05:38:39.52Z"
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "way/1147271689",
+    "starts_at": "2026-12-25T19:00:00+07:00",
+    "updated_at": "2026-12-17T13:29:03.14Z"
   },
   {
-    "id": 178,
-    "lat": 46.314973521672385,
-    "lon": 7.990696847834016,
+    "id": 198,
+    "lat": 46.31497010441407,
+    "lon": 7.990706922210165,
     "name": "Bitcoin Wallis Meetup",
     "website": "https://bitcoin-wallis.ch/",
+    "type": "meetup",
     "status": "live",
-    "starts_at": "2026-11-17T19:00:00+01:00",
-    "ends_at": "2026-11-17T22:00:00+01:00",
-    "updated_at": "2026-10-07T20:59:51.269Z"
+    "starts_at": "2027-01-25T19:00:00+01:00",
+    "ends_at": "2027-01-25T22:00:00+01:00",
+    "updated_at": "2026-12-17T13:29:05.238Z"
+  },
+  {
+    "id": 200,
+    "lat": 51.3221452,
+    "lon": 4.948381,
+    "name": "Bitcoin Turnhout",
+    "website": "https://www.meetup.com/bitcoinmeetup/events/trffvtykccbcb/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "way/361381717",
+    "description": "Bitcoin meetup in Turnhout at Café Sint Pieter, Grote Markt 60, 2300 Turnhout. Start: 19:00.",
+    "starts_at": "2027-01-01T19:00:00+01:00",
+    "updated_at": "2026-12-17T13:29:03.918Z"
+  },
+  {
+    "id": 201,
+    "lat": 51.3221452,
+    "lon": 4.948381,
+    "name": "Bitcoin Turnhout",
+    "website": "https://www.meetup.com/bitcoinmeetup/events/trffvtykcdbhb/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "way/361381717",
+    "description": "Bitcoin meetup in Turnhout at Café Sint Pieter, Grote Markt 60, 2300 Turnhout. Start: 19:00.",
+    "starts_at": "2027-02-05T19:00:00+01:00",
+    "updated_at": "2026-12-17T13:29:05.884Z"
+  },
+  {
+    "id": 202,
+    "lat": 51.3221452,
+    "lon": 4.948381,
+    "name": "Bitcoin Turnhout",
+    "website": "https://www.meetup.com/bitcoinmeetup/events/trffvtykcfbhb/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "way/361381717",
+    "description": "Bitcoin meetup in Turnhout at Café Sint Pieter, Grote Markt 60, 2300 Turnhout. Start: 19:00.",
+    "starts_at": "2027-03-05T19:00:00+01:00",
+    "updated_at": "2026-12-17T13:29:07.528Z"
+  },
+  {
+    "id": 203,
+    "lat": 51.3221452,
+    "lon": 4.948381,
+    "name": "Bitcoin Turnhout",
+    "website": "https://www.meetup.com/bitcoinmeetup/events/trffvtykcgbdb/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "way/361381717",
+    "description": "Bitcoin meetup in Turnhout at Café Sint Pieter, Grote Markt 60, 2300 Turnhout. Start: 19:00.",
+    "starts_at": "2027-04-02T19:00:00+02:00",
+    "updated_at": "2026-12-17T13:29:09.262Z"
+  },
+  {
+    "id": 204,
+    "lat": 51.3221452,
+    "lon": 4.948381,
+    "name": "Bitcoin Turnhout",
+    "website": "https://www.meetup.com/bitcoinmeetup/events/trffvtykchbkb/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "way/361381717",
+    "description": "Bitcoin meetup in Turnhout at Café Sint Pieter, Grote Markt 60, 2300 Turnhout. Start: 19:00.",
+    "starts_at": "2027-05-07T19:00:00+02:00",
+    "updated_at": "2026-12-17T13:29:10.624Z"
+  },
+  {
+    "id": 205,
+    "lat": 51.3221452,
+    "lon": 4.948381,
+    "name": "Bitcoin Turnhout",
+    "website": "https://www.meetup.com/bitcoinmeetup/events/trffvtykcjbgb/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "way/361381717",
+    "description": "Bitcoin meetup in Turnhout at Café Sint Pieter, Grote Markt 60, 2300 Turnhout. Start: 19:00.",
+    "starts_at": "2027-06-04T19:00:00+02:00",
+    "updated_at": "2026-12-17T13:29:12.266Z"
+  },
+  {
+    "id": 206,
+    "lat": 50.8450592,
+    "lon": 4.3532324,
+    "name": "Brussels Bitcoin Meetup",
+    "website": "https://www.meetup.com/bitcoinmeetup/events/317621789/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "node/4549790740",
+    "description": "Brussels Bitcoin Meetup at Dolle Mol, Spoormakerstraat 52, Brussels. Every second Wednesday of the month. Start: 19:30. Telegram: https://t.me/BrusselsBitcoinMeetupGroup",
+    "starts_at": "2027-01-13T19:30:00+01:00",
+    "updated_at": "2026-12-17T13:29:04.623Z"
+  },
+  {
+    "id": 207,
+    "lat": 50.8450592,
+    "lon": 4.3532324,
+    "name": "Brussels Bitcoin Meetup",
+    "website": "https://www.meetup.com/bitcoinmeetup/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "node/4549790740",
+    "description": "Brussels Bitcoin Meetup at Dolle Mol, Spoormakerstraat 52, Brussels. Every second Wednesday of the month. Start: 19:30. Telegram: https://t.me/BrusselsBitcoinMeetupGroup",
+    "starts_at": "2027-02-10T19:30:00+01:00",
+    "updated_at": "2026-12-17T13:29:06.673Z"
+  },
+  {
+    "id": 208,
+    "lat": 50.8450592,
+    "lon": 4.3532324,
+    "name": "Brussels Bitcoin Meetup",
+    "website": "https://www.meetup.com/bitcoinmeetup/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "node/4549790740",
+    "description": "Brussels Bitcoin Meetup at Dolle Mol, Spoormakerstraat 52, Brussels. Every second Wednesday of the month. Start: 19:30. Telegram: https://t.me/BrusselsBitcoinMeetupGroup",
+    "starts_at": "2027-03-10T19:30:00+01:00",
+    "updated_at": "2026-12-17T13:29:08.39Z"
+  },
+  {
+    "id": 209,
+    "lat": 50.8450592,
+    "lon": 4.3532324,
+    "name": "Brussels Bitcoin Meetup",
+    "website": "https://www.meetup.com/bitcoinmeetup/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "node/4549790740",
+    "description": "Brussels Bitcoin Meetup at Dolle Mol, Spoormakerstraat 52, Brussels. Every second Wednesday of the month. Start: 19:30. Telegram: https://t.me/BrusselsBitcoinMeetupGroup",
+    "starts_at": "2027-04-14T19:30:00+02:00",
+    "updated_at": "2026-12-17T13:29:09.99Z"
+  },
+  {
+    "id": 210,
+    "lat": 50.8450592,
+    "lon": 4.3532324,
+    "name": "Brussels Bitcoin Meetup",
+    "website": "https://www.meetup.com/bitcoinmeetup/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "node/4549790740",
+    "description": "Brussels Bitcoin Meetup at Dolle Mol, Spoormakerstraat 52, Brussels. Every second Wednesday of the month. Start: 19:30. Telegram: https://t.me/BrusselsBitcoinMeetupGroup",
+    "starts_at": "2027-05-12T19:30:00+02:00",
+    "updated_at": "2026-12-17T13:29:11.404Z"
+  },
+  {
+    "id": 211,
+    "lat": 50.8450592,
+    "lon": 4.3532324,
+    "name": "Brussels Bitcoin Meetup",
+    "website": "https://www.meetup.com/bitcoinmeetup/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "node/4549790740",
+    "description": "Brussels Bitcoin Meetup at Dolle Mol, Spoormakerstraat 52, Brussels. Every second Wednesday of the month. Start: 19:30. Telegram: https://t.me/BrusselsBitcoinMeetupGroup",
+    "starts_at": "2027-06-09T19:30:00+02:00",
+    "updated_at": "2026-12-17T13:29:12.965Z"
+  },
+  {
+    "id": 212,
+    "lat": 50.8450592,
+    "lon": 4.3532324,
+    "name": "Brussels Bitcoin Meetup",
+    "website": "https://www.meetup.com/bitcoinmeetup/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "node/4549790740",
+    "description": "Brussels Bitcoin Meetup at Dolle Mol, Spoormakerstraat 52, Brussels. Every second Wednesday of the month. Start: 19:30. Telegram: https://t.me/BrusselsBitcoinMeetupGroup",
+    "starts_at": "2027-07-14T19:30:00+02:00",
+    "updated_at": "2026-12-17T13:29:13.58Z"
+  },
+  {
+    "id": 213,
+    "lat": 50.8450592,
+    "lon": 4.3532324,
+    "name": "Brussels Bitcoin Meetup",
+    "website": "https://www.meetup.com/bitcoinmeetup/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "node/4549790740",
+    "description": "Brussels Bitcoin Meetup at Dolle Mol, Spoormakerstraat 52, Brussels. Every second Wednesday of the month. Start: 19:30. Telegram: https://t.me/BrusselsBitcoinMeetupGroup",
+    "starts_at": "2027-08-11T19:30:00+02:00",
+    "updated_at": "2026-12-17T13:29:14.19Z"
+  },
+  {
+    "id": 214,
+    "lat": 50.8450592,
+    "lon": 4.3532324,
+    "name": "Brussels Bitcoin Meetup",
+    "website": "https://www.meetup.com/bitcoinmeetup/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "node/4549790740",
+    "description": "Brussels Bitcoin Meetup at Dolle Mol, Spoormakerstraat 52, Brussels. Every second Wednesday of the month. Start: 19:30. Telegram: https://t.me/BrusselsBitcoinMeetupGroup",
+    "starts_at": "2027-09-08T19:30:00+02:00",
+    "updated_at": "2026-12-17T13:29:14.802Z"
+  },
+  {
+    "id": 215,
+    "lat": 50.8450592,
+    "lon": 4.3532324,
+    "name": "Brussels Bitcoin Meetup",
+    "website": "https://www.meetup.com/bitcoinmeetup/",
+    "type": "meetup",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "place_osm_id": "node/4549790740",
+    "description": "Brussels Bitcoin Meetup at Dolle Mol, Spoormakerstraat 52, Brussels. Every second Wednesday of the month. Start: 19:30. Telegram: https://t.me/BrusselsBitcoinMeetupGroup",
+    "starts_at": "2027-10-13T19:30:00+02:00",
+    "updated_at": "2026-12-17T13:29:15.585Z"
+  },
+  {
+    "id": 216,
+    "lat": -33.8340056,
+    "lon": 138.612713,
+    "name": "Bitcoin Bush Bash Clare",
+    "website": "https://bitcoinbushbash.info/",
+    "type": "other",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "description": "Bitcoin Bush Bash in Clare, South Australia. 22–24 January 2027 at Clare Town Hall.",
+    "starts_at": "2027-01-22T00:00:00+10:30",
+    "ends_at": "2027-01-24T23:59:59+10:30",
+    "updated_at": "2026-12-15T13:52:03.014Z"
+  },
+  {
+    "id": 217,
+    "lat": 51.4485569,
+    "lon": 5.4501225,
+    "name": "bitcoin++ europe 2027",
+    "website": "https://btcpp.dev/euro27",
+    "type": "conference",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "description": "bitcoin++ europe, cryptography edition. April 8–10, 2027 in Eindhoven, The Netherlands.",
+    "starts_at": "2027-04-08T10:00:00+02:00",
+    "ends_at": "2027-04-10T23:59:59+02:00",
+    "updated_at": "2026-12-17T13:29:20.9Z"
+  },
+  {
+    "id": 218,
+    "lat": 47.6473922,
+    "lon": 9.1777635,
+    "name": "Swiss Bitcoin Conference 2027",
+    "website": "https://swiss-bitcoin-conference.com/",
+    "type": "conference",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "description": "Swiss Bitcoin Conference, 23–25 April 2027 at Sport- und Kulturzentrum Dreispitz, Pestalozzistrasse 17, Kreuzlingen am Bodensee.",
+    "starts_at": "2027-04-23T00:00:00+02:00",
+    "ends_at": "2027-04-25T23:59:59+02:00",
+    "updated_at": "2026-12-17T13:29:21.516Z"
+  },
+  {
+    "id": 219,
+    "lat": 43.6228453,
+    "lon": -71.3343421,
+    "name": "Camp Nakamoto 2027",
+    "website": "https://www.campnakamoto.com/",
+    "type": "other",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "description": "Camp Nakamoto at Sandy Island, Lake Winnipesaukee, New Hampshire. June 17–20, 2027.",
+    "starts_at": "2027-06-17T00:00:00-04:00",
+    "ends_at": "2027-06-20T23:59:59-04:00",
+    "updated_at": "2026-12-15T13:52:05.635Z"
+  },
+  {
+    "id": 220,
+    "lat": 36.1622767,
+    "lon": -86.7742984,
+    "name": "TGFB27 Conference",
+    "website": "https://tgfb.com/conference",
+    "type": "conference",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "description": "The TGFB27 Conference in Nashville, TN. July 15, 2027.",
+    "starts_at": "2027-07-15T00:00:00-05:00",
+    "ends_at": "2027-07-15T23:59:59-05:00",
+    "updated_at": "2026-12-17T13:29:25.556Z"
+  },
+  {
+    "id": 221,
+    "lat": 67.2831125,
+    "lon": 14.3754337,
+    "name": "Bitcoin Beyond 66 2027",
+    "website": "https://bitcoinbeyond66.com/",
+    "type": "conference",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "description": "Bitcoin Beyond 66 at Stormen Konserthus, Bodø, Norway. August 14, 2027.",
+    "starts_at": "2027-08-14T09:00:00+02:00",
+    "ends_at": "2027-08-14T18:00:00+02:00",
+    "updated_at": "2026-12-17T13:29:30.493Z"
+  },
+  {
+    "id": 222,
+    "lat": 40.4447895,
+    "lon": -3.7206604,
+    "name": "Watch Out, Bitcoin! 2027",
+    "website": "https://wobitcoin.org/",
+    "type": "conference",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "description": "Watch Out, Bitcoin! at Espacio Pablo VI, Madrid. 1–3 October 2027.",
+    "starts_at": "2027-10-01T00:00:00+02:00",
+    "ends_at": "2027-10-03T23:59:59+02:00",
+    "updated_at": "2026-12-17T13:29:28.362Z"
+  },
+  {
+    "id": 223,
+    "lat": 24.4155908,
+    "lon": 54.4389723,
+    "name": "Bitcoin MENA 2027",
+    "website": "https://mena.b.tc/",
+    "type": "conference",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "description": "Bitcoin MENA at ADNEC Marina Hall, Abu Dhabi. 9–10 December 2027.",
+    "starts_at": "2027-12-09T00:00:00+04:00",
+    "ends_at": "2027-12-10T23:59:59+04:00",
+    "updated_at": "2026-12-17T13:29:28.984Z"
+  },
+  {
+    "id": 224,
+    "lat": 32.6496497,
+    "lon": -16.9086783,
+    "name": "Bitcoin Atlantis 2028",
+    "website": "https://bitcoinatlantis.com/",
+    "type": "conference",
+    "status": "live",
+    "submitted_by": {
+      "id": 3,
+      "name": "igor"
+    },
+    "description": "Bitcoin Atlantis in Madeira, March 2028. Exact dates to be announced.",
+    "starts_at": "2028-03-01T00:00:00Z",
+    "updated_at": "2026-12-17T13:29:29.758Z"
   }
 ]
