@@ -44,7 +44,7 @@ kotlin {
                 implementation(libs.coil.svg)
                 // The SQLite build the database worker loads. Its JS and wasm
                 // files are copied next to the worker script below.
-                implementation(npm("@sqlite.org/sqlite-wasm", "3.54.1-build1"))
+                npm("@sqlite.org/sqlite-wasm", "3.54.1-build1")
             }
         }
     }

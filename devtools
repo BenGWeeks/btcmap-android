@@ -241,6 +241,192 @@ EOF
 
 # END emulator section
 
+# START secrets section
+
+# Team secrets come from the environment or KeePassXC. KeePassXC is used when
+# keepassxc.db (or BTCMAP_KEEPASS_DB) points at an existing database and
+# keepassxc-cli is installed. Store each secret in the password field of an
+# entry under keepassxc.group (default `btcmap`):
+#   android-keystore-password  (release keystore password)
+#   android-key-password       (key password)
+#   bunny-api-key              (BunnyCDN API key)
+# Optional settings: keepassxc.keyfile, BTCMAP_KEEPASS_KEYFILE. The database
+# password is prompted on the terminal and is never exported or written to disk.
+# KeePassXC's Secret Service integration is not required.
+
+local_property() {
+  local key="${1//./\\.}"
+  sed -n "s/^$key=//p" local.properties 2>/dev/null | head -n1
+}
+
+keepass_db() {
+  if [ -n "${BTCMAP_KEEPASS_DB:-}" ]; then
+    printf '%s' "$BTCMAP_KEEPASS_DB"
+    return 0
+  fi
+  local_property 'keepassxc.db'
+}
+
+keepass_group() {
+  if [ -n "${BTCMAP_KEEPASS_GROUP:-}" ]; then
+    printf '%s' "$BTCMAP_KEEPASS_GROUP"
+    return 0
+  fi
+  local group
+  group="$(local_property 'keepassxc.group')"
+  printf '%s' "${group:-btcmap}"
+}
+
+keepass_keyfile() {
+  if [ -n "${BTCMAP_KEEPASS_KEYFILE:-}" ]; then
+    printf '%s' "$BTCMAP_KEEPASS_KEYFILE"
+    return 0
+  fi
+  local_property 'keepassxc.keyfile'
+}
+
+keepass_available() {
+  command -v keepassxc-cli >/dev/null 2>&1 &&
+    [ -n "$(keepass_db)" ] &&
+    [ -f "$(keepass_db)" ]
+}
+
+_keepass_password=""
+keepass_master_password() {
+  if [ -n "$_keepass_password" ]; then
+    return 0
+  fi
+  local db
+  db="$(keepass_db)"
+  if ! exec 3<>/dev/tty 2>/dev/null; then
+    err "KeePassXC needs an interactive terminal to ask for the database password."
+    return 1
+  fi
+  # Write the prompt straight to the terminal too: read -p is skipped when the
+  # shell thinks stdin is not a terminal, and stderr may be redirected.
+  printf 'Unlocking KeePassXC database: %s\n' "$db" >&3
+  printf 'Enter KeePassXC master password (input hidden): ' >&3
+  if ! IFS= read -r -s _keepass_password <&3; then
+    printf '\n' >&3
+    exec 3>&-
+    err "could not read the KeePassXC database password"
+    return 1
+  fi
+  printf '\n' >&3
+  exec 3>&-
+  if [ -z "$_keepass_password" ]; then
+    err "empty KeePassXC database password"
+    return 1
+  fi
+}
+
+keepass_password() {
+  local entry="$1" db keyfile value
+  db="$(keepass_db)"
+  keyfile="$(keepass_keyfile)"
+  keepass_master_password || return 1
+  local -a args=(-q -s -a password)
+  if [ -n "$keyfile" ]; then
+    args+=(-k "$keyfile")
+  fi
+  value="$(printf '%s\n' "$_keepass_password" | keepassxc-cli show "${args[@]}" "$db" "$entry")" || return 1
+  if [ -z "$value" ]; then
+    err "KeePassXC entry '$entry' has an empty password"
+    return 1
+  fi
+  printf '%s' "$value"
+}
+
+_team_secret_keystore_password=""
+_team_secret_key_password=""
+_team_secret_bunny_api_key=""
+
+# Loads the requested secrets into shell variables, asking for the KeePassXC
+# database password at most once per devtools invocation. Call this in the
+# parent shell before any command substitution that reads the secrets.
+load_team_secrets() {
+  local name env_var cached_var value
+  local use_keepass=0
+
+  for name in "$@"; do
+    case "$name" in
+      android-keystore-password)
+        env_var=BTCMAP_KEYSTORE_PASSWORD
+        cached_var=_team_secret_keystore_password
+        ;;
+      android-key-password)
+        env_var=BTCMAP_KEY_PASSWORD
+        cached_var=_team_secret_key_password
+        ;;
+      bunny-api-key)
+        env_var=BUNNY_API_KEY
+        cached_var=_team_secret_bunny_api_key
+        ;;
+      *)
+        err "unknown secret '$name'"
+        return 1
+        ;;
+    esac
+    if [ -n "${!env_var:-}" ] || [ -n "${!cached_var:-}" ]; then
+      continue
+    fi
+    if keepass_available; then
+      use_keepass=1
+    else
+      err "no value for secret '$name'; set $env_var or configure keepassxc.db in local.properties"
+      return 1
+    fi
+  done
+
+  if [ "$use_keepass" = 1 ]; then
+    keepass_master_password || return 1
+  fi
+
+  for name in "$@"; do
+    case "$name" in
+      android-keystore-password)
+        env_var=BTCMAP_KEYSTORE_PASSWORD
+        cached_var=_team_secret_keystore_password
+        ;;
+      android-key-password)
+        env_var=BTCMAP_KEY_PASSWORD
+        cached_var=_team_secret_key_password
+        ;;
+      bunny-api-key)
+        env_var=BUNNY_API_KEY
+        cached_var=_team_secret_bunny_api_key
+        ;;
+    esac
+    if [ -n "${!cached_var:-}" ]; then
+      continue
+    fi
+    if [ -n "${!env_var:-}" ]; then
+      value="${!env_var}"
+    else
+      value="$(keepass_password "$(keepass_group)/$name")" || return 1
+    fi
+    if [ -z "$value" ]; then
+      err "no value for secret '$name'; set $env_var or add KeePassXC entry '$(keepass_group)/$name'"
+      return 1
+    fi
+    printf -v "$cached_var" '%s' "$value"
+  done
+
+  unset _keepass_password
+}
+
+run_gradle_signed() {
+  if [ -z "$_team_secret_keystore_password" ] || [ -z "$_team_secret_key_password" ]; then
+    err "signing secrets were not loaded"
+    return 1
+  fi
+  BTCMAP_KEYSTORE_PASSWORD="$_team_secret_keystore_password" \
+  BTCMAP_KEY_PASSWORD="$_team_secret_key_password" \
+    ./gradlew "$@"
+}
+
+# END secrets section
+
 # START signing section
 
 android_sdk_dir() {
@@ -281,7 +467,7 @@ assert_apk_signed() {
     return 1
   fi
   if ! "$apksigner" verify --print-certs "$apk" >/dev/null 2>&1; then
-    echo "Error: $apk is not signed. Add the release keystore properties to local.properties." >&2
+    echo "Error: $apk is not signed. Configure the release signing secrets in KeePassXC or the BTCMAP_* environment variables." >&2
     return 1
   fi
   echo "$apk is signed."
@@ -323,17 +509,15 @@ cmd_website() {
 
 # START cdn section
 
-# BunnyCDN API key for the static.btcmap.org pull zone. Set BUNNY_API_KEY in
-# the environment or add `bunny.api.key=...` to local.properties.
+# BunnyCDN API key for the static.btcmap.org pull zone. Resolved by
+# load_team_secrets from the environment or KeePassXC.
 bunny_api_key() {
   if [ -n "${BUNNY_API_KEY:-}" ]; then
     printf '%s' "$BUNNY_API_KEY"
     return 0
   fi
-  local key
-  key="$(sed -n 's/^bunny\.api\.key=//p' local.properties 2>/dev/null | head -n1)"
-  if [ -n "$key" ]; then
-    printf '%s' "$key"
+  if [ -n "${_team_secret_bunny_api_key:-}" ]; then
+    printf '%s' "$_team_secret_bunny_api_key"
     return 0
   fi
   return 1
@@ -342,7 +526,7 @@ bunny_api_key() {
 assert_bunny_api_key() {
   if ! bunny_api_key >/dev/null; then
     err "no BunnyCDN API key; refusing to deploy without purging the CDN cache."
-    err "Set BUNNY_API_KEY in the environment or add 'bunny.api.key=...' to local.properties."
+    err "Set BUNNY_API_KEY or add KeePassXC entry '$(keepass_group)/bunny-api-key'."
     return 1
   fi
 }
@@ -924,6 +1108,7 @@ cmd_app_bundle_web_font() {
 # offline snapshots keep stable names, so the pull zone is purged after the
 # upload.
 cmd_app_deploy_web() {
+  load_team_secrets bunny-api-key || return 1
   assert_bunny_api_key
   if [ -z "$(pull_zone_id_for_hostname "app.btcmap.org")" ]; then
     err "the app.btcmap.org pull zone is not visible to the Bunny API key"
@@ -1344,6 +1529,11 @@ PY
 
 cmd_app_deploy() {
   parse_deploy_platforms "$@" || return 1
+  local secret_names=(bunny-api-key)
+  if [ -n "$deploy_android" ]; then
+    secret_names+=(android-keystore-password android-key-password)
+  fi
+  load_team_secrets "${secret_names[@]}" || return 1
   assert_bunny_api_key
 
   # Windows and macOS come from Conveyor, but their download sites are separate:
@@ -1390,7 +1580,11 @@ cmd_app_deploy() {
   if [ -n "$deploy_linux" ]; then
     gradle_properties+=("-PbtcmapChannel=beta")
   fi
-  ./gradlew "${gradle_tasks[@]}" "${gradle_properties[@]}"
+  if [ -n "$deploy_android" ]; then
+    run_gradle_signed "${gradle_tasks[@]}" "${gradle_properties[@]}"
+  else
+    ./gradlew "${gradle_tasks[@]}" "${gradle_properties[@]}"
+  fi
 
   local appimage_out="desktopApp/build/compose/appimage/BTC-Map-x86_64.AppImage"
   local windows_out="desktopApp/build/conveyor/beta-windows"
@@ -1527,6 +1721,8 @@ JSON
 # `release/` directory in the repository root. Nothing is uploaded; this only
 # prepares the files.
 cmd_app_prepare_release() {
+  load_team_secrets android-keystore-password android-key-password || return 1
+
   # Resolve the signing key before Gradle runs: the generated Conveyor config
   # includes it, so it has to exist by the time writeConveyorConfig writes that.
   local conveyor
@@ -1536,7 +1732,7 @@ cmd_app_prepare_release() {
   # The desktop app is a single build every channel shares, so its packages come
   # from the ordinary jar. The generated Conveyor config has to be written before
   # Conveyor reads it.
-  ./gradlew assembleRelease :desktopApp:createDistributable \
+  run_gradle_signed assembleRelease :desktopApp:createDistributable \
     :shared:jvmJar :ui:jvmJar :desktopApp:jar :desktopApp:writeConveyorConfig "$@"
 
   local apk_dir="app/build/outputs/apk/release"
@@ -1603,4 +1799,6 @@ main() {
   esac
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

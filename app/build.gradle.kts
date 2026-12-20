@@ -8,6 +8,11 @@ val localProperties = Properties().apply {
     }
 }
 
+// Signing passwords come from the environment. devtools loads them from
+// KeePassXC and passes them only to its Gradle invocation.
+val releaseKeystorePassword = providers.environmentVariable("BTCMAP_KEYSTORE_PASSWORD").orNull
+val releaseKeyPassword = providers.environmentVariable("BTCMAP_KEY_PASSWORD").orNull
+
 /*
  * When this build was made, in epoch milliseconds, used by the beta update
  * check to tell one deploy from the next (a beta is rebuilt at one version
@@ -63,9 +68,9 @@ android {
         if (keystorePath != null) {
             create("release") {
                 storeFile = rootProject.file(keystorePath)
-                storePassword = localProperties.getProperty("release.keystore.password")
+                storePassword = releaseKeystorePassword
                 keyAlias = localProperties.getProperty("release.key.alias")
-                keyPassword = localProperties.getProperty("release.key.password")
+                keyPassword = releaseKeyPassword
             }
         }
     }
