@@ -64,6 +64,7 @@ import org.btcmap.note.Notes
 import org.btcmap.platform.ioDispatcher
 import org.btcmap.search.NominatimSearch
 import org.btcmap.settings.KEY_AUTH_TOKEN
+import org.btcmap.settings.MapStyle
 import org.btcmap.settings.Settings
 import org.btcmap.settings.applyLanguage
 import org.btcmap.settings.hostedStyleUrl
@@ -88,7 +89,6 @@ import org.w3c.dom.HTMLElement
 private const val API_URL = "https://api.btcmap.org"
 private const val USER_AGENT = "btcmap-web"
 private const val DATABASE_NAME = "btcmap.db"
-private const val ICON_FONT_URL = "material-symbols.ttf"
 private const val BUNDLES_PATH = "bundles"
 
 @JsFun("(path) => { window.history.pushState(null, '', path); }")
@@ -121,6 +121,22 @@ private external fun jsReplacePath(path: String)
     }""",
 )
 private external fun lockCanvasTouchAction()
+
+/**
+ * The bundled style URL for [style], served from this site's own CDN origin.
+ * The bundled JSON keeps the same style choices as the hosted URLs while
+ * avoiding a separate cross-origin request with no cache policy.
+ */
+private fun webStyleUrl(style: MapStyle, darkSystemTheme: Boolean): String {
+    val name = when (style) {
+        MapStyle.Auto -> if (darkSystemTheme) "dark" else "light"
+        MapStyle.Dark, MapStyle.DarkMatter -> "dark"
+        MapStyle.Liberty -> "liberty"
+        MapStyle.Positron -> "positron"
+        MapStyle.Bright -> "bright"
+    }
+    return document.baseURI.substringBeforeLast('/') + "/map-styles/" + name + ".json"
+}
 
 /** The snapshot at [name], fetched from the same CDN origin as the app shell. */
 private suspend fun bundleSource(http: HttpClient, name: String): Source {
@@ -458,7 +474,7 @@ private class WebServices(
             val iconFont = FontFamily(
                 Font(
                     identity = "material-symbols",
-                    data = http.get(ICON_FONT_URL).body(),
+                    data = http.get(WEB_ICON_FONT_URL).body(),
                 ),
             )
 
@@ -536,7 +552,7 @@ private class WebServices(
                 offlineStyleUrlFor = { style -> style.hostedStyleUrl(systemDarkTheme()) },
                 offlineStyleMatches = { _, _ -> false },
                 usingOpenFreeMap = true,
-                styleFor = { style -> MapStyleSpec(style.hostedStyleUrl(systemDarkTheme()), null) },
+                styleFor = { style -> MapStyleSpec(webStyleUrl(style, systemDarkTheme()), null) },
                 iconFont = iconFont,
                 nominatimSearch = NominatimSearch.create("$USER_AGENT (https://btcmap.org)"),
             )

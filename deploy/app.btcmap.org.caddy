@@ -42,19 +42,22 @@
     header @immutable Cache-Control "public, max-age=31536000, immutable"
 
     # The loader, database worker and SQLite wasm keep stable names, so a
-    # browser cache longer than the deploy gap can mix an old loader or worker
-    # with a new shell and wasm binary. Revalidate them on every load instead.
+    # browser must revalidate them on every load: caching one past a deploy
+    # could mix an old loader with a new shell or wasm binary. Shared caches
+    # may hold a short copy so ordinary loads do not reach the origin.
     @scripts path *.js *.mjs /sqlite3.wasm
-    header @scripts Cache-Control "no-cache"
+    header @scripts Cache-Control "public, max-age=0, s-maxage=300, must-revalidate"
 
-    # The offline snapshots change only when they are rebound; a fresh install
-    # fetches them once and the delta sync covers anything newer.
-    @bundles path /bundles/*
+    # The offline snapshots and bundled map styles change only when they are
+    # rebound; a fresh install fetches the snapshots once and the delta sync
+    # covers anything newer.
+    @bundles path /bundles/* /map-styles/*
     header @bundles Cache-Control "public, max-age=86400"
 
-    # The entry point must always be revalidated.
+    # The entry point must always be revalidated by browsers, but may sit at the
+    # edge briefly like the deep-link shell.
     @revalidate path / /index.html *.html
-    header @revalidate Cache-Control "no-cache"
+    header @revalidate Cache-Control "public, max-age=0, s-maxage=300, must-revalidate"
 
     # A deep link is the same shell as the entry point, but rewritten after the
     # headers were matched. Let the edge hold it briefly instead of falling back

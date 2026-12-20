@@ -19,7 +19,7 @@ area link pages.
 | Language / compiler | Kotlin `2.5.0`, Kotlin/Wasm (`wasmJs` target), Compose compiler plugin |
 | UI | Compose Multiplatform `1.14.0-alpha01` (Material 3), shared `:ui` and `:shared` modules |
 | Rendering | Skiko/Skia WebGL2 canvas; Skiko `0.158.0` splits Skia into `skiko.wasm` + the `skiko-ganesh` side module |
-| Map | MapLibre Compose `0.22.0` (Rust `mln-rs` engine, WebGL wasm runtime); default styles use `static.btcmap.org` style JSON, tiles/sprites/glyphs use `tiles.openfreemap.org`; other styles use OpenFreeMap style URLs |
+| Map | MapLibre Compose `0.22.0` (Rust `mln-rs` engine, WebGL wasm runtime); style JSON is bundled from `app/src/main/assets/map-styles` and served from `/map-styles/*` on the app's CDN origin, tiles/sprites/glyphs come from `tiles.openfreemap.org` |
 | Database | `androidx.sqlite` `WebWorkerSQLiteDriver` + `@sqlite.org/sqlite-wasm` `3.54.1-build1` running in a module Web Worker on an OPFS SAH pool (`btcmap-sahpool`) |
 | Networking | Ktor client (JS), kotlinx-serialization JSON, `api.btcmap.org` REST API; Coil 3 with Ktor fetcher and SVG decoder |
 | Platform APIs | kotlinx-datetime, kotlinx-browser, okio, `Intl` number/date formatting, Clipboard/Share/download APIs |
@@ -63,9 +63,10 @@ compressed form.
 | --- | ---: | ---: | ---: | --- |
 | `sqlite-worker.mjs` + `sqlite3.mjs` + `sqlite3-opfs-async-proxy.js` | 0.68 MiB | 0.18 MiB | 0.18 MiB | Database worker init |
 | `sqlite3.wasm` | 0.84 MiB | 0.39 MiB | 0.40 MiB | Database worker init |
-| `material-symbols.ttf` | 0.80 MiB | 0.35 MiB | 0.36 MiB | Icon font for the shell |
+| `material-symbols.ttf?v=<hash>` | 0.80 MiB | 0.35 MiB | 0.36 MiB | Icon font for the shell |
 | MapLibre runtime wasm (2 content-hashed files) | 8.68 MiB | 3.07 MiB | 3.06 MiB | Map initialization |
-| **Total after first frame** | **10.99 MiB** | **3.99 MiB** | **4.01 MiB** | |
+| `map-styles/*.json` (5 bundled styles; one loaded) | 0.41 MiB | 0.02 MiB | 0.03 MiB | Map style |
+| **Total after first frame** | **11.40 MiB** | **4.01 MiB** | **4.04 MiB** | |
 
 ### First-install data snapshots
 
@@ -79,12 +80,12 @@ compressed form.
 
 - A fresh profile downloads the snapshots once (unless already seeded); a seeded
   profile skips them and only syncs API deltas.
-- The full production directory excluding `*.map` is **55.91 MiB**; including
-  source maps it is **58.78 MiB**.
+- The full production directory excluding `*.map` is **56.33 MiB**; including
+  source maps it is **59.20 MiB**.
 - A first-ever visit therefore transfers roughly **15 MiB compressed** for the
-  app + snapshots (plus fonts, map style/tiles and API responses). A returning
-  visitor with cached immutable assets revalidates only the `no-cache` files and
-  skips the snapshots.
+  app + snapshots (plus map tiles/images and API responses). A returning
+  visitor with cached immutable assets revalidates only the fixed-name shell
+  files and skips the snapshots.
 
 ## Cold loading flow
 
@@ -97,11 +98,11 @@ below. On a cache miss the edge pulls from the Caddy origin; on a hit it serves
 the cached object without contacting the origin.
 
 - Hashed wasm assets are `immutable` and are served from the edge after the
-  first pull (`cdn-cache: HIT` observed for a hashed map wasm).
-- `index.html`, `btcmap.js`, workers and `sqlite3.wasm` are `no-cache`, so the
-  browser always revalidates them and the edge revalidates with the origin
-  (`cdn-cache: MISS` / `cdn-requestpullcode: 200` observed, even for repeated
-  requests).
+  first pull.
+- `index.html`, `btcmap.js`, workers and `sqlite3.wasm` use
+  `public, max-age=0, s-maxage=300, must-revalidate`: browsers always
+  revalidate them, while shared caches may hold a five-minute copy so ordinary
+  loads do not have to reach the origin.
 - Every deploy replaces non-hashed files in place, so `./devtools app deploy-web`
   **purges the whole pull zone** after rsyncing. The first requests after a
   deploy are edge misses; the pull zone is populated again on demand.
@@ -115,9 +116,11 @@ the cached object without contacting the origin.
 
 ### 2. HTML shell and startup screen
 
-The browser receives the small `index.html` (15 KB, `no-cache`) and immediately
-paints the plain-HTML loading spinner (`#startup`) with light/dark background
-matching the system theme. Inline scripts in the shell:
+The browser receives the small `index.html` (15 KB, revalidated on every load)
+and immediately paints the plain-HTML loading spinner (`#startup`) with
+light/dark background matching the system theme. The head also preconnects to
+`tiles.openfreemap.org`, `api.btcmap.org` and `static.btcmap.org` so their DNS
+and TLS setup overlaps the app startup. Inline scripts in the shell:
 
 1. Install touch/pointer shims for mobile browsers (coalesced pointer samples,
    per-frame touch-move replay) and suppress Safari's non-standard gesture
@@ -134,7 +137,7 @@ Compose frame has been painted.
 
 ### 3. JavaScript and Wasm bootstrap
 
-`btcmap.js` (0.87 MiB, `no-cache`, zstd/gzip) evaluates the webpack bundle,
+`btcmap.js` (0.87 MiB, revalidated per load, zstd/gzip) evaluates the webpack bundle,
 which contains the Kotlin/Wasm glue, Compose runtime/UI, shared app logic and
 Skiko bindings. It then starts fetching the three content-hashed Wasm modules in
 parallel:
@@ -159,13 +162,14 @@ benchmarks below.
 `WebServices.create` runs on the main event loop and suspends on I/O:
 
 1. Opens `btcmap.db` through `WebWorkerSQLiteDriver`. The page spawns the module
-   worker `sqlite-worker.mjs` (`no-cache`), which imports `sqlite3.mjs`
-   (`no-cache`) and `sqlite3.wasm` (`no-cache`), checks for OPFS, installs the
-   single-tab SAH pool, and creates/migrates the schema in the worker so SQLite work never blocks the Compose frame loop.
+   worker `sqlite-worker.mjs` (revalidated per load), which imports `sqlite3.mjs`
+   and `sqlite3.wasm` (also revalidated per load), checks for OPFS, installs the
+   single-tab SAH pool, and creates/migrates the schema in the worker so SQLite
+   work never blocks the Compose frame loop.
 2. Preloads settings from the database and applies the saved language/theme.
-3. Fetches `material-symbols.ttf` (`immutable`) from the same origin and parses
-   it before building the shell so icon ligatures render correctly on the first
-   map frame.
+3. Fetches `material-symbols.ttf?v=<content-hash>` (`immutable`) from the same
+   origin and parses it before building the shell so icon ligatures render
+   correctly on the first map frame.
 4. Builds the Ktor API client (`User-Agent: btcmap-web`), a separate Coil image
    loader without the custom User-Agent (avoids a CORS preflight on the static
    image host), and `SyncManager`, then calls `syncManager.start()`.
@@ -173,11 +177,12 @@ benchmarks below.
 ### 5. Map and data sync
 
 - The map screen creates the MapLibre Compose runtime. Its two content-hashed
-  wasm files (`immutable`) load from the app origin. The default style JSON
-  (`light.json` / `dark.json` for `Auto`, or the selected OpenFreeMap style)
-  comes from `static.btcmap.org` or `tiles.openfreemap.org`; sprites, glyphs and
-  vector tiles come from `tiles.openfreemap.org`. These are external origins
-  whose caching is controlled by those hosts.
+  wasm files (`immutable`) load from the app origin. The style JSON
+  (`/map-styles/light.json`, `dark.json`, `liberty.json`, `positron.json` or
+  `bright.json`, generated from the shared Android/desktop style assets at
+  build time) also loads from the app's own CDN origin, cached for 24 hours;
+  sprites, glyphs and vector tiles come from `tiles.openfreemap.org` (and the
+  style's OpenFreeMap source URLs), whose caching is controlled by that host.
 - `SyncManager` runs one full sync in order: **places seed → places delta →
   events seed → events delta → comments seed → comments delta → areas seed →
   areas delta → notes/account refresh**.
@@ -199,21 +204,21 @@ benchmarks below.
 
 Single cold run of the production build on a Linux workstation with hardware
 WebGL (AMD RX 6600 XT), localhost static origin, fresh Chromium 159 profile.
-External style/tile/API requests used the real network from Thailand, so later
-phases vary with network conditions.
+External tile/API requests used the real network from Thailand, so later phases
+vary with network conditions.
 
 | Approx. time after navigation | Event |
 | ---: | --- |
 | ~14 ms | `index.html` DOMContentLoaded; `#startup` visible |
 | ~14–22 ms | `btcmap.js` fetched |
-| ~133–139 ms | Skiko/app wasm requests begin (after JS evaluation) |
-| **~395 ms** | **first Compose frame; `data-app-ready`; `#startup` removed** |
-| ~404 ms | SQLite worker + `sqlite3.mjs` start loading |
-| ~477 ms | `material-symbols.ttf` starts |
-| ~630 ms | MapLibre runtime wasm starts |
-| ~648 ms | `bundled-places.json` starts (128 ms local fetch) |
-| ~0.9 s | hosted map style (`light.json`) requested |
-| ~2.1 s | first OpenFreeMap tiles requested |
+| ~133–141 ms | Skiko/app wasm requests begin (after JS evaluation) |
+| **~387–395 ms** | **first Compose frame; `data-app-ready`; `#startup` removed** |
+| ~395–404 ms | SQLite worker + `sqlite3.mjs` start loading |
+| ~473 ms | `<hash>`-versioned icon font starts |
+| ~636 ms | MapLibre runtime wasm starts |
+| ~640 ms | `bundled-places.json` starts (121 ms local fetch) |
+| ~924 ms | bundled map style (`/map-styles/light.json`) requested |
+| ~1.0 s | first OpenFreeMap tiles requested |
 | ~3.5 s | places delta sync request starts after the snapshot import |
 
 ## Caching policies
@@ -223,9 +228,9 @@ BunnyCDN edge honors the origin headers.
 
 | Path | `Cache-Control` | Rationale |
 | --- | --- | --- |
-| `/`, `/index.html`, `*.html`, `*.js`, `*.mjs`, `/sqlite3.wasm` | `no-cache` | Entry point, loader, database worker and fixed-name SQLite binary must revalidate so a new deploy cannot mix old and new versions. |
-| Hashed `*.wasm` (app, Skiko, Ganesh, MapLibre) and `*.ttf` | `public, max-age=31536000, immutable` | Content-hashed wasm is safe to cache for a year; deploy purges the pull zone. `material-symbols.ttf` has a stable name but is included in the deploy purge. |
-| `/bundles/*` | `public, max-age=86400` | Offline snapshots change only when rebundled; a fresh install fetches them once and the API delta covers anything newer. |
+| `/`, `/index.html`, `*.html`, `*.js`, `*.mjs`, `/sqlite3.wasm` | `public, max-age=0, s-maxage=300, must-revalidate` | Entry point, loader, database worker and fixed-name SQLite binary must be revalidated by browsers so a new deploy cannot mix old and new versions; shared caches may hold a five-minute copy. |
+| Hashed `*.wasm` (app, Skiko, Ganesh, MapLibre) and `*.ttf` (with content hash in the URL) | `public, max-age=31536000, immutable` | Content-hashed wasm and icon font are safe to cache for a year; deploy purges the pull zone. |
+| `/bundles/*`, `/map-styles/*` | `public, max-age=86400` | Offline snapshots and bundled map styles change only when rebundled; a fresh install fetches snapshots once and the API delta covers anything newer. |
 | Event/place/area detail pages and other SPA deep links | `public, max-age=300` | Link-preview pages are rendered from the shell plus API data; five minutes lets the edge hold them without stranding users on an old shell after a missed purge. Detail pages go through `app_pages.py`; plain SPA links are rewritten to `index.html`. |
 
 Additional headers/behavior:
@@ -235,10 +240,11 @@ Additional headers/behavior:
 - `./devtools app deploy-web` refuses to deploy without a Bunny API key and a
   visible pull zone, because every deploy needs a full pull-zone purge. Per-URL
   purges were not reliable for the custom hostname.
-- Post-deploy freshness: changed wasm hashes get new URLs; `no-cache` files are
-  revalidated per load; bundles can be up to 24 h stale in an edge/browser cache
-  (the delta sync corrects data after seeding); link previews can be up to 5 min
-  stale.
+- Post-deploy freshness: changed wasm/font hashes get new URLs; the shell,
+  `btcmap.js`, workers and SQLite files are revalidated by browsers on every load
+  (shared caches can serve up to 5 min); bundles/styles can be up to 24 h stale
+  in an edge/browser cache (the delta sync corrects data after seeding); link
+  previews can be up to 5 min stale.
 
 ## Performance stats
 
@@ -270,10 +276,10 @@ What changed in `1.14.0-alpha01`:
 ### Payload notes
 
 - First frame needs ~18.13 MiB raw / ~6.0 MiB compressed of HTML+JS+WASM.
-- First-ever visit then fetches ~11 MiB raw / ~4 MiB compressed of SQLite, icon
-  font and map runtime assets, plus ~26.7 MiB raw / ~5 MiB compressed of
-  snapshots (if not already seeded), before map tiles/style/images and API
-  deltas.
+- First-ever visit then fetches ~11.4 MiB raw / ~4 MiB compressed of SQLite,
+  icon font, map runtime and bundled styles, plus ~26.7 MiB raw / ~5 MiB
+  compressed of snapshots (if not already seeded), before map tiles/images and
+  API deltas.
 - Hashed wasm and the icon font are cached for a year in the browser; returning
   loads avoid their network download and benchmark `data-app-ready` around
   330 ms on hardware WebGL (localhost).
@@ -297,22 +303,17 @@ What changed in `1.14.0-alpha01`:
   the tab closes and is re-seeded next start.
 - **No offline app shell**: there is no service worker/PWA cache. A cold start
   needs the network to load the shell, JS and wasm (browser HTTP cache helps on
-  repeats); map styles, sprites, tiles and API calls are external network
-  dependencies. Offline map packs are not implemented on web
-  (`NoOfflinePacks`).
+  repeats); sprites, tiles and API calls are external network dependencies.
+  Offline map packs are not implemented on web (`NoOfflinePacks`).
 - **Unimplemented web platform features**: photo selection is stubbed
   (`pickPhotos()` returns empty; avatar picking is wired), and in-app update
   checking/dialogs are no-ops. Browser downloads/`share` are used for `.ics`
   files and share text instead.
-- **Large cold payload**: the app is ~29 MiB raw (~10 MiB compressed) of JS/Wasm
-  after the first frame plus snapshots on a fresh install; the first frame alone
-  is ~18 MiB raw (~6 MiB compressed). First paint is fast on localhost, but real
-  cold-start time is dominated by CDN/network transfer of the three wasm modules.
-- **Stable-name `material-symbols.ttf` is marked immutable**: the pull zone purge
-  updates the edge on deploy, but a browser that already cached the font under
-  the same URL with `max-age=31536000, immutable` may keep the old subset until
-  cache expiry; version or hash the font URL if the subset changes and returning
-  users must get it immediately.
+- **Large cold payload**: the app is ~29.5 MiB raw (~10 MiB compressed) of
+  JS/Wasm, styles and post-first-frame assets plus snapshots on a fresh install;
+  the first frame alone is ~18 MiB raw (~6 MiB compressed). First paint is fast
+  on localhost, but real cold-start time is dominated by CDN/network transfer of
+  the three wasm modules.
 - **Compose Multiplatform 1.14.0-alpha01 is an alpha**: its web accessibility
   tree is now created lazily and exposed only after explicit activation via a
   visually hidden screen-reader button; this is intentional upstream behavior,
