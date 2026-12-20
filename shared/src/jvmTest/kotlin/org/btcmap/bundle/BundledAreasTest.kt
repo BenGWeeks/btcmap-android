@@ -111,6 +111,30 @@ class BundledAreasTest {
     }
 
     @Test
+    fun readBundledArea_acceptsSerializedGeoJsonString() {
+        val json = """
+            {
+              "id": 42,
+              "name": "Grand Paris",
+              "type": "community",
+              "url_alias": "grand-paris",
+              "website_url": "https://btcmap.org/community/grand-paris",
+              "geo_json": "{\"type\":\"Polygon\",\"coordinates\":[[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,0.0]]]}",
+              "updated_at": "2026-03-01T12:00:00Z"
+            }
+        """.trimIndent()
+
+        val area = parseBundledArea(json)
+
+        Assert.assertEquals(
+            parseJsonObject(
+                """{"type":"Polygon","coordinates":[[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,0.0]]]}""",
+            ),
+            parseJson(area.geoJson!!),
+        )
+    }
+
+    @Test
     fun readBundledArea_acceptsMissingOptionalFields() {
         val json = """
             {

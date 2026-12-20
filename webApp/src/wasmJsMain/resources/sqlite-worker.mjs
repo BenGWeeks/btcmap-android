@@ -15,6 +15,7 @@
  */
 
 import sqlite3InitModule from './sqlite3.mjs';
+import { importBundle } from './bundled-import.mjs';
 
 let sqlite3 = null;
 // The class the worker opens databases with: the OPFS pool's database class
@@ -24,6 +25,13 @@ let Db = null;
 // Why the database could not be opened, if it could not. Requests are answered
 // with this instead of being left pending.
 let initError = null;
+// The connection the app opened, used by custom commands such as bundle import.
+let activeDatabaseId = null;
+// The OPFS pool helper (null when OPFS is unavailable) and the prebuilt
+// snapshot the host configured for fresh installs.
+let poolUtil = null;
+let snapshotUrl = null;
+let snapshotVersion = null;
 
 const BUSY_MESSAGE = 'Could not open the local database. BTC Map is probably ' +
     'already open in another tab; close the other tabs and reload this page.';
@@ -31,16 +39,115 @@ const BUSY_MESSAGE = 'Could not open the local database. BTC Map is probably ' +
 // Maps to track active database connections and prepared statements by their unique IDs.
 const databases = new Map(); // stores databaseId -> SQLiteDbObject
 const statements = new Map(); // stores statementId -> SQLiteStatementObject
+const statementSql = new Map(); // stores statementId -> trimmed SQL text
+// Driver transaction state, so a worker-side import can wait for or defer
+// concurrent Kotlin transactions rather than colliding with their BEGIN.
+let driverInTransaction = false;
+let bundleImportActive = false;
+const pendingDuringImport = [];
 
 // Counters to generate unique IDs for new database connections and statements.
 let nextDatabaseId = 0;
 let nextStatementId = 0;
 
-function openRequest(id, requestData) {
+function configureSnapshotRequest(id, requestData) {
+    snapshotUrl = requestData.url || null;
+    snapshotVersion = requestData.version ?? null;
+}
+
+function checkSnapshotChunk(chunk) {
+    if (chunk.byteLength < 64) {
+        throw new Error('Bundled database header is truncated');
+    }
+    const view = new DataView(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+    const version = view.getUint32(60, false);
+    if (snapshotVersion != null && version !== snapshotVersion) {
+        throw new Error(
+            `Bundled database schema ${version} does not match ${snapshotVersion}`,
+        );
+    }
+}
+
+function sahPoolPath(fileName) {
+    // The SAH pool normalizes SQLite open paths with URL parsing, so
+    // importDb/unlink must use the same `/name` form.
+    return new URL(fileName, 'file://localhost/').pathname;
+}
+
+async function installSnapshotIfNeeded(fileName) {
+    if (!poolUtil || !snapshotUrl) return;
+    const poolPath = sahPoolPath(fileName);
+    if (poolUtil.getFileNames().includes(poolPath)) return;
+
+    const started = performance.now();
+    const response = await fetch(snapshotUrl);
+    if (!response.ok) {
+        throw new Error(`Could not fetch ${snapshotUrl}: ${response.status}`);
+    }
+    if (!response.body) throw new Error(`Empty response for ${snapshotUrl}`);
+    const reader = response.body.getReader();
+    let pendingHeader = new Uint8Array(0);
+    let checkedHeader = false;
+    let written = 0;
+    await poolUtil.importDb(poolPath, async () => {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) return undefined;
+            if (!checkedHeader) {
+                if (pendingHeader.byteLength === 0 && value.byteLength >= 64) {
+                    checkSnapshotChunk(value);
+                    checkedHeader = true;
+                    written += value.byteLength;
+                    return value;
+                }
+                const combined = new Uint8Array(pendingHeader.byteLength + value.byteLength);
+                combined.set(pendingHeader);
+                combined.set(value, pendingHeader.byteLength);
+                pendingHeader = combined;
+                if (pendingHeader.byteLength < 64) continue;
+                checkSnapshotChunk(pendingHeader);
+                checkedHeader = true;
+                const chunk = pendingHeader;
+                pendingHeader = new Uint8Array(0);
+                written += chunk.byteLength;
+                return chunk;
+            }
+            written += value.byteLength;
+            return value;
+        }
+    });
+    console.info(
+        'btcmap: imported bundled database',
+        written,
+        'bytes in',
+        Math.round(performance.now() - started),
+        'ms',
+    );
+}
+
+async function openRequest(id, requestData) {
     try {
+        try {
+            await installSnapshotIfNeeded(requestData.fileName);
+        } catch (error) {
+            // A missing, mismatched or interrupted snapshot must not prevent
+            // the app from opening an empty database and using JSON seeding.
+            console.warn('btcmap: using JSON snapshots instead of prebuilt database', error);
+            if (poolUtil) {
+                try {
+                    const poolPath = sahPoolPath(requestData.fileName);
+                    if (poolUtil.getFileNames().includes(poolPath)) {
+                        poolUtil.unlink(poolPath);
+                    }
+                } catch {
+                    // Best effort cleanup of a failed import.
+                }
+            }
+        }
         const newDatabaseId = nextDatabaseId++;
         const newDatabase = new Db(requestData.fileName);
         databases.set(newDatabaseId, newDatabase);
+        activeDatabaseId = newDatabaseId;
         postMessage({'id': id, data: {'databaseId': newDatabaseId}});
     } catch (error) {
         postMessage({'id': id, error: error.message});
@@ -62,6 +169,7 @@ function prepareRequest(id, requestData) {
         }
         const statement = database.prepare(requestData.sql);
         statements.set(newStatementId, statement);
+        statementSql.set(newStatementId, (requestData.sql || '').trim());
         resultData.parameterCount = sqlite3.capi.sqlite3_bind_parameter_count(statement);
         for (let i = 0; i < statement.columnCount; i++) {
             resultData.columnNames.push(sqlite3.capi.sqlite3_column_name(statement, i));
@@ -96,6 +204,12 @@ function stepRequest(id, requestData) {
             }
             resultData.rows.push(statement.get([]));
         }
+        const sql = statementSql.get(requestData.statementId) || '';
+        if (isBeginSql(sql)) {
+            driverInTransaction = true;
+        } else if (isEndSql(sql)) {
+            driverInTransaction = false;
+        }
         postMessage({'id': id, data: resultData});
     } catch (error) {
         postMessage({'id': id, error: error.message});
@@ -112,6 +226,7 @@ function closeRequest(id, requestData) {
         try {
             statement.finalize();
             statements.delete(requestData.statementId);
+            statementSql.delete(requestData.statementId);
         } catch (error) {
             postMessage({'id': id, error: error.message});
         }
@@ -126,10 +241,94 @@ function closeRequest(id, requestData) {
         try {
             database.close();
             databases.delete(requestData.databaseId);
+            if (activeDatabaseId === requestData.databaseId) activeDatabaseId = null;
         } catch (error) {
             postMessage({'id': id, error: error.message});
         }
     }
+}
+
+
+function activeDatabase() {
+    if (activeDatabaseId != null) {
+        const database = databases.get(activeDatabaseId);
+        if (database) return database;
+    }
+    let latest = null;
+    for (const database of databases.values()) latest = database;
+    return latest;
+}
+
+function isBeginSql(sql) {
+    return /^BEGIN\b/i.test(sql);
+}
+
+function isEndSql(sql) {
+    if (/^ROLLBACK\s+TO\b/i.test(sql)) return false;
+    return /^(COMMIT|END|ROLLBACK)\b/i.test(sql);
+}
+
+function isReadSql(sql) {
+    return /^(SELECT|PRAGMA|EXPLAIN|VALUES)\b/i.test(sql);
+}
+
+// While a bundle import holds its single transaction open, reads may still run
+// on the same connection (they see the batch rows just inserted), but writes
+// are queued until the import finishes so they cannot join or disturb it.
+function isBlockedWhileImporting(requestMsg) {
+    if (!requestMsg || !requestMsg.data) return false;
+    const data = requestMsg.data;
+    if (data.cmd === 'prepare') {
+        return !isReadSql((data.sql || '').trim());
+    }
+    if (data.cmd === 'step') {
+        return !isReadSql((statementSql.get(data.statementId) || '').trim());
+    }
+    return false;
+}
+
+// Runs a bundled snapshot import entirely inside this worker: fetch, JSON
+// parse, field mapping and prepared-statement inserts never touch the UI
+// thread or go through thousands of driver messages.
+async function handleBundleImport(id, requestData) {
+    let outcome;
+    try {
+        // Let an already-open Kotlin transaction finish first. Its writes are
+        // held in pendingDuringImport while the import runs, so the import's
+        // own transaction can never collide with it.
+        while (driverInTransaction) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+        bundleImportActive = true;
+        const database = activeDatabase();
+        if (!database) throw new Error('Database is not open');
+        const imported = await importBundle({
+            db: database,
+            bundle: requestData.bundle,
+            url: requestData.url,
+            onProgress: (count) => postMessage({
+                id,
+                data: { kind: 'bundleImport', status: 'progress', imported: count },
+            }),
+        });
+        outcome = { status: 'done', imported };
+    } catch (error) {
+        outcome = {
+            status: 'error',
+            imported: 0,
+            error: error && error.message ? error.message : String(error),
+        };
+    } finally {
+        bundleImportActive = false;
+        const queued = pendingDuringImport.splice(0);
+        for (const message of queued) {
+            handleMessage({ data: message });
+        }
+    }
+    postMessage({
+        id,
+        data: { kind: 'bundleImport', ...outcome },
+    });
 }
 
 // A map that links command names (strings) to their respective handler functions.
@@ -138,10 +337,15 @@ const commandMap = {
     'prepare': prepareRequest,
     'step': stepRequest,
     'close': closeRequest,
+    'configureSnapshot': configureSnapshotRequest,
 };
 
 function handleMessage(e) {
     const requestMsg = e.data;
+    if (bundleImportActive && isBlockedWhileImporting(requestMsg)) {
+        pendingDuringImport.push(requestMsg);
+        return;
+    }
     if (!Object.hasOwn(requestMsg, 'data') && requestMsg.data == null) {
         postMessage(
             {'id': requestMsg.id, 'error': "Invalid request, missing 'data'."}
@@ -155,6 +359,10 @@ function handleMessage(e) {
         return;
     }
     const command = requestMsg.data.cmd;
+    if (command === 'importBundle') {
+        handleBundleImport(requestMsg.id, requestMsg.data);
+        return;
+    }
     const requestHandler = commandMap[command];
     if (requestHandler) {
         requestHandler(requestMsg.id, requestMsg.data);
@@ -205,7 +413,7 @@ sqlite3InitModule().then(async instance => {
     sqlite3 = instance;
     if (await hasOpfs()) {
         try {
-            const poolUtil = await sqlite3.installOpfsSAHPoolVfs({ name: 'btcmap-sahpool' });
+            poolUtil = await sqlite3.installOpfsSAHPoolVfs({ name: 'btcmap-sahpool' });
             Db = poolUtil.OpfsSAHPoolDb;
         } catch (error) {
             // The pool is single-tab: a second tab cannot take it. Refuse to

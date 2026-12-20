@@ -135,5 +135,21 @@ class ValidateTest(unittest.TestCase):
                     bundle_areas.validate([area(**{field: "Community"})])
 
 
+class OutputTest(unittest.TestCase):
+    def test_serializes_geo_json_as_compact_string(self):
+        [ready] = bundle_areas.for_output([
+            area(geo_json={"type": "Polygon", "coordinates": [[[0, 0], [1, 0]]]}),
+        ])
+
+        self.assertEqual(
+            '{"type":"Polygon","coordinates":[[[0,0],[1,0]]]}',
+            ready["geo_json"],
+        )
+
+    def test_leaves_missing_geo_json_none(self):
+        [ready] = bundle_areas.for_output([area(geo_json=None)])
+        self.assertIsNone(ready["geo_json"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8,15 +8,16 @@ import org.btcmap.db.bindTextOrNull
 import org.btcmap.db.bindInstant
 import org.btcmap.db.bindInstantOrNull
 import org.btcmap.db.escapeLikePattern
+import org.btcmap.db.insertRows
 import org.btcmap.db.getInstantOrNull
 import org.btcmap.db.getLongOrNull
 import org.btcmap.db.getTextOrNull
 import kotlin.time.Instant
 
 /**
- * Caps the number of bound variables per statement. Android 10 (minSdk 29)
- * ships SQLite with a limit of 999, and [PlaceQueries.selectByOsmIds] binds one
- * per id, so it splits large inputs into chunks below that.
+ * Caps the variables per ad-hoc query statement. Android 10 (minSdk 29) ships
+ * SQLite with a limit of 999, and [PlaceQueries.selectByOsmIds] binds one per
+ * id, so it splits large inputs into chunks below that.
  */
 private const val MAX_QUERY_VARIABLES = 900
 
@@ -27,68 +28,39 @@ private val INSERT_COLUMNS = listOf(
     REQUIRED_APP_URL, BOOSTED_UNTIL, COMMENTS, TELEGRAM, OSM_ID, DELETED_AT,
 )
 
-/**
- * How many rows go into one INSERT: SQLite takes 999 variables by default, and
- * the statement binds one per column per row.
- */
-private const val INSERT_ROWS_PER_STATEMENT = MAX_QUERY_VARIABLES / 23
-
-/** `(?1, ?2, …), (?24, …)` for [count] rows of [INSERT_COLUMNS]. */
-private fun placeholders(count: Int): String = buildString {
-    for (row in 0 until count) {
-        if (row > 0) append(',')
-        append('(')
-        for (column in 1..INSERT_COLUMNS.size) {
-            if (column > 1) append(',')
-            append('?').append(row * INSERT_COLUMNS.size + column)
-        }
-        append(')')
-    }
-}
+private val INSERT_PREFIX =
+    "INSERT OR REPLACE INTO $TABLE (${INSERT_COLUMNS.joinToString()})"
 
 class PlaceQueries(private val conn: SQLiteConnection) {
     suspend fun insert(rows: List<Place>) {
-        if (rows.isEmpty()) return
-
-        // A row per step means a message per row to the SQLite worker, and the
-        // whole chunk queues in front of whatever the map is asking for: on the
-        // browser a sync chunk could hold a viewport query for half a minute.
-        // Several rows per statement keep the queue short.
-        rows.chunked(INSERT_ROWS_PER_STATEMENT).forEach { chunk ->
-            conn.prepare(
-                """
-                INSERT OR REPLACE INTO $TABLE (${INSERT_COLUMNS.joinToString()})
-                VALUES ${placeholders(chunk.size)};
-                """
-            ).use { stmt ->
-                chunk.forEachIndexed { index, row ->
-                    val offset = index * INSERT_COLUMNS.size
-                    stmt.bindLong(offset + 1, row.id)
-                    stmt.bindInstant(offset + 2, row.updatedAt)
-                    stmt.bindDouble(offset + 3, row.lat)
-                    stmt.bindDouble(offset + 4, row.lon)
-                    stmt.bindText(offset + 5, row.icon)
-                    stmt.bindTextOrNull(offset + 6, row.name)
-                    stmt.bindJsonObjectOrNull(offset + 7, row.localizedName)
-                    stmt.bindInstantOrNull(offset + 8, row.verifiedAt)
-                    stmt.bindTextOrNull(offset + 9, row.address)
-                    stmt.bindTextOrNull(offset + 10, row.openingHours)
-                    stmt.bindTextOrNull(offset + 11, row.phone)
-                    stmt.bindHttpUrlOrNull(offset + 12, row.website)
-                    stmt.bindTextOrNull(offset + 13, row.email)
-                    stmt.bindHttpUrlOrNull(offset + 14, row.twitter)
-                    stmt.bindHttpUrlOrNull(offset + 15, row.facebook)
-                    stmt.bindHttpUrlOrNull(offset + 16, row.instagram)
-                    stmt.bindHttpUrlOrNull(offset + 17, row.line)
-                    stmt.bindHttpUrlOrNull(offset + 18, row.requiredAppUrl)
-                    stmt.bindInstantOrNull(offset + 19, row.boostedUntil)
-                    stmt.bindLongOrNull(offset + 20, row.comments)
-                    stmt.bindHttpUrlOrNull(offset + 21, row.telegram)
-                    stmt.bindTextOrNull(offset + 22, row.osmId)
-                    stmt.bindInstantOrNull(offset + 23, row.deletedAt)
-                }
-                stmt.step()
-            }
+        conn.insertRows(
+            prefix = INSERT_PREFIX,
+            columnCount = INSERT_COLUMNS.size,
+            rows = rows,
+        ) { stmt, offset, row ->
+            stmt.bindLong(offset + 1, row.id)
+            stmt.bindInstant(offset + 2, row.updatedAt)
+            stmt.bindDouble(offset + 3, row.lat)
+            stmt.bindDouble(offset + 4, row.lon)
+            stmt.bindText(offset + 5, row.icon)
+            stmt.bindTextOrNull(offset + 6, row.name)
+            stmt.bindJsonObjectOrNull(offset + 7, row.localizedName)
+            stmt.bindInstantOrNull(offset + 8, row.verifiedAt)
+            stmt.bindTextOrNull(offset + 9, row.address)
+            stmt.bindTextOrNull(offset + 10, row.openingHours)
+            stmt.bindTextOrNull(offset + 11, row.phone)
+            stmt.bindHttpUrlOrNull(offset + 12, row.website)
+            stmt.bindTextOrNull(offset + 13, row.email)
+            stmt.bindHttpUrlOrNull(offset + 14, row.twitter)
+            stmt.bindHttpUrlOrNull(offset + 15, row.facebook)
+            stmt.bindHttpUrlOrNull(offset + 16, row.instagram)
+            stmt.bindHttpUrlOrNull(offset + 17, row.line)
+            stmt.bindHttpUrlOrNull(offset + 18, row.requiredAppUrl)
+            stmt.bindInstantOrNull(offset + 19, row.boostedUntil)
+            stmt.bindLongOrNull(offset + 20, row.comments)
+            stmt.bindHttpUrlOrNull(offset + 21, row.telegram)
+            stmt.bindTextOrNull(offset + 22, row.osmId)
+            stmt.bindInstantOrNull(offset + 23, row.deletedAt)
         }
     }
 

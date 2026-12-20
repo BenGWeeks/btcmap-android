@@ -7,6 +7,7 @@ import org.btcmap.platform.ioDispatcher
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.DecodeSequenceMode
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.okio.decodeBufferedSourceToSequence
@@ -36,6 +37,13 @@ object BundledComments {
 
     internal const val BATCH_SIZE = 200
 
+    /** Rows parsed between yields to the UI loop while decoding. */
+    private const val PARSE_YIELD_INTERVAL = 10
+
+    internal const val SEED_STATE_KEY = "comment_seed_state"
+    internal const val SEED_IN_PROGRESS = "in_progress"
+    internal const val SEED_COMPLETE = "complete"
+
     data class ImportResult(
         val commentsImported: Long,
         val duration: Duration,
@@ -52,53 +60,56 @@ object BundledComments {
     ): ImportResult {
         val startedAt = TimeSource.Monotonic.markNow()
 
-        // Seeding is intentionally a one-shot, fresh-install operation: any row
-        // already stored means the snapshot was imported or live data was
-        // synced. The count includes tombstones, so a table that holds only
-        // deleted comments is not re-seeded into resurrecting them.
-        // Re-importing a newer asset later is deliberately avoided so a stale
-        // bundle can never overwrite rows that sync has since refreshed.
+        // Seeding is intentionally a one-shot, fresh-install operation: once it
+        // has run, a stale bundle must never overwrite rows that sync has since
+        // refreshed. Re-importing a newer asset later is therefore avoided.
         var commentsImported = 0L
+        var seedingStarted = false
         try {
-            // The count read is inside the try as well: a database failure must
-            // not escape and take down the calling screen, for the same reason a
-            // missing or malformed asset must not.
-            val commentsInDb = withContext(ioDispatcher) {
-                db.comment.selectCount(includeDeleted = true)
-            }
-            if (commentsInDb > 0) {
+            if (withContext(ioDispatcher) { alreadySeeded(db) }) {
                 return ImportResult(commentsImported = 0, duration = startedAt.elapsedNow())
             }
 
-            // The whole parse runs inside one transaction so a malformed asset
-            // rolls back to an empty table and is retried on the next launch,
-            // instead of leaving a partial seed that the count check above would
-            // then treat as complete.
             withContext(ioDispatcher) {
+                seedingStarted = true
+                db.preference.upsert(SEED_STATE_KEY, SEED_IN_PROGRESS)
+
                 val source = openSource()
                 if (source == null) {
+                    discardPartialSeed(db)
                     return@withContext
                 }
 
                 source.buffer().useSource { buffered ->
-                    db.transaction {
-                        var batch = mutableListOf<Comment>()
-                        for (record in btcmapJson.decodeBufferedSourceToSequence<JsonObject>(
-                            buffered,
-                            DecodeSequenceMode.ARRAY_WRAPPED,
-                        )) {
-                            batch.add(record.toGetCommentsItem().toComment())
-                            if (batch.size >= BATCH_SIZE) {
-                                db.comment.insert(batch)
-                                commentsImported += batch.size
-                                batch = mutableListOf()
-                            }
+                    var batch = mutableListOf<Comment>()
+                    var sinceYield = 0
+                    for (record in btcmapJson.decodeBufferedSourceToSequence<JsonObject>(
+                        buffered,
+                        DecodeSequenceMode.ARRAY_WRAPPED,
+                    )) {
+                        batch.add(record.toGetCommentsItem().toComment())
+                        if (++sinceYield >= PARSE_YIELD_INTERVAL) {
+                            sinceYield = 0
+                            yield()
                         }
-                        if (batch.isNotEmpty()) {
-                            db.comment.insert(batch)
+                        if (batch.size >= BATCH_SIZE) {
+                            insertBatch(db, batch)
                             commentsImported += batch.size
+                            batch = mutableListOf()
+                            yield()
                         }
                     }
+                    if (batch.isNotEmpty()) {
+                        insertBatch(db, batch)
+                        commentsImported += batch.size
+                        yield()
+                    }
+                }
+
+                if (commentsImported > 0) {
+                    db.preference.upsert(SEED_STATE_KEY, SEED_COMPLETE)
+                } else {
+                    db.preference.delete(SEED_STATE_KEY)
                 }
             }
         } catch (e: Exception) {
@@ -109,10 +120,50 @@ object BundledComments {
             // missing or empty snapshot.
             e.rethrowIfCancellation()
             reportSyncFailure(e)
+            if (seedingStarted) discardPartialSeed(db)
             return ImportResult(commentsImported = 0, duration = startedAt.elapsedNow())
         }
 
         return ImportResult(commentsImported = commentsImported, duration = startedAt.elapsedNow())
+    }
+
+    /**
+     * Whether the snapshot has already run. A database that predates the
+     * progress marker still counts as seeded when it holds any comment —
+     * tombstone included.
+     */
+    private suspend fun alreadySeeded(db: Database): Boolean {
+        when (db.preference.select(SEED_STATE_KEY)) {
+            SEED_COMPLETE -> return true
+            SEED_IN_PROGRESS -> {
+                db.comment.deleteAll()
+                return false
+            }
+        }
+
+        if (db.comment.selectCount(includeDeleted = true) > 0) {
+            db.preference.upsert(SEED_STATE_KEY, SEED_COMPLETE)
+            return true
+        }
+        return false
+    }
+
+    private suspend fun insertBatch(db: Database, batch: List<Comment>) {
+        db.transaction { db.comment.insert(batch) }
+    }
+
+    /** Best-effort removal of a seed that did not finish, so it is retried. */
+    private suspend fun discardPartialSeed(db: Database) {
+        try {
+            db.comment.deleteAll()
+        } catch (t: Exception) {
+            t.rethrowIfCancellation()
+        }
+        try {
+            db.preference.delete(SEED_STATE_KEY)
+        } catch (t: Exception) {
+            t.rethrowIfCancellation()
+        }
     }
 }
 

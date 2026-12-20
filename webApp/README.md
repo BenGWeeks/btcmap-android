@@ -69,7 +69,7 @@ compressed form.
 
 | File | Raw | gzip | zstd | When |
 | --- | ---: | ---: | ---: | --- |
-| `sqlite-worker.mjs` + `sqlite3.mjs` + `sqlite3-opfs-async-proxy.js` | 0.68 MiB | 0.18 MiB | 0.18 MiB | Database worker init |
+| `sqlite-worker.mjs` + `bundled-import.mjs` + `sqlite3.mjs` + `sqlite3-opfs-async-proxy.js` | 0.68 MiB | 0.18 MiB | 0.18 MiB | Database worker init |
 | `sqlite3.wasm` | 0.84 MiB | 0.39 MiB | 0.40 MiB | Database worker init |
 | `material-symbols.ttf?v=<hash>` | 0.80 MiB | 0.35 MiB | 0.36 MiB | Icon font for the shell |
 | MapLibre runtime wasm (2 content-hashed files) | 8.68 MiB | 3.07 MiB | 3.06 MiB | Map initialization |
@@ -80,18 +80,24 @@ compressed form.
 
 | File | Raw | gzip | zstd |
 | --- | ---: | ---: | ---: |
-| `bundles/bundled-places.json` | 12.48 MiB | 2.74 MiB | 2.73 MiB |
-| `bundles/bundled-areas.json` | 14.11 MiB | 2.18 MiB | 2.21 MiB |
-| `bundles/bundled-comments.json` | 0.47 MiB | 0.10 MiB | 0.10 MiB |
+| `bundles/bundled-115.sqlite` (prebuilt DB) | 15.89 MiB | 6.02 MiB | 5.97 MiB |
+| `bundles/bundled-places.json` | 10.26 MiB | 2.64 MiB | 2.63 MiB |
+| `bundles/bundled-areas.json` | 5.78 MiB | 1.84 MiB | 1.85 MiB |
+| `bundles/bundled-comments.json` | 0.39 MiB | 0.10 MiB | 0.10 MiB |
 | `bundles/bundled-events.json` | 0.02 MiB | 0.00 MiB | 0.00 MiB |
-| **Total snapshots** | **27.07 MiB** | **5.03 MiB** | **5.05 MiB** |
+| **Total JSON snapshots** | **16.45 MiB** | **4.58 MiB** | **4.58 MiB** |
 
-- A fresh profile downloads the snapshots once (unless already seeded); a seeded
-  profile skips them and only syncs API deltas.
-- The full production directory excluding `*.map` is **56.72 MiB**; including
-  source maps it is **59.59 MiB**.
-- A first-ever visit therefore transfers roughly **15.2 MiB compressed** for
-  the app + snapshots (plus map tiles/images and API responses). A returning
+- A fresh OPFS profile installs **only** `bundles/bundled-115.sqlite` via the
+  SQLite worker's `importDb()` (prebuilt schema, indexes and seed markers, so
+  there is no JSON parsing or row insertion). The JSON snapshots remain the
+  fallback for private/in-memory windows and for installs where the prebuilt
+  database is unavailable or mismatched. A seeded profile skips both and only
+  syncs API deltas.
+- Snapshot files are compact JSON rather than pretty-printed, and area
+  `geo_json` is stored as a serialized JSON string so the seed can bind it
+  without building a JSON object tree in Wasm.
+- A first-ever visit therefore transfers roughly **16 MiB compressed** for
+  the app + prebuilt snapshot (plus map tiles/images and API responses). A returning
   visitor with cached immutable assets revalidates only the fixed-name shell
   files and skips the snapshots.
 
@@ -197,12 +203,25 @@ benchmarks below.
   parallel, and finally refreshes the user profile. The deltas are network-bound
   and touch independent tables; their database writes are still serialized on
   the single SQLite connection.
-  - On a fresh install, each `seed*` downloads the corresponding snapshot from
-    the app's own CDN origin (`/bundles/bundled-*.json`, 24 h cache), decodes it
-    record-by-record (never buffering the whole file in memory), and commits in
-    batches (places 500 rows per commit, areas 25, events 200). The map redraws
-    after each committed places batch instead of waiting for the entire 12.3 MiB
-    places snapshot.
+  - On a fresh OPFS install the worker streams `bundles/bundled-115.sqlite`
+    into the SAH pool before the app database is opened; its seed markers are
+    already `complete`, so the four `seed*` steps return immediately and only
+    the deltas run. If the snapshot cannot be used (private window, missing or
+    mismatched schema), the fallback path below runs.
+  - On a fallback fresh install, each `seed*` fetches the corresponding JSON
+    snapshot from the app's own CDN origin (`/bundles/bundled-*.json`, 24 h
+    cache). On the web the **SQLite worker itself** (`bundled-import.mjs`)
+    fetches, parses (native JSON), maps storage-ready rows and inserts them
+    with multi-row prepared
+    statements in batches (places 500 rows, areas 25, comments and events 200),
+    reporting progress to the UI without parsing or binding in Kotlin/Wasm.
+    The whole snapshot commits in one transaction to avoid mobile OPFS commit
+    overhead; reads still run between batches on the same connection and see
+    the rows as they land, while concurrent writes are queued until the import
+    finishes. Native hosts share the Kotlin importer, which decodes
+    record-by-record, yields to the UI loop, and uses multi-row INSERTs
+    (platform variable limit: 999 on Android). The map redraws after each
+    places batch instead of waiting for the entire 10.3 MiB places snapshot.
   - Places/areas indexes are dropped during the bulk places import and rebuilt
     once the table is filled.
   - On a seeded profile, all four `seed*` calls return immediately after a

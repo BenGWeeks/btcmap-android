@@ -7,38 +7,38 @@ import org.btcmap.db.bindInstantOrNull
 import org.btcmap.db.bindTextOrNull
 import org.btcmap.db.escapeLikePattern
 import org.btcmap.db.getInstantOrNull
+import org.btcmap.db.insertRows
 import kotlin.time.Instant
+
+private const val INSERT_COLUMNS =
+    "$ID, $LAT, $LON, $NAME, $WEBSITE, $TYPE, $DESCRIPTION, $STARTS_AT, $ENDS_AT, " +
+        "$PLACE_OSM_ID, $UPDATED_AT, $DELETED_AT"
+
+private const val INSERT_PREFIX = "INSERT OR REPLACE INTO $TABLE ($INSERT_COLUMNS)"
 
 class EventQueries(private val conn: SQLiteConnection) {
     suspend fun insert(rows: List<Event>) {
-        if (rows.isEmpty()) return
-
         // OR REPLACE, not a plain INSERT: the delta sync can return the same
         // event more than once (a soft delete bumps updated_at, and a page can
         // be re-read while widening the window), so a plain insert would abort
         // the whole sync transaction with a primary-key conflict.
-        conn.prepare(
-            """
-            INSERT OR REPLACE INTO $TABLE ($ID, $LAT, $LON, $NAME, $WEBSITE, $TYPE, $DESCRIPTION, $STARTS_AT, $ENDS_AT, $PLACE_OSM_ID, $UPDATED_AT, $DELETED_AT)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12);
-            """
-        ).use { stmt ->
-            rows.forEach { row ->
-                stmt.bindLong(1, row.id)
-                stmt.bindDouble(2, row.lat)
-                stmt.bindDouble(3, row.lon)
-                stmt.bindText(4, row.name)
-                stmt.bindHttpUrlOrNull(5, row.website)
-                stmt.bindText(6, row.type)
-                stmt.bindTextOrNull(7, row.description)
-                stmt.bindInstant(8, row.startsAt)
-                stmt.bindInstantOrNull(9, row.endsAt)
-                stmt.bindTextOrNull(10, row.placeOsmId)
-                stmt.bindInstant(11, row.updatedAt)
-                stmt.bindInstantOrNull(12, row.deletedAt)
-                stmt.step()
-                stmt.reset()
-            }
+        conn.insertRows(
+            prefix = INSERT_PREFIX,
+            columnCount = 12,
+            rows = rows,
+        ) { stmt, offset, row ->
+            stmt.bindLong(offset + 1, row.id)
+            stmt.bindDouble(offset + 2, row.lat)
+            stmt.bindDouble(offset + 3, row.lon)
+            stmt.bindText(offset + 4, row.name)
+            stmt.bindHttpUrlOrNull(offset + 5, row.website)
+            stmt.bindText(offset + 6, row.type)
+            stmt.bindTextOrNull(offset + 7, row.description)
+            stmt.bindInstant(offset + 8, row.startsAt)
+            stmt.bindInstantOrNull(offset + 9, row.endsAt)
+            stmt.bindTextOrNull(offset + 10, row.placeOsmId)
+            stmt.bindInstant(offset + 11, row.updatedAt)
+            stmt.bindInstantOrNull(offset + 12, row.deletedAt)
         }
     }
 
@@ -152,5 +152,13 @@ class EventQueries(private val conn: SQLiteConnection) {
             it.step()
             return it.getLong(0)
         }
+    }
+
+    /**
+     * Removes every row, tombstone included. Used only by the bundled seed to
+     * clear an interrupted or failed partial seed before retrying.
+     */
+    suspend fun deleteAll() {
+        conn.prepare("DELETE FROM $TABLE;").use { it.step() }
     }
 }

@@ -15,7 +15,7 @@ without downloading megabytes of polygons first.
 return soft-deleted tombstones, which the bundle does not need because an area
 that was deleted before the snapshot was built is simply absent from it.
 
-The output is pretty-printed and sorted by id. This keeps the diff of a
+The output is compact and sorted by id. This keeps the diff of a
 refresh limited to the areas that actually changed instead of rewriting the
 whole file.
 
@@ -184,6 +184,23 @@ def validate(areas: list) -> None:
             raise RuntimeError(f"area {area_id} has a non-object 'geo_json'")
 
 
+def for_output(areas: list) -> list:
+    """Returns records ready to serialize, with geo_json as compact JSON text.
+
+    Storing the geometry as a JSON string instead of a nested object lets the
+    seed bind it straight to SQLite without building a JsonObject tree for
+    every polygon in the web app.
+    """
+    result = []
+    for area in areas:
+        item = dict(area)
+        geo_json = item.get("geo_json")
+        if isinstance(geo_json, dict):
+            item["geo_json"] = json.dumps(geo_json, separators=(",", ":"), ensure_ascii=False)
+        result.append(item)
+    return result
+
+
 def main() -> int:
     raw = fetch(API_URL)
     try:
@@ -193,14 +210,14 @@ def main() -> int:
 
     validate(areas)
     areas.sort(key=lambda area: area["id"])
-    pretty = json.dumps(areas, indent=2, ensure_ascii=False).encode("utf-8") + b"\n"
+    compact = json.dumps(for_output(areas), separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
 
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     # Write atomically so a failed download never leaves a truncated asset, and
     # remove the temporary file if the write or rename fails.
     tmp_file = OUTPUT_FILE.with_name(OUTPUT_FILE.name + ".tmp")
     try:
-        tmp_file.write_bytes(pretty)
+        tmp_file.write_bytes(compact)
         tmp_file.replace(OUTPUT_FILE)
     except BaseException:
         tmp_file.unlink(missing_ok=True)

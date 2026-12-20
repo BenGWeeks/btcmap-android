@@ -12,7 +12,7 @@ usable offline or while the server is unreachable.
 return soft-deleted tombstones, which the bundle does not need because a place
 that was deleted before the snapshot was built is simply absent from it.
 
-The output is pretty-printed and sorted by id. This keeps the diff of a
+The output is compact and sorted by id. This keeps the diff of a
 refresh limited to the places that actually changed instead of rewriting the
 whole file.
 
@@ -194,14 +194,14 @@ def main() -> int:
 
     validate(places)
     places.sort(key=lambda place: place["id"])
-    pretty = json.dumps(places, indent=2, ensure_ascii=False).encode("utf-8") + b"\n"
+    compact = json.dumps(places, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
 
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     # Write atomically so a failed download never leaves a truncated asset, and
     # remove the temporary file if the write or rename fails.
     tmp_file = OUTPUT_FILE.with_name(OUTPUT_FILE.name + ".tmp")
     try:
-        tmp_file.write_bytes(pretty)
+        tmp_file.write_bytes(compact)
         tmp_file.replace(OUTPUT_FILE)
     except BaseException:
         tmp_file.unlink(missing_ok=True)

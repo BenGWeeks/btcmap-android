@@ -8,6 +8,7 @@ import androidx.sqlite.execSQL
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.DecodeSequenceMode
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.okio.decodeBufferedSourceToSequence
@@ -45,6 +46,9 @@ object BundledPlaces {
      * places committed so far while the rest of the snapshot is still parsing.
      */
     internal const val BATCH_SIZE = 500
+
+    /** Rows parsed between yields to the UI loop while decoding. */
+    private const val PARSE_YIELD_INTERVAL = 10
 
     /**
      * Where the seed records its progress in the preference table. A marker is
@@ -115,20 +119,31 @@ object BundledPlaces {
                     dropPlaceIndexes(db)
                     try {
                         var batch = mutableListOf<Place>()
+                        var sinceYield = 0
                         for (record in btcmapJson.decodeBufferedSourceToSequence<JsonObject>(
                             buffered,
                             DecodeSequenceMode.ARRAY_WRAPPED,
                         )) {
                             batch.add(record.toGetPlacesItem().toPlace())
+                            // Decoding and normalizing rows happens on the
+                            // main Wasm thread; yield periodically so the
+                            // Compose progress animation can still paint on
+                            // mobile while a large snapshot is parsed.
+                            if (++sinceYield >= PARSE_YIELD_INTERVAL) {
+                                sinceYield = 0
+                                yield()
+                            }
                             if (batch.size >= BATCH_SIZE) {
                                 placesImported += insertBatch(db, batch)
                                 onBatch(placesImported)
                                 batch = mutableListOf()
+                                yield()
                             }
                         }
                         if (batch.isNotEmpty()) {
                             placesImported += insertBatch(db, batch)
                             onBatch(placesImported)
+                            yield()
                         }
                     } finally {
                         createPlaceIndexes(db)

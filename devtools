@@ -899,6 +899,7 @@ cmd_app_bundle_data() {
   python3 bundle_areas.py "$@"
   python3 bundle_comments.py "$@"
   python3 bundle_events.py "$@"
+  python3 bundle_web_db.py
 }
 
 # Bundles the MapLibre styles, sprites and glyphs.
@@ -928,6 +929,9 @@ cmd_app_deploy_web() {
     err "the app.btcmap.org pull zone is not visible to the Bunny API key"
     return 1
   fi
+
+  echo "Generating the web snapshot database..."
+  python3 bundle_web_db.py
 
   echo "Building the web app..."
   ./gradlew :webApp:wasmJsBrowserDistribution "$@"

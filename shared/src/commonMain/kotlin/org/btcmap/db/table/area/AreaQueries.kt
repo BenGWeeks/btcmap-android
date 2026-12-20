@@ -8,44 +8,45 @@ import org.btcmap.db.bindInstant
 import org.btcmap.db.bindInstantOrNull
 import org.btcmap.db.escapeLikePattern
 import org.btcmap.db.getInstantOrNull
+import org.btcmap.db.insertRows
 import kotlin.time.Instant
+
+private const val INSERT_COLUMNS =
+    "$ID, $NAME, $TYPE, $URL_ALIAS, $ICON, $ICON_WIDE, $WEBSITE_URL, $DESCRIPTION, " +
+        "$BBOX_WEST, $BBOX_SOUTH, $BBOX_EAST, $BBOX_NORTH, $GEO_JSON, $UPDATED_AT, " +
+        "$DELETED_AT, $LOCALIZED_NAME, $LOCALIZED_DESCRIPTION, $VERIFIED_AT"
+
+private const val INSERT_PREFIX = "INSERT OR REPLACE INTO $TABLE ($INSERT_COLUMNS)"
 
 class AreaQueries(private val conn: SQLiteConnection) {
     suspend fun insert(rows: List<Area>) {
-        if (rows.isEmpty()) return
-
         // OR REPLACE, not a plain INSERT: the delta sync can return the same
         // area more than once (a soft delete bumps updated_at, and a page can
         // be re-read while widening the window), so a plain insert would abort
         // the whole sync transaction with a primary-key conflict.
-        conn.prepare(
-            """
-            INSERT OR REPLACE INTO $TABLE ($ID, $NAME, $TYPE, $URL_ALIAS, $ICON, $ICON_WIDE, $WEBSITE_URL, $DESCRIPTION, $BBOX_WEST, $BBOX_SOUTH, $BBOX_EAST, $BBOX_NORTH, $GEO_JSON, $UPDATED_AT, $DELETED_AT, $LOCALIZED_NAME, $LOCALIZED_DESCRIPTION, $VERIFIED_AT)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18);
-            """
-        ).use { stmt ->
-            rows.forEach { row ->
-                stmt.bindLong(1, row.id)
-                stmt.bindText(2, row.name)
-                stmt.bindText(3, row.type)
-                stmt.bindText(4, row.urlAlias)
-                stmt.bindTextOrNull(5, row.icon)
-                stmt.bindTextOrNull(6, row.iconWide)
-                stmt.bindText(7, row.websiteUrl)
-                stmt.bindTextOrNull(8, row.description)
-                stmt.bindDoubleOrNull(9, row.bboxWest)
-                stmt.bindDoubleOrNull(10, row.bboxSouth)
-                stmt.bindDoubleOrNull(11, row.bboxEast)
-                stmt.bindDoubleOrNull(12, row.bboxNorth)
-                stmt.bindTextOrNull(13, row.geoJson)
-                stmt.bindInstant(14, row.updatedAt)
-                stmt.bindInstantOrNull(15, row.deletedAt)
-                stmt.bindJsonObjectOrNull(16, row.localizedName)
-                stmt.bindJsonObjectOrNull(17, row.localizedDescription)
-                stmt.bindTextOrNull(18, row.verifiedAt)
-                stmt.step()
-                stmt.reset()
-            }
+        conn.insertRows(
+            prefix = INSERT_PREFIX,
+            columnCount = 18,
+            rows = rows,
+        ) { stmt, offset, row ->
+            stmt.bindLong(offset + 1, row.id)
+            stmt.bindText(offset + 2, row.name)
+            stmt.bindText(offset + 3, row.type)
+            stmt.bindText(offset + 4, row.urlAlias)
+            stmt.bindTextOrNull(offset + 5, row.icon)
+            stmt.bindTextOrNull(offset + 6, row.iconWide)
+            stmt.bindText(offset + 7, row.websiteUrl)
+            stmt.bindTextOrNull(offset + 8, row.description)
+            stmt.bindDoubleOrNull(offset + 9, row.bboxWest)
+            stmt.bindDoubleOrNull(offset + 10, row.bboxSouth)
+            stmt.bindDoubleOrNull(offset + 11, row.bboxEast)
+            stmt.bindDoubleOrNull(offset + 12, row.bboxNorth)
+            stmt.bindTextOrNull(offset + 13, row.geoJson)
+            stmt.bindInstant(offset + 14, row.updatedAt)
+            stmt.bindInstantOrNull(offset + 15, row.deletedAt)
+            stmt.bindJsonObjectOrNull(offset + 16, row.localizedName)
+            stmt.bindJsonObjectOrNull(offset + 17, row.localizedDescription)
+            stmt.bindTextOrNull(offset + 18, row.verifiedAt)
         }
     }
 
@@ -197,5 +198,13 @@ class AreaQueries(private val conn: SQLiteConnection) {
             it.step()
             return it.getLong(0)
         }
+    }
+
+    /**
+     * Removes every row, tombstone included. Used only by the bundled seed to
+     * clear an interrupted or failed partial seed before retrying.
+     */
+    suspend fun deleteAll() {
+        conn.prepare("DELETE FROM $TABLE;").use { it.step() }
     }
 }

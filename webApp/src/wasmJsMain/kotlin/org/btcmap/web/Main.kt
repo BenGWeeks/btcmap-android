@@ -32,15 +32,12 @@ import coil3.svg.SvgDecoder
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
-import io.ktor.http.isSuccess
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import okio.Buffer
-import okio.Source
 import org.btcmap.account.AccountSession
 import org.btcmap.api.Api
 import org.btcmap.api.apiHttpClient
@@ -141,12 +138,10 @@ private fun webStyleUrl(style: MapStyle, darkSystemTheme: Boolean): String {
     return document.baseURI.substringBeforeLast('/') + "/map-styles/" + name + ".json"
 }
 
-/** The snapshot at [name], fetched from the same CDN origin as the app shell. */
-private suspend fun bundleSource(http: HttpClient, name: String): Source {
+/** The URL of the bundled snapshot at [name], on the same origin as the shell. */
+private fun bundleUrl(name: String): String {
     val base = document.baseURI.substringBeforeLast('/')
-    val response = http.get("$base/$BUNDLES_PATH/$name")
-    check(response.status.isSuccess()) { "Could not fetch $name: ${response.status}" }
-    return Buffer().write(response.body<ByteArray>())
+    return "$base/$BUNDLES_PATH/$name"
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -468,7 +463,11 @@ private class WebServices(
             onMessage: (String) -> Unit,
             onOpenPlace: (Long) -> Unit,
         ): WebServices {
-            val db = Database(driver = webSqliteDriver(), path = DATABASE_NAME).apply { connect() }
+            val database = WebDatabase.create(
+                snapshotUrl = bundleUrl("bundled-${Database.VERSION}.sqlite"),
+                snapshotVersion = Database.VERSION,
+            )
+            val db = Database(driver = database, path = DATABASE_NAME).apply { connect() }
             val settings = Settings(dbProvider = { db }, legacyValues = { emptyMap() })
             settings.preload()
             settings.applyLanguage()
@@ -501,32 +500,37 @@ private class WebServices(
                 // every row from the API. The import fetches them lazily, after
                 // checking the database, so a seeded install downloads nothing.
                 seedPlaces = { onBatch ->
-                    val result = BundledPlaces.import(db, onBatch) {
-                        bundleSource(http, BundledPlaces.FILE_NAME)
-                    }
+                    val imported = database.importBundle(
+                        bundle = "places",
+                        url = bundleUrl(BundledPlaces.FILE_NAME),
+                        onProgress = onBatch,
+                    )
                     performanceMark("btcmap:seed:places")
-                    result.placesImported
+                    imported
                 },
                 seedEvents = {
-                    val result = BundledEvents.import(db) {
-                        bundleSource(http, BundledEvents.FILE_NAME)
-                    }
+                    val imported = database.importBundle(
+                        bundle = "events",
+                        url = bundleUrl(BundledEvents.FILE_NAME),
+                    )
                     performanceMark("btcmap:seed:events")
-                    result.eventsImported
+                    imported
                 },
                 seedComments = {
-                    val result = BundledComments.import(db) {
-                        bundleSource(http, BundledComments.FILE_NAME)
-                    }
+                    val imported = database.importBundle(
+                        bundle = "comments",
+                        url = bundleUrl(BundledComments.FILE_NAME),
+                    )
                     performanceMark("btcmap:seed:comments")
-                    result.commentsImported
+                    imported
                 },
                 seedAreas = {
-                    val result = BundledAreas.import(db) {
-                        bundleSource(http, BundledAreas.FILE_NAME)
-                    }
+                    val imported = database.importBundle(
+                        bundle = "areas",
+                        url = bundleUrl(BundledAreas.FILE_NAME),
+                    )
                     performanceMark("btcmap:seed:areas")
-                    result.areasImported
+                    imported
                 },
             )
 

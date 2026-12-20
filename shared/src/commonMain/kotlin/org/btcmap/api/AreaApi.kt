@@ -150,7 +150,7 @@ internal fun JsonObject.toGetAreasDeltaItem(): GetAreasDeltaItem {
         bboxSouth = bbox?.get(1),
         bboxEast = bbox?.get(2),
         bboxNorth = bbox?.get(3),
-        geoJson = objectOrNull("geo_json")?.toString(),
+        geoJson = jsonTextOrNull("geo_json"),
         updatedAt = string("updated_at"),
         deletedAt = nonBlankStringOrNull("deleted_at"),
     )

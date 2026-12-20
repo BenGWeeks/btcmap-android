@@ -4,7 +4,44 @@
 # The static wasm app, served directly and through the Bunny pull zone.
 (app_btcmap) {
     root * /srv/http/app.btcmap.org
-    encode zstd gzip
+    encode zstd gzip {
+        match {
+            header Content-Type application/atom+xml*
+            header Content-Type application/eot*
+            header Content-Type application/font*
+            header Content-Type application/geo+json*
+            header Content-Type application/graphql+json*
+            header Content-Type application/javascript*
+            header Content-Type application/json*
+            header Content-Type application/ld+json*
+            header Content-Type application/manifest+json*
+            header Content-Type application/opentype*
+            header Content-Type application/otf*
+            header Content-Type application/rss+xml*
+            header Content-Type application/truetype*
+            header Content-Type application/ttf*
+            header Content-Type application/vnd.api+json*
+            header Content-Type application/vnd.ms-fontobject*
+            header Content-Type application/vnd.sqlite3*
+            header Content-Type application/wasm*
+            header Content-Type application/x-httpd-cgi*
+            header Content-Type application/x-javascript*
+            header Content-Type application/x-opentype*
+            header Content-Type application/x-otf*
+            header Content-Type application/x-perl*
+            header Content-Type application/x-protobuf*
+            header Content-Type application/x-ttf*
+            header Content-Type application/xhtml+xml*
+            header Content-Type application/xml*
+            header Content-Type font/*
+            header Content-Type image/svg+xml*
+            header Content-Type image/vnd.microsoft.icon*
+            header Content-Type image/x-icon*
+            header Content-Type multipart/bag*
+            header Content-Type multipart/mixed*
+            header Content-Type text/*
+        }
+    }
 
     # Paths the app resolves itself instead of fetching a file: event, place
     # and area pages opened from a link.
@@ -53,6 +90,11 @@
     # covers anything newer.
     @bundles path /bundles/* /map-styles/*
     header @bundles Cache-Control "public, max-age=86400"
+
+    # The prebuilt SQLite database is binary fetched by the worker, so its MIME
+    # type is irrelevant to the app; text/plain lets the CDN compress it.
+    @sqlite path /bundles/*.sqlite
+    header @sqlite Content-Type "text/plain"
 
     # The entry point must always be revalidated by browsers, but may sit at the
     # edge briefly like the deep-link shell.

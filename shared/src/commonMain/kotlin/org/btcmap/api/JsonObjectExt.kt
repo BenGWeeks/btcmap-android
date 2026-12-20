@@ -39,6 +39,28 @@ fun JsonObject.objectOrNull(name: String): JsonObject? = optional(name) { it.jso
 
 fun JsonObject.arrayOrNull(name: String): JsonArray? = optional(name) { it.jsonArray }
 
+/**
+ * An object field kept as compact JSON text, or a string that already carries
+ * serialized JSON. The bundled area snapshot stores `geo_json` this way so the
+ * seed does not have to build a huge [JsonObject] tree for every polygon only
+ * to serialize it straight back to text.
+ */
+fun JsonObject.jsonTextOrNull(name: String): String? = optional(name) { element ->
+    when (element) {
+        is JsonObject -> element.toString()
+        is JsonPrimitive -> {
+            if (!element.isString) throw IllegalArgumentException("Expected JSON object or string")
+            val raw = element.content
+            val trimmed = raw.trimStart()
+            if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+                throw IllegalArgumentException("Expected serialized JSON")
+            }
+            raw
+        }
+        else -> throw IllegalArgumentException("Expected JSON object")
+    }
+}
+
 fun JsonObject.doubleArrayOrNull(name: String): List<Double>? =
     optional(name) { element -> element.jsonArray.map { it.jsonPrimitive.double } }
 
