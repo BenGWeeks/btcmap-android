@@ -320,6 +320,66 @@ class SyncManagerTest {
     }
 
     @Test
+    fun startIfIdleWhileRunning_doesNotQueueAnotherRun() = runTest {
+        val seeds = AtomicInteger()
+        val release = CompletableDeferred<Unit>()
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob())
+        try {
+            val subject = SyncManager(
+                sync = { throw RuntimeException("not reached in this test") },
+                refreshUser = { false },
+                syncNotes = { false },
+                scope = scope,
+                seedPlaces = { seeds.incrementAndGet(); release.await(); 0L },
+                seedEvents = { 0L },
+                seedComments = { 0L },
+                seedAreas = { 0L },
+            )
+
+            subject.start()
+            Assert.assertEquals(1, seeds.get())
+
+            // A map entry or startup kick arriving while the run is active must
+            // not schedule a redundant follow-up run.
+            subject.startIfIdle()
+            release.complete(Unit)
+            testScheduler.advanceUntilIdle()
+            Assert.assertEquals(1, seeds.get())
+            Assert.assertEquals(SyncState.Idle, subject.state.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun startIfIdle_startsWhenIdleAndAgainAfterTheRunFinishes() = runTest {
+        val seeds = AtomicInteger()
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob())
+        try {
+            val subject = SyncManager(
+                sync = { throw RuntimeException("not reached in this test") },
+                refreshUser = { false },
+                syncNotes = { false },
+                scope = scope,
+                seedPlaces = { seeds.incrementAndGet(); 0L },
+                seedEvents = { 0L },
+                seedComments = { 0L },
+                seedAreas = { 0L },
+            )
+
+            subject.startIfIdle()
+            testScheduler.advanceUntilIdle()
+            Assert.assertEquals(1, seeds.get())
+
+            subject.startIfIdle()
+            testScheduler.advanceUntilIdle()
+            Assert.assertEquals(2, seeds.get())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun startWhileRunning_queuesOneMoreRunInsteadOfRunningAtOnce() = runTest {
         val seeds = AtomicInteger()
         val release = CompletableDeferred<Unit>()

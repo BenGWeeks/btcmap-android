@@ -121,8 +121,9 @@ internal fun MapRoute(
     var pendingEventRefresh by remember { mutableStateOf(0) }
 
     // The sync is app-scoped: starting it here only kicks it off; it keeps
-    // running after the screen is left.
-    LaunchedEffect(Unit) { services.syncController.start() }
+    // running after the screen is left. startIfIdle() avoids queuing a second
+    // run when the host already started one during startup.
+    LaunchedEffect(Unit) { services.syncController.startIfIdle() }
 
     // A finished sync asks the map to re-query its features rather than leaving
     // it stale until the user moves it. A profile change additionally re-derives

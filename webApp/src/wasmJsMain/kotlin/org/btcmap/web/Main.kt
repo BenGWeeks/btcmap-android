@@ -572,7 +572,7 @@ private class WebServices(
                 nominatimSearch = NominatimSearch.create("$USER_AGENT (https://btcmap.org)"),
             )
 
-            syncManager.start()
+            syncManager.startIfIdle()
             return WebServices(app, platform)
         }
     }

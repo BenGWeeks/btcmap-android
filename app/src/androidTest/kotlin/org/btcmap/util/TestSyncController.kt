@@ -48,6 +48,10 @@ internal class TestSyncController(
         startedCount++
     }
 
+    override fun startIfIdle() {
+        startedCount++
+    }
+
     /**
      * Moves the observed state, so a test can drive a screen that reacts to the
      * sync starting and finishing (e.g. the database stats refresh).

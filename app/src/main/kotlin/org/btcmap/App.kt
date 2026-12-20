@@ -222,11 +222,11 @@ class App : Application(), SingletonImageLoader.Factory {
         // import runs in one transaction for the better part of a second, and
         // the map cannot draw a single pin until it commits, so overlapping the
         // import with the rest of startup is what gets the first pins on screen
-        // soonest. The map still calls start() as well; a running sync is left
-        // alone.
+        // soonest. The map still kicks the sync as well, but with startIfIdle()
+        // so it does not queue a redundant empty run behind this one.
         ioScope.launch {
             databaseReady.await()
-            syncController.start()
+            syncController.startIfIdle()
         }
 
         // Delete the databases abandoned by earlier versions. It is not needed

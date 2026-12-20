@@ -180,7 +180,7 @@ benchmarks below.
    correctly on the first map frame.
 4. Builds the Ktor API client (`User-Agent: btcmap-web`), a separate Coil image
    loader without the custom User-Agent (avoids a CORS preflight on the static
-   image host), and `SyncManager`, then calls `syncManager.start()`.
+   image host), and `SyncManager`, then calls `syncManager.startIfIdle()`.
 
 ### 5. Map and data sync
 
@@ -207,6 +207,34 @@ benchmarks below.
     `api.btcmap.org`.
 - The map draws local pins as soon as the first batches land; the full sync,
   map tiles and images continue in the background.
+
+### Cold sync timings (historical reference)
+
+The figures below are a historical snapshot from a dev machine on 2026-12-20,
+not a production benchmark or guarantee. Re-measure them in the future when
+dependencies, snapshots or sync logic change.
+
+On a cold start with a fresh profile (e.g. a private browser window, where no
+OPFS database exists and the database is in-memory), the full sync imports all
+four bundled snapshots and then runs the API deltas. The database stats screen
+showed a total of **10.0 s**:
+
+| Sync step | Time |
+| --- | ---: |
+| Importing bundled places | 5.0 s |
+| Syncing places | 441 ms |
+| Importing bundled events | 211 ms |
+| Syncing events | 417 ms |
+| Importing bundled comments | 812 ms |
+| Syncing comments | 418 ms |
+| Importing bundled areas | 2.2 s |
+| Syncing areas | 417 ms |
+| Syncing notes | 0 ms |
+| **Last sync (total)** | **10.0 s** |
+
+The bundled imports accounted for roughly 8.2 s of the cold sync, while the API
+deltas took about 1.7 s. A seeded profile skips the imports and only runs the
+delta steps.
 
 ### Reference cold-load timeline
 

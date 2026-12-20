@@ -1,6 +1,6 @@
 package org.btcmap.sync
 
-import org.btcmap.platform.ioDispatcher
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.btcmap.platform.ioDispatcher
 import org.btcmap.util.rethrowIfCancellation
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -80,15 +81,81 @@ class SyncManager(
      */
     private val starts = Channel<Unit>(Channel.CONFLATED)
 
+    /**
+     * Tracks whether a run is executing or requested, so [start] can queue at
+     * most one follow-up and [startIfIdle] can ignore requests while a run is
+     * already active. Values are the `RUN_STATE_*` constants.
+     */
+    private val runState = atomic(RUN_STATE_IDLE)
+
     init {
         scope.launch {
-            for (ignored in starts) runFullSync()
+            for (ignored in starts) {
+                beginRun()
+                try {
+                    runFullSync()
+                } finally {
+                    finishRun()
+                }
+            }
         }
     }
 
-    /** Requests a full sync, running it after any run in progress. */
+    /**
+     * Requests a full sync, running it after any run in progress. Multiple
+     * requests while a run is active collapse into one follow-up.
+     */
     override fun start() {
-        starts.trySend(Unit)
+        while (true) {
+            val current = runState.value
+            val next = when (current) {
+                RUN_STATE_IDLE, RUN_STATE_QUEUED -> RUN_STATE_QUEUED
+                else -> RUN_STATE_RUNNING_QUEUED
+            }
+            if (runState.compareAndSet(current, next)) {
+                if (current == RUN_STATE_IDLE || current == RUN_STATE_RUNNING) {
+                    starts.trySend(Unit)
+                }
+                return
+            }
+        }
+    }
+
+    /**
+     * Requests a full sync only when none is running or already queued. Used by
+     * startup kicks and map entries, which should not schedule a redundant
+     * follow-up behind a sync that is already fetching the same data.
+     */
+    override fun startIfIdle() {
+        while (true) {
+            val current = runState.value
+            if (current != RUN_STATE_IDLE) return
+            if (runState.compareAndSet(RUN_STATE_IDLE, RUN_STATE_QUEUED)) {
+                starts.trySend(Unit)
+                return
+            }
+        }
+    }
+
+    /** Marks the queued token picked up by the consumer as the running run. */
+    private fun beginRun() {
+        while (true) {
+            val current = runState.value
+            if (runState.compareAndSet(current, RUN_STATE_RUNNING)) return
+        }
+    }
+
+    /**
+     * Marks the run finished unless a follow-up is queued. In that case the
+     * queued token is left for the next loop iteration, so [startIfIdle] cannot
+     * slip a duplicate request into the gap between the two runs.
+     */
+    private fun finishRun() {
+        while (true) {
+            val current = runState.value
+            if (current != RUN_STATE_RUNNING) return
+            if (runState.compareAndSet(RUN_STATE_RUNNING, RUN_STATE_IDLE)) return
+        }
     }
 
     /**
@@ -212,5 +279,10 @@ class SyncManager(
 
     private companion object {
         const val EVENT_BUFFER = 16
+
+        const val RUN_STATE_IDLE = 0
+        const val RUN_STATE_QUEUED = 1
+        const val RUN_STATE_RUNNING = 2
+        const val RUN_STATE_RUNNING_QUEUED = 3
     }
 }

@@ -28,6 +28,13 @@ interface SyncController {
     fun start()
 
     /**
+     * Requests a full sync only if none is running or queued. Used by startup
+     * kicks and map entries so they do not add a redundant follow-up run behind
+     * a sync that is already in progress.
+     */
+    fun startIfIdle()
+
+    /**
      * Syncs only the comments, for a screen that has to wait for its own change
      * rather than for the whole full sync.
      */

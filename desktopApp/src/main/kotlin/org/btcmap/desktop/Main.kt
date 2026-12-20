@@ -655,8 +655,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                     // Started every time the map is (re)entered, as Android's
                     // MapRoute does with its own LaunchedEffect, so returning
                     // from a sub-screen refreshes the data and shows the sync
-                    // indicator. The manager ignores a start while one is
-                    // already running, and the job lives on its own scope. The
+                    // indicator. startIfIdle() leaves an already running or
+                    // queued sync alone, and the job lives on its own scope. The
                     // sync's events bump reloadKey so the map re-queries, and a
                     // profile change bumps userVersion so the buttons re-derive.
                     // Observed for the whole session, not just the map: a screen
@@ -672,7 +672,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                         }
                     }
                     LaunchedEffect(route) {
-                        if (route == Route.Map) syncManager.start()
+                        if (route == Route.Map) syncManager.startIfIdle()
                     }
 
                     // Bumped by the infrastructure dashboard's toolbar refresh.
