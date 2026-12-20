@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Download the latest place-comments snapshot as a bundled Android asset.
+"""Download the latest place-comments snapshot for the web fallback and prebuilt database.
 
 Fetches every comment from the BTC Map API and writes it to
-``app/src/main/assets/bundled-comments.json``. Comments are effectively static
+``webApp/src/wasmJsMain/resources/bundles/bundled-comments.json``. Comments are effectively static
 (a few thousand accrue over years), so the snapshot carries each comment's real
 ``updated_at`` and the first sync only has to fetch the handful that changed
 since the snapshot was generated. A place's comments are then readable offline.
@@ -36,7 +36,8 @@ from pathlib import Path
 API_URL = "https://api.btcmap.org/v4/place-comments"
 PROJECT_ROOT = Path(__file__).resolve().parent
 APP_DIR = PROJECT_ROOT / "app"
-OUTPUT_FILE = APP_DIR / "src" / "main" / "assets" / "bundled-comments.json"
+WEB_DIR = PROJECT_ROOT / "webApp"
+OUTPUT_FILE = WEB_DIR / "src" / "wasmJsMain" / "resources" / "bundles" / "bundled-comments.json"
 
 REQUIRED_FIELDS = ("id", "place_id", "text", "created_at", "updated_at")
 

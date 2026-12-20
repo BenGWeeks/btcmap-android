@@ -464,7 +464,7 @@ private class WebServices(
             onOpenPlace: (Long) -> Unit,
         ): WebServices {
             val database = WebDatabase.create(
-                snapshotUrl = bundleUrl("bundled-${Database.VERSION}.sqlite"),
+                snapshotUrl = bundleUrl(Database.bundledFileName()),
                 snapshotVersion = Database.VERSION,
             )
             val db = Database(driver = database, path = DATABASE_NAME).apply { connect() }

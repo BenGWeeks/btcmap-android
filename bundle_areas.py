@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Download the latest areas snapshot as a bundled Android asset.
+"""Download the latest areas snapshot for the web fallback and prebuilt database.
 
 Fetches every area from the BTC Map API and writes it to
-``app/src/main/assets/bundled-areas.json``. Like the places snapshot, it carries
+``webApp/src/wasmJsMain/resources/bundles/bundled-areas.json``. Like the places snapshot, it carries
 the full field set the app syncs, including the full ``geo_json`` polygon,
 each area's real ``updated_at``, its ``verified_at`` date and its
 ``localized_name`` / ``localized_description`` maps, so a seeded row is a
@@ -57,7 +57,8 @@ FIELDS = (
 API_URL = "https://api.btcmap.org/v4/areas?fields=" + ",".join(FIELDS)
 PROJECT_ROOT = Path(__file__).resolve().parent
 APP_DIR = PROJECT_ROOT / "app"
-OUTPUT_FILE = APP_DIR / "src" / "main" / "assets" / "bundled-areas.json"
+WEB_DIR = PROJECT_ROOT / "webApp"
+OUTPUT_FILE = WEB_DIR / "src" / "wasmJsMain" / "resources" / "bundles" / "bundled-areas.json"
 
 REQUIRED_FIELDS = ("id", "name", "type", "url_alias", "website_url", "updated_at")
 

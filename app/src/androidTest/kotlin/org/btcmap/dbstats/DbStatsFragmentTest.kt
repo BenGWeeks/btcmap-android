@@ -90,15 +90,10 @@ class DbStatsFragmentTest : AppTestCase() {
     }
 
     @Test
-    fun showsBundleStatsForEachSnapshot() = runBlocking<Unit> {
+    fun omitsTheBundlesSectionWithoutBundledJsonSnapshots() = runBlocking<Unit> {
         launchFragment { _, _ ->
-            waitForSection("Bundles")
-            entry("bundles", "place").performClick()
-
-            detail("bundles", "place", "Location")
-                .assertTextContains("assets/bundled-places.json")
-            detail("bundles", "place", "Visible").assertExists()
-            detail("bundles", "place", "Deleted").assertExists()
+            waitForSection("Tables")
+            composeTestRule.onNodeWithText("Bundles").assertDoesNotExist()
         }
     }
 

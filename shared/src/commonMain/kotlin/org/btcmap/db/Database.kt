@@ -10,7 +10,11 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.execSQL
 import kotlin.use
+import okio.Buffer
+import okio.FileSystem
 import okio.Path.Companion.toPath
+import okio.Source
+import okio.buffer
 import org.btcmap.db.table.area.AreaQueries
 import org.btcmap.db.table.comment.CommentQueries
 import org.btcmap.db.table.event.EventQueries
@@ -19,8 +23,21 @@ import org.btcmap.db.table.place.PlaceQueries
 import org.btcmap.db.table.preference.PreferenceQueries
 import org.btcmap.db.table.user.UserStore
 import org.btcmap.io.platformFileSystem
+import org.btcmap.util.rethrowIfCancellation
+import org.btcmap.util.useSource
 
-class Database(driver: SQLiteDriver, val path: String) {
+class Database(
+    driver: SQLiteDriver,
+    val path: String,
+    /**
+     * Opens the prebuilt SQLite snapshot asset bundled with the app, or returns
+     * null when the host did not bundle one. On a fresh install the snapshot is
+     * copied into place before SQLite opens the database, so seeding needs no
+     * JSON parsing or row insertion. The browser installs its snapshot inside
+     * the SQLite worker, so its [Database] leaves this null.
+     */
+    private val openBundledDatabase: (() -> Source?)? = null,
+) {
     companion object {
         /**
          * Schema version stamped onto fresh databases created by this app.
@@ -45,6 +62,28 @@ class Database(driver: SQLiteDriver, val path: String) {
         private const val USER_VERSION_QUERY = "SELECT user_version FROM pragma_user_version;"
 
         private val SIDECAR_SUFFIXES = listOf("-wal", "-shm", "-journal")
+
+        private const val SQLITE_HEADER_SIZE = 64
+        private const val COPY_BUFFER_SIZE = 64 * 1024L
+        private val SQLITE_MAGIC = "SQLite format 3\u0000".encodeToByteArray()
+
+        /** The asset name of the prebuilt database for this schema version. */
+        fun bundledFileName(version: Int = VERSION): String = "bundled-$version.sqlite"
+
+        /**
+         * Whether [connect] should run off the main thread: an in-place
+         * migration, or a missing/discardable file that may be replaced by the
+         * bundled database snapshot or created from scratch.
+         */
+        suspend fun needsBackgroundOpen(driver: SQLiteDriver, path: String): Boolean {
+            if (path == MEMORY_PATH) return false
+
+            val fileSystem = platformFileSystem
+            if (fileSystem != null && !fileSystem.exists(path.toPath())) return true
+
+            val version = readUserVersionOrNull(driver, path) ?: return false
+            return version != VERSION
+        }
 
         /**
          * Whether opening [path] would run an in-place [migrate], which can
@@ -187,14 +226,100 @@ class Database(driver: SQLiteDriver, val path: String) {
                 }
                 if (version != null && isDiscardable(version)) {
                     fileSystem.delete(file)
-                    SIDECAR_SUFFIXES.forEach { suffix ->
-                        val sidecar = "$path$suffix".toPath()
-                        if (fileSystem.exists(sidecar)) fileSystem.delete(sidecar)
-                    }
+                    deleteSidecars(fileSystem, path)
+                }
+                if (!fileSystem.exists(file)) {
+                    installBundledDatabase(fileSystem, path)
                 }
             }
         }
         return openDatabaseConnection(driver, path)
+    }
+
+    /**
+     * Copies the bundled prebuilt database to [path] atomically, after
+     * checking its SQLite header and schema version. Any failure leaves no
+     * target file behind so the caller falls back to creating an empty database
+     * and seeding from the JSON snapshots.
+     */
+    private suspend fun installBundledDatabase(fileSystem: FileSystem, path: String) {
+        val openSource = openBundledDatabase ?: return
+        val target = path.toPath()
+        val parent = target.parent
+        if (parent != null) fileSystem.createDirectories(parent)
+
+        // Each attempt starts clean; a crash must never leave a half-written
+        // file that the next launch mistakes for an existing database.
+        val temp = "$path.installing".toPath()
+        if (fileSystem.exists(temp)) fileSystem.delete(temp)
+
+        try {
+            val source = openSource() ?: return
+            source.useSource { input ->
+                val buffered = input.buffer()
+                val header = ByteArray(SQLITE_HEADER_SIZE)
+                var headerRead = 0
+                while (headerRead < header.size) {
+                    val read = buffered.read(header, headerRead, header.size - headerRead)
+                    if (read == -1) return@useSource
+                    headerRead += read
+                }
+                if (!isCurrentBundledDatabase(header)) return@useSource
+
+                val sink = fileSystem.sink(temp)
+                try {
+                    val buffer = Buffer()
+                    buffer.write(header)
+                    while (true) {
+                        val read = buffered.read(buffer, COPY_BUFFER_SIZE)
+                        if (read == -1L) break
+                        sink.write(buffer, read)
+                    }
+                    sink.flush()
+                } finally {
+                    sink.close()
+                }
+            }
+            if (!fileSystem.exists(temp)) return
+
+            deleteSidecars(fileSystem, path)
+            fileSystem.atomicMove(temp, target)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            if (fileSystem.exists(temp)) {
+                try {
+                    fileSystem.delete(temp)
+                } catch (_: Exception) {
+                    // Best effort: without the target file the open still falls
+                    // back to an empty database.
+                }
+            }
+        }
+    }
+
+    private fun deleteSidecars(fileSystem: FileSystem, path: String) {
+        SIDECAR_SUFFIXES.forEach { suffix ->
+            val sidecar = "$path$suffix".toPath()
+            if (fileSystem.exists(sidecar)) fileSystem.delete(sidecar)
+        }
+    }
+
+    /**
+     * Whether [header] belongs to a complete SQLite database at this app's
+     * schema version. The magic guards against truncated or foreign assets;
+     * bytes 60-63 of the SQLite header hold `PRAGMA user_version`.
+     */
+    private fun isCurrentBundledDatabase(header: ByteArray): Boolean {
+        if (header.size < SQLITE_HEADER_SIZE) return false
+        for (i in SQLITE_MAGIC.indices) {
+            if (header[i] != SQLITE_MAGIC[i]) return false
+        }
+        val version =
+            ((header[60].toInt() and 0xFF) shl 24) or
+                ((header[61].toInt() and 0xFF) shl 16) or
+                ((header[62].toInt() and 0xFF) shl 8) or
+                (header[63].toInt() and 0xFF)
+        return version == VERSION
     }
 
     /**

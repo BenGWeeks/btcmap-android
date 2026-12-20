@@ -14,8 +14,6 @@ class DbStatsSectionsTest {
         version = "Version",
         size = "Size",
         tables = "Tables",
-        bundles = "Bundles",
-        location = "Location",
         visibleRows = "Visible rows",
         deletedRows = "Deleted rows",
         futureRows = "Future rows",
@@ -34,12 +32,10 @@ class DbStatsSectionsTest {
 
     private fun sections(
         tables: List<TableStats>,
-        bundles: Map<String, BundleStats> = emptyMap(),
     ) = dbStatsSections(
         file = null,
         version = 3,
         tables = tables,
-        bundles = bundles,
         labels = labels,
         formatBytes = { "$it B" },
     )
@@ -62,43 +58,6 @@ class DbStatsSectionsTest {
         val result = sections(tables = emptyList())
 
         Assert.assertEquals(listOf("database"), result.map { it.key })
-    }
-
-    @Test
-    fun putsEveryBundleInOneCardAfterTheTablesCard() {
-        val bundle = BundleStats(
-            location = "assets/bundled-places.json",
-            sizeBytes = 100,
-            visibleCount = 5,
-            deletedCount = 1,
-            maxUpdatedAt = "2026-01-01T00:00:00Z",
-        )
-
-        val result = sections(
-            tables = listOf(table(PLACE_TABLE), table(COMMENT_TABLE)),
-            bundles = mapOf(PLACE_TABLE to bundle),
-        )
-
-        Assert.assertEquals(
-            listOf("database", "tables", "bundles"),
-            result.map { it.key },
-        )
-        val entry = result.first { it.key == "bundles" }.entries.single()
-        Assert.assertEquals(PLACE_TABLE, entry.label)
-        Assert.assertEquals("storefront", entry.icon)
-        Assert.assertEquals("5/1", entry.value)
-        Assert.assertEquals(
-            listOf("Location", "Size", "Visible rows", "Deleted rows", "Newest update"),
-            entry.details.map { it.label },
-        )
-        Assert.assertEquals("100 B", entry.details.first { it.label == "Size" }.value)
-    }
-
-    @Test
-    fun omitsTheBundlesCardWhenThereAreNoBundles() {
-        val result = sections(tables = listOf(table(PLACE_TABLE)))
-
-        Assert.assertEquals(listOf("database", "tables"), result.map { it.key })
     }
 
     @Test

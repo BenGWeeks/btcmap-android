@@ -5,6 +5,8 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import org.junit.Assert
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
@@ -726,6 +728,178 @@ class DatabaseTest {
         } finally {
             second.conn.close()
         }
+    }
+
+    @Test
+    fun bundledDatabase_isInstalledOnAFreshDatabase() = runBlocking<Unit> {
+        val sourcePath = bundledFixture(marker = "bundled")
+        val path = newPath()
+        var opened = 0
+
+        val db = Database(
+            BundledSQLiteDriver(),
+            path,
+            openBundledDatabase = {
+                opened++
+                FileSystem.SYSTEM.source(sourcePath.toPath())
+            },
+        ).apply { connect() }
+
+        try {
+            Assert.assertEquals(1, opened)
+            Assert.assertEquals("bundled", db.preference.select("marker"))
+            Assert.assertEquals(Database.VERSION, userVersion(db.conn))
+        } finally {
+            db.conn.close()
+        }
+        Assert.assertFalse(File("$path.installing").exists())
+    }
+
+    @Test
+    fun bundledDatabase_replacesADiscardedDatabase() = runBlocking<Unit> {
+        val sourcePath = bundledFixture(marker = "bundled")
+        val path = existingPath()
+        createStaleDatabase(path, version = 1)
+
+        val db = Database(
+            BundledSQLiteDriver(),
+            path,
+            openBundledDatabase = { FileSystem.SYSTEM.source(sourcePath.toPath()) },
+        ).apply { connect() }
+
+        try {
+            Assert.assertEquals("bundled", db.preference.select("marker"))
+            Assert.assertFalse(hasTable(db.conn, "stale"))
+        } finally {
+            db.conn.close()
+        }
+    }
+
+    @Test
+    fun bundledDatabase_isNotInstalledOverAnExistingDatabase() = runBlocking<Unit> {
+        val sourcePath = bundledFixture(marker = "bundled")
+        val path = existingPath()
+        val original = Database(BundledSQLiteDriver(), path).apply { connect() }
+        try {
+            original.preference.upsert("marker", "existing")
+        } finally {
+            original.conn.close()
+        }
+        var opened = false
+
+        val db = Database(
+            BundledSQLiteDriver(),
+            path,
+            openBundledDatabase = {
+                opened = true
+                FileSystem.SYSTEM.source(sourcePath.toPath())
+            },
+        ).apply { connect() }
+
+        try {
+            Assert.assertFalse(opened)
+            Assert.assertEquals("existing", db.preference.select("marker"))
+        } finally {
+            db.conn.close()
+        }
+    }
+
+    @Test
+    fun bundledDatabaseWithWrongVersion_isIgnored() = runBlocking<Unit> {
+        val sourcePath = bundledFixture(marker = "bundled")
+        val conn = BundledSQLiteDriver().open(sourcePath)
+        try {
+            conn.execSQL("PRAGMA user_version=${Database.VERSION - 1};")
+        } finally {
+            conn.close()
+        }
+        val path = newPath()
+
+        val db = Database(
+            BundledSQLiteDriver(),
+            path,
+            openBundledDatabase = { FileSystem.SYSTEM.source(sourcePath.toPath()) },
+        ).apply { connect() }
+
+        try {
+            Assert.assertNull(db.preference.select("marker"))
+            Assert.assertTrue(hasTable(db.conn, "place"))
+            Assert.assertEquals(Database.VERSION, userVersion(db.conn))
+        } finally {
+            db.conn.close()
+        }
+    }
+
+    @Test
+    fun corruptBundledDatabase_fallsBackToAFreshDatabase() = runBlocking<Unit> {
+        val sourcePath = existingPath()
+        File(sourcePath).writeBytes(byteArrayOf(1, 2, 3, 4))
+        val path = newPath()
+
+        val db = Database(
+            BundledSQLiteDriver(),
+            path,
+            openBundledDatabase = { FileSystem.SYSTEM.source(sourcePath.toPath()) },
+        ).apply { connect() }
+
+        try {
+            Assert.assertTrue(hasTable(db.conn, "place"))
+            Assert.assertEquals(Database.VERSION, userVersion(db.conn))
+        } finally {
+            db.conn.close()
+        }
+        Assert.assertFalse(File("$path.installing").exists())
+    }
+
+    @Test
+    fun unreadableBundledDatabase_fallsBackToAFreshDatabase() = runBlocking<Unit> {
+        val path = newPath()
+
+        val db = Database(
+            BundledSQLiteDriver(),
+            path,
+            openBundledDatabase = { error("snapshot unavailable") },
+        ).apply { connect() }
+
+        try {
+            Assert.assertTrue(hasTable(db.conn, "place"))
+            Assert.assertEquals(Database.VERSION, userVersion(db.conn))
+        } finally {
+            db.conn.close()
+        }
+    }
+
+    @Test
+    fun needsBackgroundOpen_isTrueForMissingAndNonCurrentDatabases() = runBlocking<Unit> {
+        val missing = newPath()
+        Assert.assertTrue(Database.needsBackgroundOpen(BundledSQLiteDriver(), missing))
+
+        val current = existingPath()
+        Database(BundledSQLiteDriver(), current).apply { connect() }.conn.close()
+        Assert.assertFalse(Database.needsBackgroundOpen(BundledSQLiteDriver(), current))
+
+        val older = existingPath()
+        createVersion100Database(older)
+        Assert.assertTrue(Database.needsBackgroundOpen(BundledSQLiteDriver(), older))
+
+        val stale = existingPath()
+        createStaleDatabase(stale, version = 1)
+        Assert.assertTrue(Database.needsBackgroundOpen(BundledSQLiteDriver(), stale))
+
+        val newer = existingPath()
+        createStaleDatabase(newer, version = Database.VERSION + 1)
+        Assert.assertTrue(Database.needsBackgroundOpen(BundledSQLiteDriver(), newer))
+    }
+
+    private suspend fun bundledFixture(marker: String): String {
+        val path = existingPath()
+        val db = Database(BundledSQLiteDriver(), path).apply { connect() }
+        try {
+            db.preference.upsert("marker", marker)
+        } finally {
+            db.conn.close()
+        }
+        return path
     }
 
     private fun newPath(): String {

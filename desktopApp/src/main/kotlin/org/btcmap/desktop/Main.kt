@@ -158,16 +158,9 @@ import org.btcmap.ui.PlacePhoto
 import org.btcmap.ui.toPlacePhoto
 import org.btcmap.api.apiHttpClient
 import org.btcmap.saved.SavedItems
-import org.btcmap.bundle.BundledAreas
-import org.btcmap.bundle.BundledComments
-import org.btcmap.bundle.BundledEvents
-import org.btcmap.bundle.BundledPlaces
 import org.btcmap.boost.BoostPlan
 import org.btcmap.db.Database
-import org.btcmap.dbstats.BundleStats
-import org.btcmap.dbstats.DATABASE_BUNDLES
 import org.btcmap.dbstats.DbStatsLabels
-import org.btcmap.dbstats.readBundles
 import org.btcmap.payment.PaymentInvoice
 import org.btcmap.platform.ioDispatcher
 import org.btcmap.place.ReportType
@@ -314,6 +307,9 @@ import org.btcmap.i18n.getLocalizedName
 import org.btcmap.map.toEventGeoJson
 import org.btcmap.search.NominatimSearch
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.CompletableFuture
 import okio.Source
 import okio.source
@@ -1602,19 +1598,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                         }
 
                         Route.DbStats -> {
-                            // The desktop ships the same snapshots as Android, on
-                            // the classpath, so the bundles card reads them like
-                            // the Android host does. Reading streams several
-                            // megabytes, so keep it off the UI thread.
                             val lastSyncStats by syncManager.lastSyncStats.collectAsState()
-                            var bundles by remember {
-                                mutableStateOf(emptyMap<String, BundleStats>())
-                            }
-                            LaunchedEffect(Unit) {
-                                bundles = withContext(ioDispatcher) {
-                                    readBundles(DATABASE_BUNDLES, ::bundledSnapshot).stats
-                                }
-                            }
                             ScreenPage(
                                 title = LABELS.dbStatsTitle,
                                 onBack = { nav.pop() },
@@ -1650,7 +1634,6 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     syncState = syncState,
                                     labels = DB_STATS_PAGE_LABELS,
                                     onSync = { syncManager.start() },
-                                    bundles = bundles,
                                     lastSyncStats = lastSyncStats,
                                     showSyncButton = false,
                                 )
@@ -2108,9 +2091,9 @@ private fun createAppServices(home: DesktopHome): AppServices {
     // values below are built lazily, so they pick this up on first use.
     settings.applyLanguage()
 
-    // The bundled snapshots are on the classpath (see the build file), so the
-    // desktop seeds offline like Android and the first sync only fetches the
-    // delta since the snapshot was generated.
+    // A fresh install starts from the prebuilt database copied before opening,
+    // so there are no JSON snapshot seeds to run; a missing or invalid database
+    // falls back to the API delta sync.
     val api = Api(
         httpClient = apiHttpClient(USER_AGENT),
         baseUrl = { API_URL.toUrl() },
@@ -2124,14 +2107,10 @@ private fun createAppServices(home: DesktopHome): AppServices {
         sync = { Sync(api, db) },
         refreshUser = { AccountSession.refresh(api, db, settings) },
         syncNotes = { Notes.sync(api, db, settings) },
-        seedPlaces = { onBatch ->
-            BundledPlaces.import(db, onBatch) { bundledSnapshot(BundledPlaces.FILE_NAME) }.placesImported
-        },
-        seedEvents = { BundledEvents.import(db) { bundledSnapshot(BundledEvents.FILE_NAME) }.eventsImported },
-        seedComments = {
-            BundledComments.import(db) { bundledSnapshot(BundledComments.FILE_NAME) }.commentsImported
-        },
-        seedAreas = { BundledAreas.import(db) { bundledSnapshot(BundledAreas.FILE_NAME) }.areasImported },
+        seedPlaces = { 0L },
+        seedEvents = { 0L },
+        seedComments = { 0L },
+        seedAreas = { 0L },
     )
 
     return AppServices(
@@ -3071,25 +3050,183 @@ internal fun buildImageLoader(context: PlatformContext): ImageLoader =
         }
         .build()
 
-/** The per-user data directory the desktop app keeps its database in. */
-private class DesktopHome {
-    private val dir: File = File(System.getenv("BTCMAP_HOME") ?: "${System.getProperty("user.home")}/.btcmap")
-        .apply { mkdirs() }
+private const val DESKTOP_DATABASE_NAME = "btcmap.db"
+private val DESKTOP_DATABASE_SIDECARS = listOf("-wal", "-shm", "-journal")
+
+/**
+ * Resolves the per-user directories the desktop app keeps its state in. Linux
+ * follows the XDG Base Directory Specification; macOS and Windows use their
+ * platform data/cache locations. State left in the old `~/.btcmap` directory is
+ * migrated once, before the database is opened, when no database exists at the
+ * new location yet.
+ */
+internal class DesktopHome(
+    home: File = File(System.getProperty("user.home")),
+    environment: Map<String, String> = System.getenv(),
+    osName: String = System.getProperty("os.name").orEmpty(),
+) {
+    private val legacyDirectory = File(home, ".btcmap")
+    private val dataDirectory = canonicalDataDirectory(home, environment, osName)
+    private val cacheDirectory = canonicalCacheDirectory(home, environment, osName)
+
+    init {
+        migrateLegacyState()
+    }
+
+    fun databaseFile(): File = File(dataDirectory, DESKTOP_DATABASE_NAME)
 
     fun database(): Database = runBlocking {
         Database(
             driver = BundledSQLiteDriver(),
-            path = File(dir, "btcmap.db").absolutePath,
+            path = databaseFile().absolutePath,
+            openBundledDatabase = { bundledAsset(Database.bundledFileName()) },
         ).apply { connect() }
     }
 
-    fun cacheFile(): File = File(dir, "map-cache").apply { mkdirs() }.let { File(it, "cache.db") }
+    fun cacheFile(): File = File(cacheDirectory, "map-cache").apply { mkdirs() }.let { File(it, "cache.db") }
 
     fun settings(db: Database): Settings = Settings(
         dbProvider = { db },
         // The desktop app has no SharedPreferences to import from.
         legacyValues = { emptyMap() },
     )
+
+    /**
+     * Moves an existing old-location database (and its SQLite sidecars) to the
+     * canonical data directory, plus the old map cache when it is still there.
+     * A database already present at the canonical path always wins and leaves
+     * the legacy directory untouched.
+     */
+    private fun migrateLegacyState() {
+        val legacyDatabase = File(legacyDirectory, DESKTOP_DATABASE_NAME)
+        val targetDatabase = databaseFile()
+        if (targetDatabase.exists() || !legacyDatabase.exists()) return
+
+        migrateDatabaseFiles(legacyDatabase, targetDatabase)
+
+        val legacyCache = File(legacyDirectory, "map-cache")
+        val targetCache = File(cacheDirectory, "map-cache")
+        if (legacyCache.exists() && !targetCache.exists()) {
+            migrateDirectory(legacyCache, targetCache)
+        }
+        // Removes the old directory only once everything has moved out of it.
+        legacyDirectory.delete()
+    }
+
+    private fun migrateDatabaseFiles(legacyDatabase: File, targetDatabase: File) {
+        val targetDirectory = targetDatabase.parentFile ?: return
+        targetDirectory.mkdirs()
+        val names = DESKTOP_DATABASE_SIDECARS.map { "$DESKTOP_DATABASE_NAME$it" } +
+            DESKTOP_DATABASE_NAME
+        val staged = mutableListOf<Pair<File, File>>()
+        val moved = mutableListOf<File>()
+        try {
+            for (name in names) {
+                val source = File(legacyDirectory, name)
+                if (!source.exists()) continue
+                val temp = File(targetDirectory, ".$name.migrating")
+                Files.copy(source.toPath(), temp.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                staged += source to temp
+            }
+            // Move sidecars, then the main database last, so a crash never
+            // leaves a canonical database without the WAL/journal it needs.
+            for ((source, temp) in staged) {
+                val target = File(targetDirectory, source.name)
+                moveReplacing(temp, target)
+                moved += target
+            }
+            staged.forEach { (source, _) -> source.delete() }
+        } catch (t: Throwable) {
+            staged.forEach { (_, temp) -> runCatching { Files.deleteIfExists(temp.toPath()) } }
+            if (!targetDatabase.exists()) {
+                moved.forEach { runCatching { Files.deleteIfExists(it.toPath()) } }
+            }
+            throw t
+        }
+    }
+
+    private fun migrateDirectory(sourceDirectory: File, targetDirectory: File) {
+        targetDirectory.parentFile?.mkdirs()
+        try {
+            Files.move(sourceDirectory.toPath(), targetDirectory.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            return
+        } catch (_: AtomicMoveNotSupportedException) {
+            // Cross-filesystem move: copy into a temporary sibling first.
+        }
+        val temp = File(targetDirectory.parentFile, ".${targetDirectory.name}.migrating")
+        temp.deleteRecursively()
+        try {
+            copyDirectory(sourceDirectory, temp)
+            moveReplacing(temp, targetDirectory)
+            sourceDirectory.deleteRecursively()
+        } catch (t: Throwable) {
+            runCatching { temp.deleteRecursively() }
+            throw t
+        }
+    }
+
+    private fun copyDirectory(source: File, target: File) {
+        if (source.isDirectory) {
+            target.mkdirs()
+            source.listFiles()?.forEach { child -> copyDirectory(child, File(target, child.name)) }
+        } else {
+            target.parentFile?.mkdirs()
+            Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
+    private fun moveReplacing(source: File, target: File) {
+        try {
+            Files.move(
+                source.toPath(),
+                target.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+}
+
+private fun canonicalDataDirectory(
+    home: File,
+    environment: Map<String, String>,
+    osName: String,
+): File {
+    val app = "btcmap"
+    val os = osName.lowercase()
+    return when {
+        os.contains("mac") -> File(home, "Library/Application Support/$app")
+        os.contains("win") -> {
+            val local = environment["LOCALAPPDATA"]?.takeIf { it.isNotBlank() }
+                ?: File(home, "AppData/Local").path
+            File(local, app)
+        }
+        else -> {
+            val base = environment["XDG_DATA_HOME"]?.takeIf { it.isNotBlank() }
+                ?: File(home, ".local/share").path
+            File(base, app)
+        }
+    }
+}
+
+private fun canonicalCacheDirectory(
+    home: File,
+    environment: Map<String, String>,
+    osName: String,
+): File {
+    val app = "btcmap"
+    val os = osName.lowercase()
+    return when {
+        os.contains("mac") -> File(home, "Library/Caches/$app")
+        os.contains("win") -> canonicalDataDirectory(home, environment, osName)
+        else -> {
+            val base = environment["XDG_CACHE_HOME"]?.takeIf { it.isNotBlank() }
+                ?: File(home, ".cache").path
+            File(base, app)
+        }
+    }
 }
 
 /**
@@ -3142,11 +3279,10 @@ private fun resourceBytes(path: String): ByteArray? =
     Thread.currentThread().contextClassLoader.getResourceAsStream(path)?.readBytes()
 
 /**
- * Opens a bundled snapshot resource, or returns null when it is absent. The
- * shared seeders treat a missing optional snapshot as absent rather than an
- * error.
+ * Opens a bundled resource, or returns null when it is absent. A missing
+ * optional prebuilt database is not an error.
  */
-private fun bundledSnapshot(fileName: String): Source? =
+private fun bundledAsset(fileName: String): Source? =
     Thread.currentThread().contextClassLoader.getResourceAsStream(fileName)?.source()
 
 /**

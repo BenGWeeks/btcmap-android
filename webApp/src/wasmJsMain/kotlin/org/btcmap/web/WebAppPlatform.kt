@@ -14,7 +14,6 @@ import org.btcmap.api.Api
 import org.btcmap.api.getPlaceOsmId
 import org.btcmap.db.Database
 import org.btcmap.db.table.event.Event
-import org.btcmap.dbstats.BundleStats
 import org.btcmap.event.calendarFileName
 import org.btcmap.event.toIcs
 import org.btcmap.i18n.Strings
@@ -200,9 +199,6 @@ class WebAppPlatform(
     override suspend fun pickPhotos(): List<ByteArray> = emptyList()
 
     override suspend fun pickAvatar(): ByteArray? = pickAvatarBytes()
-
-    /** The browser has no bundled database snapshots. */
-    override suspend fun loadBundles(): Map<String, BundleStats> = emptyMap()
 
     override fun showError(throwable: Throwable) {
         val message = throwable.userFacingMessage(Strings.current()["error"])

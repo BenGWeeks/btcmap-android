@@ -18,14 +18,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okio.source
 import org.btcmap.App
 import org.btcmap.BuildConfig
 import org.btcmap.api.ActivityFeedItem
 import org.btcmap.api.getPlaceOsmId
-import org.btcmap.dbstats.BundleStats
-import org.btcmap.dbstats.DATABASE_BUNDLES
-import org.btcmap.dbstats.readBundles
 import org.btcmap.db.table.event.Event
 import org.btcmap.event.displayWebsite
 import org.btcmap.i18n.Strings
@@ -194,14 +190,6 @@ class AndroidAppPlatform(
     override suspend fun pickPhotos(): List<ByteArray> = photoPicker()
 
     override suspend fun pickAvatar(): ByteArray? = avatarPicker().firstOrNull()
-
-    override suspend fun loadBundles(): Map<String, BundleStats> = withContext(ioDispatcher) {
-        val reads = readBundles(DATABASE_BUNDLES) { fileName ->
-            runCatching { activity.assets.open(fileName).source() }.getOrNull()
-        }
-        reads.failures.forEach(::showError)
-        reads.stats
-    }
 
     override fun showError(throwable: Throwable) {
         // A screen's coroutine may call this from a non-Looper thread, so post

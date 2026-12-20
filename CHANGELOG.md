@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Move the desktop app's state to canonical platform directories and drop the `BTCMAP_HOME` override: Linux uses `$XDG_DATA_HOME/btcmap` (default `~/.local/share/btcmap`) for `btcmap.db` and `$XDG_CACHE_HOME/btcmap` (default `~/.cache/btcmap`) for the map cache, macOS uses `~/Library/Application Support/btcmap` and `~/Library/Caches/btcmap`, and Windows uses `%LOCALAPPDATA%\btcmap`; if no database exists at the new location but one exists in `~/.btcmap`, the database, SQLite sidecars and old map cache are moved there before the usual database initialization
+
+- Stop shipping the JSON data snapshots with Android and desktop and keep them only as the web fallback; the native packages now carry only the prebuilt SQLite database, and the database stats screen no longer lists the JSON bundles on native hosts
+
+- Start fresh Android and desktop installs from the bundled prebuilt SQLite database instead of parsing the JSON snapshots and inserting every row, matching the web app: the shared snapshot is generated into the app assets, copied atomically into place after a header and schema-version check (off the Android main thread), and falls back to the web JSON snapshots or the API if it is missing or invalid, so the first sync only fetches the API deltas
+
 - Add a third column with a square area map preview to the area screen on extra-wide windows (1200dp and wider), when a map is available, widening the body to 1440dp; the map sits on the left beside the overview and sections columns, while narrower windows keep the two-pane or single-column layout
 
 - Replace the area screen's inline issue list with a summary panel showing the total issue count and a "See issues" action; the panel (or its button) opens a dedicated "Issues in <area>" screen that loads every page of place issues, shows the count and a "How to help" link, and opens each issue's OpenStreetMap editor on tap

@@ -30,8 +30,6 @@ class DbStatsPageTest {
             version = "Version",
             size = "Size",
             tables = "Tables",
-            bundles = "Bundles",
-            location = "Location",
             visibleRows = "Visible",
             deletedRows = "Deleted",
             futureRows = "Future",

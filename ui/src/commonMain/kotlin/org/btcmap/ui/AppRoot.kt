@@ -47,7 +47,6 @@ import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.place.toMarker
 import org.btcmap.event.withoutEventWebsitePlaceholder
-import org.btcmap.dbstats.BundleStats
 import org.btcmap.i18n.getLocalizedName
 import org.btcmap.map.toEventGeoJson
 import org.btcmap.place.submitReport
@@ -877,7 +876,7 @@ private fun UserProfileRoute(
 /**
  * The database stats route: the shared [DbStatsPage] under the standard top bar,
  * whose sync action starts the app-scoped sync and swaps to a spinner while one
- * is running. The bundled snapshot stats are read once, off the main thread.
+ * is running.
  */
 @Composable
 private fun DbStatsRoute(
@@ -888,11 +887,6 @@ private fun DbStatsRoute(
 ) {
     val syncState by services.syncController.state.collectAsState()
     val lastSyncStats by services.syncController.lastSyncStats.collectAsState()
-    var bundles by remember { mutableStateOf(emptyMap<String, BundleStats>()) }
-
-    LaunchedEffect(Unit) {
-        bundles = platform.loadBundles()
-    }
 
     ScreenPage(
         title = labels.dbStatsTitle,
@@ -928,7 +922,6 @@ private fun DbStatsRoute(
             syncState = syncState,
             labels = labels.dbStats,
             onSync = { services.syncController.start() },
-            bundles = bundles,
             lastSyncStats = lastSyncStats,
             showSyncButton = false,
         )

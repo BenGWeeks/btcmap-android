@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Download the latest places snapshot as a bundled Android asset.
+"""Download the latest places snapshot for the web fallback and prebuilt database.
 
 Fetches every place from the BTC Map API and writes it to
-``app/src/main/assets/bundled-places.json``. The snapshot carries the full field
+``webApp/src/wasmJsMain/resources/bundles/bundled-places.json``. The snapshot carries the full field
 set the app syncs, including each place's real ``updated_at``, so a seeded row
 is a complete record rather than a placeholder. The first sync therefore only
 has to fetch the delta since the snapshot was generated, and the map stays fully
@@ -61,7 +61,8 @@ FIELDS = (
 API_URL = "https://api.btcmap.org/v4/places?fields=" + ",".join(FIELDS)
 PROJECT_ROOT = Path(__file__).resolve().parent
 APP_DIR = PROJECT_ROOT / "app"
-OUTPUT_FILE = APP_DIR / "src" / "main" / "assets" / "bundled-places.json"
+WEB_DIR = PROJECT_ROOT / "webApp"
+OUTPUT_FILE = WEB_DIR / "src" / "wasmJsMain" / "resources" / "bundles" / "bundled-places.json"
 
 REQUIRED_FIELDS = ("id", "lat", "lon", "icon", "updated_at")
 

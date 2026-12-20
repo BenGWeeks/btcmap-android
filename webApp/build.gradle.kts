@@ -58,21 +58,17 @@ kotlin {
  */
 
 /**
- * The same snapshots Android and desktop seed from, served to the web app so a
- * fresh install does not have to download every place, area, comment and event
- * from the API before the map is usable. They are fetched only when the local
- * database has not been seeded yet.
+ * The prebuilt database shared with Android and desktop, served to the web
+ * app alongside the web-only JSON fallback snapshots in this module's
+ * resources. The prebuilt database lets a fresh install skip JSON parsing and
+ * row insertion; the JSON snapshots are the fallback when it cannot be
+ * installed.
  */
 val bundlesDir = layout.buildDirectory.dir("generated/bundles")
 
-val copyBundles = tasks.register<Copy>("copyBundles") {
+val copyBundles = tasks.register<Sync>("copyBundles") {
     from(rootProject.file("app/src/main/assets")) {
-        include(
-            "bundled-places.json",
-            "bundled-events.json",
-            "bundled-comments.json",
-            "bundled-areas.json",
-        )
+        include("bundled-*.sqlite")
     }
     into(bundlesDir.map { it.dir("bundles") })
 }

@@ -35,7 +35,6 @@ import org.btcmap.account.canModerateComments
 import org.btcmap.account.isAdmin
 import org.btcmap.db.Database
 import org.btcmap.db.table.user.preferredName
-import org.btcmap.dbstats.BundleStats
 import org.btcmap.dbstats.DatabaseFile
 import org.btcmap.dbstats.DbStatsLabels
 import org.btcmap.dbstats.DbStatsReader
@@ -467,9 +466,7 @@ data class DbStatsPageLabels(
 /**
  * The database stats page: the shared [StatsGrid] over the shared
  * [dbStatsSections], with the host's own sync card and, optionally, a "sync
- * now" button. The Android host reads the bundled snapshots and hides the
- * button, since its toolbar carries the sync action. The cards flow into
- * columns on a wide window (see [StatsGrid]).
+ * now" button. The cards flow into columns on a wide window (see [StatsGrid]).
  */
 @Composable
 fun DbStatsPage(
@@ -478,15 +475,14 @@ fun DbStatsPage(
     syncState: SyncState,
     labels: DbStatsPageLabels,
     onSync: () -> Unit,
-    bundles: Map<String, BundleStats> = emptyMap(),
     lastSyncStats: SyncRunStats? = null,
     showSyncButton: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var sections by remember { mutableStateOf<List<StatsSection>>(emptyList()) }
-    LaunchedEffect(syncState, bundles, lastSyncStats) {
+    LaunchedEffect(syncState, lastSyncStats) {
         sections = withContext(ioDispatcher) {
-            loadDbStatsSections(db, settings.apiUrl.toString(), syncState, labels, bundles, lastSyncStats)
+            loadDbStatsSections(db, settings.apiUrl.toString(), syncState, labels, lastSyncStats)
         }
     }
 
@@ -511,7 +507,6 @@ private suspend fun loadDbStatsSections(
     apiUrl: String,
     syncState: SyncState,
     labels: DbStatsPageLabels,
-    bundles: Map<String, BundleStats>,
     lastSyncStats: SyncRunStats?,
 ): List<StatsSection> {
     val reader = DbStatsReader(db.conn)
@@ -552,7 +547,6 @@ private suspend fun loadDbStatsSections(
                 file = file,
                 version = version,
                 tables = tables,
-                bundles = bundles,
                 labels = labels.dbStats,
                 formatBytes = ::formatBytes,
             ),

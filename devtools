@@ -793,10 +793,11 @@ DESKTOP
   if [ -f "$runtime_dir/lib/server/classes.jsa" ]; then
     local shot cds_home
     shot="$(mktemp "${TMPDIR:-/tmp}/btcmap-cds-XXXXXX.png")"
-    # A throwaway data directory, so the recording never opens the build
-    # machine's own database.
+    # Throwaway XDG/home directories, so the recording never opens the build
+    # machine's own database or migrates its legacy state.
     cds_home="$(mktemp -d "${TMPDIR:-/tmp}/btcmap-cds-home-XXXXXX")"
-    BTCMAP_HOME="$cds_home" JAVA_TOOL_OPTIONS="-XX:ArchiveClassesAtExit=$cds" \
+    XDG_DATA_HOME="$cds_home/data" XDG_CACHE_HOME="$cds_home/cache" \
+      JAVA_TOOL_OPTIONS="-XX:ArchiveClassesAtExit=$cds -Duser.home=$cds_home/home" \
       "$appdir/usr/bin/BTC Map" --screenshot="home:$shot" >/dev/null 2>&1 || true
     rm -rf "$shot" "$cds_home"
   fi
@@ -1083,7 +1084,7 @@ cmd_app_bundle_data() {
   python3 bundle_areas.py "$@"
   python3 bundle_comments.py "$@"
   python3 bundle_events.py "$@"
-  python3 bundle_web_db.py
+  python3 bundle_db.py
 }
 
 # Bundles the MapLibre styles, sprites and glyphs.
@@ -1116,7 +1117,7 @@ cmd_app_deploy_web() {
   fi
 
   echo "Generating the web snapshot database..."
-  python3 bundle_web_db.py
+  python3 bundle_db.py
 
   echo "Building the web app..."
   ./gradlew :webApp:wasmJsBrowserDistribution "$@"
@@ -1341,8 +1342,8 @@ desktop_app_pids() {
 }
 
 # Stops the running desktop app so the next run replaces it. Two copies would
-# open the same database under $BTCMAP_HOME; closing the app also ends the
-# Gradle run that launched it.
+# open the same database in the app's data directory; closing the app also ends
+# the Gradle run that launched it.
 stop_desktop_app() {
   local pids
   pids="$(desktop_app_pids)"

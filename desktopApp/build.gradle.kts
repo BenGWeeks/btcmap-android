@@ -1,5 +1,6 @@
 import org.jetbrains.compose.ExperimentalComposeLibrary
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -85,7 +86,7 @@ private val conveyorSigningKey = localProperties.getProperty("conveyor.signing.k
 // one of them: the desktop mark is src/main/resources/btc-map.png, drawn from
 // graphics/app-icon.svg so its pin fills the tile vertically, while the Play
 // Store icon in fastlane/ keeps its own padding (Google crops that one).
-val bundleAndroidAssets by tasks.registering(Copy::class) {
+val bundleAndroidAssets by tasks.registering(Sync::class) {
     // The icon font: the subset the web build already carries (see
     // bundle_web_font.py), not the 11 MB variable font in the Android assets.
     // The app draws ligatures at the default axes, so the subset keeps every
@@ -94,10 +95,10 @@ val bundleAndroidAssets by tasks.registering(Copy::class) {
     from(rootProject.file("webApp/src/wasmJsMain/resources/material-symbols.ttf")) {
         rename { "material-symbols.ttf" }
     }
-    // The snapshots let the desktop seed its database offline, as Android does,
-    // instead of pulling the whole delta history on first run.
+    // A fresh install copies the prebuilt database instead of parsing JSON
+    // snapshots. The JSON snapshots are web-only.
     from(rootProject.file("app/src/main/assets")) {
-        include("bundled-*.json")
+        include("bundled-*.sqlite")
     }
     from(rootProject.file("app/src/main/assets/map-styles")) {
         into("map-styles")
@@ -112,6 +113,14 @@ sourceSets.main {
 
 tasks.named("processResources") {
     dependsOn(writeDesktopBuildInfo)
+    doFirst {
+        // The JSON snapshots used to be copied into the resources output.
+        // Remove stale copies left by an incremental build after they became
+        // web-only.
+        layout.buildDirectory.dir("resources/main").get().asFile
+            .listFiles { file -> file.name.startsWith("bundled-") && file.name.endsWith(".json") }
+            ?.forEach { it.delete() }
+    }
 }
 
 // The run task launches the project's toolchain, so it needs the Java 25 one
@@ -220,16 +229,19 @@ tasks.register<JavaExec>("screenshot") {
         },
     )
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    // The render opens the app database. Never point it at the live
-    // `$BTCMAP_HOME`/`~/.btcmap` while the app is running: a second process
-    // opening the same file could once make Database.initialize mistake a locked
-    // database for a foreign one and delete it. Give the render its own home so
-    // it cannot touch the user's data; override with -PbtcmapHome=<dir>.
-    environment(
-        "BTCMAP_HOME",
-        project.findProperty("btcmapHome")?.toString()
-            ?: project.layout.buildDirectory.dir("screenshot-home").get().asFile.absolutePath,
+    // The render opens the app database. Never point it at the live XDG
+    // directories while the app is running: a second process opening the same
+    // file could once make Database.initialize mistake a locked database for a
+    // foreign one and delete it. Give the render isolated directories so it
+    // cannot touch the user's data; override with -PscreenshotHome=<dir>.
+    val screenshotHome = project.file(
+        project.findProperty("screenshotHome")?.toString()
+            ?: layout.buildDirectory.dir("screenshot-home").get().asFile,
     )
+    environment("XDG_DATA_HOME", File(screenshotHome, "data").absolutePath)
+    environment("XDG_CACHE_HOME", File(screenshotHome, "cache").absolutePath)
+    environment("LOCALAPPDATA", File(screenshotHome, "localappdata").absolutePath)
+    systemProperty("user.home", File(screenshotHome, "home").absolutePath)
     args = listOf(
         "--screenshot=" + (
             project.findProperty("screenshot")?.toString()

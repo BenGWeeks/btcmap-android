@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Download the latest events snapshot as a bundled Android asset.
+"""Download the latest events snapshot for the web fallback and prebuilt database.
 
 Fetches every event from the BTC Map API, keeps only the upcoming ones and
-writes them to ``app/src/main/assets/bundled-events.json``. The snapshot carries
+writes them to ``webApp/src/wasmJsMain/resources/bundles/bundled-events.json``. The snapshot carries
 each event's real ``updated_at``, so the first events sync only fetches the few
 that changed since the snapshot was generated, and events are searchable
 offline.
@@ -44,7 +44,8 @@ from pathlib import Path
 API_URL = "https://api.btcmap.org/v4/events?updated_since=1970-01-01T00:00:00Z"
 PROJECT_ROOT = Path(__file__).resolve().parent
 APP_DIR = PROJECT_ROOT / "app"
-OUTPUT_FILE = APP_DIR / "src" / "main" / "assets" / "bundled-events.json"
+WEB_DIR = PROJECT_ROOT / "webApp"
+OUTPUT_FILE = WEB_DIR / "src" / "wasmJsMain" / "resources" / "bundles" / "bundled-events.json"
 
 REQUIRED_FIELDS = ("id", "lat", "lon", "name", "starts_at", "updated_at")
 

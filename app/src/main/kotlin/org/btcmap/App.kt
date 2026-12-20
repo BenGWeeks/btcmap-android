@@ -21,10 +21,6 @@ import org.btcmap.account.AccountSession
 import org.btcmap.api.Api
 import org.btcmap.api.apiHttpClient
 import org.btcmap.api.signOut
-import org.btcmap.bundle.BundledAreas
-import org.btcmap.bundle.BundledComments
-import org.btcmap.bundle.BundledEvents
-import org.btcmap.bundle.BundledPlaces
 import org.btcmap.db.Database
 import org.btcmap.db.LegacyDatabases
 import org.btcmap.io.platformFileSystem
@@ -69,10 +65,10 @@ class App : Application(), SingletonImageLoader.Factory {
         get() = Sync(api, db)
 
     /**
-     * The sync manager the screens observe. The app-scoped default seeds the
-     * database from the bundled snapshots. The seeders live in `:shared`; only
-     * opening the bundled assets is Android-specific, and [SyncManager] itself
-     * only sees the seed results.
+     * The sync manager the screens observe. Native installs start from the
+     * prebuilt database (installed before it is opened), so there are no JSON
+     * snapshot seeds to run; a missing or invalid prebuilt database falls back
+     * to the API delta sync.
      *
      * Read through a getter so the `*ForTesting` overrides above still apply
      * whenever the manager is built.
@@ -87,29 +83,18 @@ class App : Application(), SingletonImageLoader.Factory {
             sync = { sync },
             refreshUser = { AccountSession.refresh(api, db, prefs) },
             syncNotes = { Notes.sync(api, db, prefs) },
-            seedPlaces = { onBatch ->
-                BundledPlaces.import(db, onBatch) { openBundledSnapshot(BundledPlaces.FILE_NAME) }
-                    .placesImported
-            },
-            seedEvents = {
-                BundledEvents.import(db) { openBundledSnapshot(BundledEvents.FILE_NAME) }.eventsImported
-            },
-            seedComments = {
-                BundledComments.import(db) { openBundledSnapshot(BundledComments.FILE_NAME) }
-                    .commentsImported
-            },
-            seedAreas = {
-                BundledAreas.import(db) { openBundledSnapshot(BundledAreas.FILE_NAME) }.areasImported
-            },
+            seedPlaces = { 0L },
+            seedEvents = { 0L },
+            seedComments = { 0L },
+            seedAreas = { 0L },
         )
     }
 
     /**
-     * Opens a bundled snapshot asset, or returns null when it is absent. The
-     * snapshot is an optional offline fallback, so a missing asset is not an
-     * error.
+     * Opens a bundled asset, or returns null when it is absent. The prebuilt
+     * database is an optional snapshot, so a missing asset is not an error.
      */
-    internal fun openBundledSnapshot(name: String): Source? =
+    internal fun openBundledAsset(name: String): Source? =
         try {
             assets.open(name).source()
         } catch (_: java.io.IOException) {
@@ -186,6 +171,7 @@ class App : Application(), SingletonImageLoader.Factory {
         Database(
             driver = AndroidSQLiteDriver(),
             path = getDatabasePath(DATABASE_NAME).absolutePath,
+            openBundledDatabase = { openBundledAsset(Database.bundledFileName()) },
         )
     }
 
@@ -203,11 +189,12 @@ class App : Application(), SingletonImageLoader.Factory {
         // Load the settings before the first screen can read them: the session
         // token lives in this in-memory cache, so a read that raced the load
         // would report a signed-in user as signed out. Opening an up-to-date
-        // database is cheap and happens here; an in-place migration can rewrite
-        // whole tables, so that case runs on [ioScope] and [databaseReady] holds
-        // the first screen back instead of blocking the main thread.
+        // database is cheap and happens here; an in-place migration, or a
+        // fresh install that copies the bundled database, does real I/O and
+        // runs on [ioScope] while [databaseReady] holds the first screen back
+        // instead of blocking the main thread.
         val databasePath = getDatabasePath(DATABASE_NAME)
-        if (runBlocking { Database.needsMigration(AndroidSQLiteDriver(), databasePath.absolutePath) }) {
+        if (runBlocking { Database.needsBackgroundOpen(AndroidSQLiteDriver(), databasePath.absolutePath) }) {
             ioScope.launch {
                 preloadSettings()
                 databaseReady.complete(Unit)

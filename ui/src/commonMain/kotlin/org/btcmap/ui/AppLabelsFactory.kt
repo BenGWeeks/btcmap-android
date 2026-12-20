@@ -170,8 +170,6 @@ fun appLabels(
             version = strings["db_stats_version"],
             size = strings["db_stats_size"],
             tables = strings["db_stats_tables"],
-            bundles = strings["db_stats_bundles"],
-            location = strings["db_stats_location"],
             visibleRows = strings["db_stats_visible_rows"],
             deletedRows = strings["db_stats_deleted_rows"],
             futureRows = strings["db_stats_future_rows"],

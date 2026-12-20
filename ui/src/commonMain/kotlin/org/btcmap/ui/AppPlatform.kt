@@ -3,7 +3,6 @@ package org.btcmap.ui
 import kotlinx.coroutines.flow.StateFlow
 import org.btcmap.api.ActivityFeedItem
 import org.btcmap.db.table.event.Event
-import org.btcmap.dbstats.BundleStats
 
 /**
  * The actions the shared screens cannot perform themselves, because they need
@@ -54,12 +53,6 @@ interface AppPlatform {
      * null when they cancel. Hosts that only have the photo picker reuse it.
      */
     suspend fun pickAvatar(): ByteArray? = pickPhotos().firstOrNull()
-
-    /**
-     * Reads the bundled snapshot assets for the database stats page. Failures
-     * are reported through [showError] and the successful snapshots returned.
-     */
-    suspend fun loadBundles(): Map<String, BundleStats>
 
     /** Surfaces an error to the user, as the image stats page does on a read failure. */
     fun showError(throwable: Throwable)

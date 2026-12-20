@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Builds the prebuilt SQLite snapshot served to fresh web installs.
+"""Builds the prebuilt SQLite snapshot installed by fresh app installs.
 
-The web app can install this file straight into OPFS with sqlite-wasm's
-``importDb()`` instead of parsing JSON and inserting every bundled row on the
-device. The schema matches ``Database.VERSION`` and the four seed markers are
-set to ``complete`` so the first sync only pulls the small API deltas.
+Every host can start from this file instead of parsing the bundled JSON
+snapshots and inserting every row on the device: the browser streams it into
+OPFS with sqlite-wasm's ``importDb()``, and Android and desktop copy it into
+their database directory before opening SQLite. The schema matches
+``Database.VERSION`` and the four seed markers are set to ``complete`` so the
+first sync only pulls the small API deltas.
 
 Run:
 
-    python3 bundle_web_db.py
+    python3 bundle_db.py
 
-The output is ``webApp/src/wasmJsMain/resources/bundles/bundled-<version>.sqlite``.
+The output is ``app/src/main/assets/bundled-<version>.sqlite``, shared by the
+Android assets, the desktop resources and the web bundle.
 """
 
 import json
@@ -21,8 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DATABASE_KT = ROOT / "shared/src/commonMain/kotlin/org/btcmap/db/Database.kt"
-ASSETS_DIR = ROOT / "app/src/main/assets"
-OUTPUT_DIR = ROOT / "webApp/src/wasmJsMain/resources/bundles"
+JSON_DIR = ROOT / "webApp/src/wasmJsMain/resources/bundles"
+OUTPUT_DIR = ROOT / "app/src/main/assets"
 
 BUNDLE_FILES = {
     "places": "bundled-places.json",
@@ -333,10 +336,10 @@ AREA_COLUMNS = (
 def build_database(version: int, output_path: Path) -> None:
     import sqlite3
 
-    places = json.loads((ASSETS_DIR / BUNDLE_FILES["places"]).read_text(encoding="utf-8"))
-    events = json.loads((ASSETS_DIR / BUNDLE_FILES["events"]).read_text(encoding="utf-8"))
-    comments = json.loads((ASSETS_DIR / BUNDLE_FILES["comments"]).read_text(encoding="utf-8"))
-    areas = json.loads((ASSETS_DIR / BUNDLE_FILES["areas"]).read_text(encoding="utf-8"))
+    places = json.loads((JSON_DIR / BUNDLE_FILES["places"]).read_text(encoding="utf-8"))
+    events = json.loads((JSON_DIR / BUNDLE_FILES["events"]).read_text(encoding="utf-8"))
+    comments = json.loads((JSON_DIR / BUNDLE_FILES["comments"]).read_text(encoding="utf-8"))
+    areas = json.loads((JSON_DIR / BUNDLE_FILES["areas"]).read_text(encoding="utf-8"))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = output_path.with_name(output_path.name + ".tmp")
@@ -387,7 +390,7 @@ def main() -> int:
         if old != output_path:
             old.unlink()
     size = output_path.stat().st_size
-    print(f"Bundled web database v{version} ({size / 1024 / 1024:.2f} MiB) into {output_path.relative_to(ROOT)}")
+    print(f"Bundled database v{version} ({size / 1024 / 1024:.2f} MiB) into {output_path.relative_to(ROOT)}")
     return 0
 
 
