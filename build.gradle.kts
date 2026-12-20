@@ -29,6 +29,10 @@ plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsRootP
 }
 plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnPlugin> {
     the<org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootEnvSpec>().download.set(false)
+    // Override the ws version pinned by the Kotlin/Wasm tooling (GHSA-96hv-2xvq-fx4p,
+    // GHSA-37g9-w4hg-h9qr).
+    the<org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootExtension>()
+        .resolution("ws", "8.23.4")
 }
 
 // Kotlin 2.5 registers Node and Binaryen specs per target-bearing project, so

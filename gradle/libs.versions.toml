@@ -2,7 +2,7 @@
 ## Foundation
 # Android Gradle Plugin
 # https://developer.android.com/build/releases/gradle-plugin
-agp = "9.4.1"
+agp = "9.5.3"
 # This project is Kotlin-only
 # https://github.com/JetBrains/kotlin/releases
 kotlin = "2.5.0"
@@ -11,7 +11,7 @@ kotlin = "2.5.0"
 compose-plugin = "1.14.0-alpha01"
 # AndroidX Compose UI, pinned to the version Compose Multiplatform resolves for
 # the Android target (used by the instrumented test artifacts).
-androidx-compose = "1.14.0-alpha02"
+androidx-compose = "1.14.0-alpha03"
 # Enables suspending functions
 # https://github.com/Kotlin/kotlinx.coroutines/releases
 coroutines = "1.11.0"
@@ -22,19 +22,19 @@ coroutines = "1.11.0"
 androidx-sqlite = "2.7.1"
 # Manages the shared activity and edge-to-edge setup
 # https://developer.android.com/jetpack/androidx/releases/activity
-androidx-activity = "1.13.0"
+androidx-activity = "1.13.1"
 # Provides AppCompat widgets and theming
 # https://developer.android.com/jetpack/androidx/releases/appcompat
 androidx-appcompat = "1.8.0"
 # Common Kotlin extensions for platform APIs
 # https://developer.android.com/jetpack/androidx/releases/core
-androidx-core = "1.19.1"
+androidx-core = "1.20.0"
 # Enables simplified fragment transactions
 # https://developer.android.com/jetpack/androidx/releases/fragment
-androidx-fragment = "1.9.1"
+androidx-fragment = "1.9.2"
 # Lifecycle-aware components and coroutine scopes
 # https://developer.android.com/jetpack/androidx/releases/lifecycle
-androidx-lifecycle = "2.11.0"
+androidx-lifecycle = "2.11.1"
 # Displays scrollable lists
 # https://developer.android.com/jetpack/androidx/releases/recyclerview
 androidx-recyclerview = "1.4.0"
@@ -49,21 +49,21 @@ androidx-browser = "1.10.0"
 # https://github.com/material-components/material-components-android/releases
 material = "1.14.0"
 # Modern HTTP client. Coil's Android artifact still asks for 4.12.0, but the
-# app pins 5.5.0 (see `:app`'s dependency on it), which AGP's consistent
+# app pins 5.5.1 (see `:app`'s dependency on it), which AGP's consistent
 # resolution then gives the instrumented tests too, matching MockWebServer.
 # https://github.com/square/okhttp/blob/master/CHANGELOG.md
-okhttp = "5.5.0"
+okhttp = "5.5.1"
 
 ## KMP-clean libraries for the web-target spike (see webspike/)
 # Multiplatform HTTP client, the OkHttp replacement on web
 # https://ktor.io/
-ktor = "3.6.0"
+ktor = "3.6.3"
 # Multiplatform JSON, the Gson replacement on web
 # https://github.com/Kotlin/kotlinx.serialization/releases
-kotlinx-serialization = "1.11.0"
+kotlinx-serialization = "1.13.0"
 # Multiplatform date/time, the java.time replacement on web
 # https://github.com/Kotlin/kotlinx-datetime/releases
-kotlinx-datetime = "0.8.0"
+kotlinx-datetime = "0.9.0"
 # Multiplatform IO, the java.io replacement on web
 # https://square.github.io/okio/
 okio = "3.18.2"
@@ -75,7 +75,7 @@ atomicfu = "0.33.0"
 maplibre-compose = "0.22.0"
 # QR encoding for Lightning invoices, shared by every host.
 # https://github.com/zxing/zxing/releases
-zxing = "3.5.4"
+zxing = "3.6.0"
 # Pinyin for Han characters, drawn as ruby over a POI's Chinese name (sheet
 # only). jpinyin is pure Java with no runtime dependencies, so it serves both the
 # Android and JVM hosts. (TinyPinyin is not on Maven Central.)
@@ -90,7 +90,7 @@ conveyor = "2.0"
 
 # Image loading
 # https://github.com/coil-kt/coil/releases
-coil = "3.6.3"
+coil = "3.7.0"
 # https://developer.android.com/jetpack/androidx/releases/test
 android-test-junit = "1.3.0"
 # https://developer.android.com/jetpack/androidx/releases/test
@@ -141,7 +141,7 @@ coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref 
 coil-network = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 coil-svg = { group = "io.coil-kt.coil3", name = "coil-svg", version.ref = "coil" }
 coil-network-ktor3 = { group = "io.coil-kt.coil3", name = "coil-network-ktor3", version.ref = "coil" }
-kotlinx-browser = { group = "org.jetbrains.kotlinx", name = "kotlinx-browser", version = "0.3" }
+kotlinx-browser = { group = "org.jetbrains.kotlinx", name = "kotlinx-browser", version = "0.6.1" }
 
 # KMP-clean replacements used by the webspike module.
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
