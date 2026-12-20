@@ -4,7 +4,9 @@ import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -182,53 +184,104 @@ class SyncManager(
         val runStartedAt = Clock.System.now()
         val timings = mutableListOf<SyncStepTiming>()
 
-        // Times each step as it runs and keeps its duration, so the last run's
-        // per-step timings can be published when the run finishes.
-        suspend fun <T> timed(state: SyncState, block: suspend () -> T): T? {
+        // Times each step as it runs. Parallel delta steps pass
+        // [publishState] = false so they do not race on the single observed
+        // [SyncState] while the run publishes [SyncState.SyncingData] itself.
+        suspend fun <T> timed(
+            state: SyncState,
+            publishState: Boolean = true,
+            block: suspend () -> T,
+        ): TimedResult<T> {
             val startedAt = Clock.System.now()
-            val result = step(state, block)
-            timings.add(SyncStepTiming(state, Clock.System.now() - startedAt))
-            return result
+            val result = if (publishState) step(state, block) else guarded(block)
+            return TimedResult(
+                value = result,
+                timing = SyncStepTiming(state, Clock.System.now() - startedAt),
+            )
         }
 
         try {
             // Each seeded batch is announced as it commits, so the map fills in
             // while the rest of the snapshot is still being imported rather than
             // staying empty for the whole seed.
-            timed(SyncState.UnbundlingPlaces) { seedPlaces { emit(SyncEvent.PlacesChanged) } }
-            val places = timed(SyncState.SyncingPlaces) { sync().syncPlaces() }
-            if ((places?.rowsAffected ?: 0L) > 0) {
-                emit(SyncEvent.PlacesChanged)
+            val placesSeed = timed(SyncState.UnbundlingPlaces) {
+                seedPlaces { emit(SyncEvent.PlacesChanged) }
             }
+            timings += placesSeed.timing
 
-            val eventsImported = timed(SyncState.UnbundlingEvents) { seedEvents() } ?: 0L
-            val events = timed(SyncState.SyncingEvents) { sync().syncEvents() }
-            if (eventsImported > 0 || (events?.rowsAffected ?: 0L) > 0) {
-                emit(SyncEvent.EventsChanged)
-            }
+            val eventsSeed = timed(SyncState.UnbundlingEvents) { seedEvents() }
+            timings += eventsSeed.timing
+            val eventsImported = eventsSeed.value ?: 0L
 
             // Comments are seeded too, so a place's comments work offline; only
             // a sync that changed something has to rebuild the map.
-            timed(SyncState.UnbundlingComments) { seedComments() }
-            val comments = timed(SyncState.SyncingComments) { sync().syncComments() }
-            if ((comments?.rowsAffected ?: 0L) > 0) {
-                emit(SyncEvent.CommentsChanged)
-            }
+            val commentsSeed = timed(SyncState.UnbundlingComments) { seedComments() }
+            timings += commentsSeed.timing
 
-            val areasImported = timed(SyncState.UnbundlingAreas) { seedAreas() } ?: 0L
-            val areas = timed(SyncState.SyncingAreas) { sync().syncAreas() }
-            if (areasImported > 0 || (areas?.rowsAffected ?: 0L) > 0) {
-                emit(SyncEvent.AreasChanged)
-            }
+            val areasSeed = timed(SyncState.UnbundlingAreas) { seedAreas() }
+            timings += areasSeed.timing
+            val areasImported = areasSeed.value ?: 0L
 
-            // Refresh the user-scoped state last, so it neither delays the
-            // bundled places import (and the first pins) nor the data deltas:
-            // the cached personal notes are pulled as their own timed step (no
-            // bundled snapshot, so no unbundling step), then the profile is
-            // re-read and a change is announced so the role-gated UI re-derives.
-            if (timed(SyncState.SyncingNotes) { syncNotes() } == true) {
-                emit(SyncEvent.NotesChanged)
+            // The four table deltas and the personal-notes delta touch
+            // independent tables and are network-bound on a seeded profile, so
+            // run them together. The database serializes their transactions on
+            // its single connection, and the timings below keep the same order
+            // in the stats regardless of which request finishes first.
+            //
+            // Refresh the user-scoped profile last, after the deltas and notes,
+            // so a change is announced after the data it may gate has landed.
+            _state.value = SyncState.SyncingData
+            val deltas = coroutineScope {
+                val places = async {
+                    val step = timed(SyncState.SyncingPlaces, publishState = false) {
+                        sync().syncPlaces()
+                    }
+                    if ((step.value?.rowsAffected ?: 0L) > 0) {
+                        emit(SyncEvent.PlacesChanged)
+                    }
+                    step
+                }
+                val events = async {
+                    val step = timed(SyncState.SyncingEvents, publishState = false) {
+                        sync().syncEvents()
+                    }
+                    if (eventsImported > 0 || (step.value?.rowsAffected ?: 0L) > 0) {
+                        emit(SyncEvent.EventsChanged)
+                    }
+                    step
+                }
+                val comments = async {
+                    val step = timed(SyncState.SyncingComments, publishState = false) {
+                        sync().syncComments()
+                    }
+                    if ((step.value?.rowsAffected ?: 0L) > 0) {
+                        emit(SyncEvent.CommentsChanged)
+                    }
+                    step
+                }
+                val areas = async {
+                    val step = timed(SyncState.SyncingAreas, publishState = false) {
+                        sync().syncAreas()
+                    }
+                    if (areasImported > 0 || (step.value?.rowsAffected ?: 0L) > 0) {
+                        emit(SyncEvent.AreasChanged)
+                    }
+                    step
+                }
+                val notes = async {
+                    val step = timed(SyncState.SyncingNotes, publishState = false) {
+                        syncNotes()
+                    }
+                    if (step.value == true) {
+                        emit(SyncEvent.NotesChanged)
+                    }
+                    step
+                }
+
+                listOf(places, events, comments, areas, notes).map { it.await() }
             }
+            timings += deltas.map { it.timing }
+
             if (guarded { refreshUser() } == true) {
                 emit(SyncEvent.UserChanged)
             }
@@ -276,6 +329,11 @@ class SyncManager(
     private fun emit(event: SyncEvent) {
         _events.tryEmit(event)
     }
+
+    private data class TimedResult<T>(
+        val value: T?,
+        val timing: SyncStepTiming,
+    )
 
     private companion object {
         const val EVENT_BUFFER = 16

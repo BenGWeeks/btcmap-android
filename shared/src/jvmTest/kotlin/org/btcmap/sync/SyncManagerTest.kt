@@ -9,7 +9,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
+import mockwebserver3.RecordedRequest
 import mockwebserver3.junit4.MockWebServerRule
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -19,6 +21,8 @@ import org.btcmap.db.Database
 import org.junit.Assert
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 
@@ -86,14 +90,15 @@ class SyncManagerTest {
 
         Assert.assertEquals(SyncState.Idle, subject.state.value)
         Assert.assertEquals(
-            listOf(SyncEvent.PlacesChanged, SyncEvent.EventsChanged, SyncEvent.AreasChanged),
-            events,
+            setOf(SyncEvent.PlacesChanged, SyncEvent.EventsChanged, SyncEvent.AreasChanged),
+            events.toSet(),
         )
+        Assert.assertEquals(3, events.size)
 
         val paths = (1..4).map { serverRule.server.takeRequest().url.encodedPath }
         Assert.assertEquals(
-            listOf("/v4/places", "/v4/events", "/v4/place-comments", "/v4/areas"),
-            paths,
+            setOf("/v4/places", "/v4/events", "/v4/place-comments", "/v4/areas"),
+            paths.toSet(),
         )
     }
 
@@ -112,18 +117,45 @@ class SyncManagerTest {
         Assert.assertEquals(
             listOf(
                 SyncState.UnbundlingPlaces,
-                SyncState.SyncingPlaces,
                 SyncState.UnbundlingEvents,
-                SyncState.SyncingEvents,
                 SyncState.UnbundlingComments,
-                SyncState.SyncingComments,
                 SyncState.UnbundlingAreas,
+                SyncState.SyncingPlaces,
+                SyncState.SyncingEvents,
+                SyncState.SyncingComments,
                 SyncState.SyncingAreas,
                 SyncState.SyncingNotes,
             ),
             stats!!.steps.map { it.state },
         )
         Assert.assertTrue(stats.total >= Duration.ZERO)
+    }
+
+    @Test
+    fun runFullSync_runsTableDeltasInParallel() = runTest {
+        val inFlight = AtomicInteger()
+        val maxInFlight = AtomicInteger()
+        val allArrived = CountDownLatch(4)
+        serverRule.server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val current = inFlight.incrementAndGet()
+                maxInFlight.updateAndGet { maxOf(it, current) }
+                allArrived.countDown()
+                allArrived.await(2, TimeUnit.SECONDS)
+                inFlight.decrementAndGet()
+                return MockResponse.Builder()
+                    .addHeader("Content-Type", "application/json")
+                    .body("[]")
+                    .build()
+            }
+        }
+        val sync = Sync(createApi(), createDatabase())
+        val subject = manager(sync = { sync })
+
+        subject.runFullSync()
+
+        Assert.assertEquals(4, maxInFlight.get())
+        Assert.assertEquals(SyncState.Idle, subject.state.value)
     }
 
     @Test

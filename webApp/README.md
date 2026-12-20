@@ -191,9 +191,12 @@ benchmarks below.
   build time) also loads from the app's own CDN origin, cached for 24 hours;
   sprites, glyphs and vector tiles come from `tiles.openfreemap.org` (and the
   style's OpenFreeMap source URLs), whose caching is controlled by that host.
-- `SyncManager` runs one full sync in order: **places seed → places delta →
-  events seed → events delta → comments seed → comments delta → areas seed →
-  areas delta → notes/account refresh**.
+- `SyncManager` runs one full sync: it imports the bundled snapshots in order
+  (**places → events → comments → areas**), then runs the four table deltas
+  (**places, events, comments, areas**) and the personal-notes delta in
+  parallel, and finally refreshes the user profile. The deltas are network-bound
+  and touch independent tables; their database writes are still serialized on
+  the single SQLite connection.
   - On a fresh install, each `seed*` downloads the corresponding snapshot from
     the app's own CDN origin (`/bundles/bundled-*.json`, 24 h cache), decodes it
     record-by-record (never buffering the whole file in memory), and commits in
@@ -210,9 +213,10 @@ benchmarks below.
 
 ### Cold sync timings (historical reference)
 
-The figures below are a historical snapshot from a dev machine on 2026-12-20,
-not a production benchmark or guarantee. Re-measure them in the future when
-dependencies, snapshots or sync logic change.
+The figures below are a historical snapshot from a dev machine on 2026-12-20
+(when the deltas still ran sequentially), not a production benchmark or
+guarantee. Re-measure them in the future when dependencies, snapshots or sync
+logic change.
 
 On a cold start with a fresh profile (e.g. a private browser window, where no
 OPFS database exists and the database is in-memory), the full sync imports all

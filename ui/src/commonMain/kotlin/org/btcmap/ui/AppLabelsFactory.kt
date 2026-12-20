@@ -659,6 +659,7 @@ private fun SyncState.labelKey(): String = when (this) {
     SyncState.SyncingComments -> "db_stats_sync_state_syncing_comments"
     SyncState.UnbundlingAreas -> "db_stats_sync_state_unbundling_areas"
     SyncState.SyncingAreas -> "db_stats_sync_state_syncing_areas"
+    SyncState.SyncingData -> "db_stats_sync_state_syncing_data"
     SyncState.SyncingNotes -> "db_stats_sync_state_syncing_notes"
 }
 

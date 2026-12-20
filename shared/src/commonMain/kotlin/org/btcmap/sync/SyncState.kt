@@ -22,6 +22,9 @@ sealed interface SyncState {
     data object UnbundlingAreas : SyncState
     data object SyncingAreas : SyncState
 
+    /** Table deltas are running in parallel after the bundled imports. */
+    data object SyncingData : SyncState
+
     /** The signed-in user's personal notes (no bundled snapshot to unbundle). */
     data object SyncingNotes : SyncState
 }
