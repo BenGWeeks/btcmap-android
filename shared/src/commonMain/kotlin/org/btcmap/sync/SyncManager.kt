@@ -55,11 +55,14 @@ class SyncManager(
      * after each committed batch. The import is the slowest part of a fresh
      * install, so its progress is surfaced as [SyncEvent.PlacesChanged] to let
      * the map draw the places that have landed.
+     *
+     * Null on hosts that ship a prebuilt database and never import the JSON
+     * bundles: the unbundling states and timings are then skipped entirely.
      */
-    private val seedPlaces: suspend (onBatch: (Long) -> Unit) -> Long,
-    private val seedEvents: suspend () -> Long,
-    private val seedComments: suspend () -> Long,
-    private val seedAreas: suspend () -> Long,
+    private val seedPlaces: (suspend (onBatch: (Long) -> Unit) -> Long)? = null,
+    private val seedEvents: (suspend () -> Long)? = null,
+    private val seedComments: (suspend () -> Long)? = null,
+    private val seedAreas: (suspend () -> Long)? = null,
 ) : SyncController {
     private val mutex = Mutex()
 
@@ -203,24 +206,34 @@ class SyncManager(
         try {
             // Each seeded batch is announced as it commits, so the map fills in
             // while the rest of the snapshot is still being imported rather than
-            // staying empty for the whole seed.
-            val placesSeed = timed(SyncState.UnbundlingPlaces) {
-                seedPlaces { emit(SyncEvent.PlacesChanged) }
+            // staying empty for the whole seed. Hosts with a prebuilt database
+            // leave these callbacks null, so no dead unbundling step runs or
+            // shows up in the last-sync timings.
+            seedPlaces?.let { seed ->
+                val seedResult = timed(SyncState.UnbundlingPlaces) {
+                    seed { emit(SyncEvent.PlacesChanged) }
+                }
+                timings += seedResult.timing
             }
-            timings += placesSeed.timing
 
-            val eventsSeed = timed(SyncState.UnbundlingEvents) { seedEvents() }
-            timings += eventsSeed.timing
-            val eventsImported = eventsSeed.value ?: 0L
+            val eventsSeed = seedEvents?.let { seed ->
+                timed(SyncState.UnbundlingEvents) { seed() }
+            }
+            eventsSeed?.let { timings += it.timing }
+            val eventsImported = eventsSeed?.value ?: 0L
 
             // Comments are seeded too, so a place's comments work offline; only
             // a sync that changed something has to rebuild the map.
-            val commentsSeed = timed(SyncState.UnbundlingComments) { seedComments() }
-            timings += commentsSeed.timing
+            seedComments?.let { seed ->
+                val seedResult = timed(SyncState.UnbundlingComments) { seed() }
+                timings += seedResult.timing
+            }
 
-            val areasSeed = timed(SyncState.UnbundlingAreas) { seedAreas() }
-            timings += areasSeed.timing
-            val areasImported = areasSeed.value ?: 0L
+            val areasSeed = seedAreas?.let { seed ->
+                timed(SyncState.UnbundlingAreas) { seed() }
+            }
+            areasSeed?.let { timings += it.timing }
+            val areasImported = areasSeed?.value ?: 0L
 
             // The four table deltas and the personal-notes delta touch
             // independent tables and are network-bound on a seeded profile, so

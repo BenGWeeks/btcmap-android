@@ -54,10 +54,10 @@ class SyncManagerTest {
         sync: () -> Sync,
         refreshUser: suspend () -> Boolean = { false },
         syncNotes: suspend () -> Boolean = { false },
-        seedPlaces: suspend (onBatch: (Long) -> Unit) -> Long = { 0L },
-        seedEvents: suspend () -> Long = { 0L },
-        seedComments: suspend () -> Long = { 0L },
-        seedAreas: suspend () -> Long = { 0L },
+        seedPlaces: (suspend (onBatch: (Long) -> Unit) -> Long)? = null,
+        seedEvents: (suspend () -> Long)? = null,
+        seedComments: (suspend () -> Long)? = null,
+        seedAreas: (suspend () -> Long)? = null,
     ) = SyncManager(
         sync = sync,
         refreshUser = refreshUser,
@@ -106,7 +106,13 @@ class SyncManagerTest {
     fun runFullSync_recordsTheTimingsOfEveryStep() = runTest {
         enqueueEmpty()
         val sync = Sync(createApi(), createDatabase())
-        val subject = manager(sync = { sync })
+        val subject = manager(
+            sync = { sync },
+            seedPlaces = { 0L },
+            seedEvents = { 0L },
+            seedComments = { 0L },
+            seedAreas = { 0L },
+        )
 
         Assert.assertNull(subject.lastSyncStats.value)
 
@@ -129,6 +135,37 @@ class SyncManagerTest {
             stats!!.steps.map { it.state },
         )
         Assert.assertTrue(stats.total >= Duration.ZERO)
+    }
+
+    @Test
+    fun runFullSync_omitsUnbundlingStepsWhenTheHostHasPrebuiltSnapshots() = runTest {
+        enqueueEmpty()
+        val sync = Sync(createApi(), createDatabase())
+        val subject = manager(sync = { sync })
+
+        val observed = mutableListOf<SyncState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            subject.state.collect { observed += it }
+        }
+
+        subject.runFullSync()
+
+        val stats = subject.lastSyncStats.value
+        Assert.assertNotNull(stats)
+        Assert.assertEquals(
+            listOf(
+                SyncState.SyncingPlaces,
+                SyncState.SyncingEvents,
+                SyncState.SyncingComments,
+                SyncState.SyncingAreas,
+                SyncState.SyncingNotes,
+            ),
+            stats!!.steps.map { it.state },
+        )
+        Assert.assertFalse(
+            observed.any { it is SyncState.UnbundlingPlaces || it is SyncState.UnbundlingEvents ||
+                it is SyncState.UnbundlingComments || it is SyncState.UnbundlingAreas },
+        )
     }
 
     @Test

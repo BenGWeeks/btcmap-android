@@ -2107,10 +2107,6 @@ private fun createAppServices(home: DesktopHome): AppServices {
         sync = { Sync(api, db) },
         refreshUser = { AccountSession.refresh(api, db, settings) },
         syncNotes = { Notes.sync(api, db, settings) },
-        seedPlaces = { 0L },
-        seedEvents = { 0L },
-        seedComments = { 0L },
-        seedAreas = { 0L },
     )
 
     return AppServices(

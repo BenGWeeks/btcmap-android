@@ -16,4 +16,17 @@ class SyncDurationFormatTest {
         assertEquals("1m 0s", formatSyncDuration(60_000.milliseconds))
         assertEquals("2m 5s", formatSyncDuration(125_000.milliseconds))
     }
+
+    @Test
+    fun formatsUnitsInTheSelectedLanguage() {
+        val russian = SyncDurationLabels(
+            milliseconds = { "$it мс" },
+            seconds = { "$it с" },
+            minutesSeconds = { minutes, seconds -> "$minutes мин $seconds с" },
+        )
+        assertEquals("0 мс", formatSyncDuration(0.milliseconds, russian))
+        assertEquals("1.0 с", formatSyncDuration(1_000.milliseconds, russian))
+        assertEquals("1 мин 0 с", formatSyncDuration(60_000.milliseconds, russian))
+        assertEquals("2 мин 5 с", formatSyncDuration(125_000.milliseconds, russian))
+    }
 }

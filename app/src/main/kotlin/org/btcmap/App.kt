@@ -83,10 +83,6 @@ class App : Application(), SingletonImageLoader.Factory {
             sync = { sync },
             refreshUser = { AccountSession.refresh(api, db, prefs) },
             syncNotes = { Notes.sync(api, db, prefs) },
-            seedPlaces = { 0L },
-            seedEvents = { 0L },
-            seedComments = { 0L },
-            seedAreas = { 0L },
         )
     }
 

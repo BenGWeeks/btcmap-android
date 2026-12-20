@@ -2,15 +2,18 @@ package org.btcmap.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -81,7 +84,9 @@ fun StatsScreen(
  * while a wide window shows as many [minColumnWidth]-wide columns as fit. Each
  * column packs its cards independently, so a card taller than its neighbours
  * does not leave a hole beneath the shorter ones and the vertical space is
- * filled. Cards keep the same shape [StatsScreen] draws.
+ * filled. Cards keep the same shape [StatsScreen] draws. When fewer cards than
+ * the window has room for are shown, the used columns are centred instead of
+ * leaving the right half of a large window empty.
  *
  * [contentTopPadding] is the space above the first row; a screen whose app bar
  * already separates the grid from the rest can set it to zero.
@@ -93,20 +98,41 @@ fun StatsGrid(
     minColumnWidth: Dp = 340.dp,
     contentTopPadding: Dp = 12.dp,
 ) {
-    LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Adaptive(minSize = minColumnWidth),
-        modifier = modifier.fillMaxSize().testTag(STATS_LIST_TAG),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = contentTopPadding,
-            bottom = 16.dp,
-        ),
-        verticalItemSpacing = 12.dp,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    val horizontalPadding = 16.dp
+    val spacing = 12.dp
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        items(sections, key = { it.key }) { section ->
-            StatsCard(section)
+        val capacity = (
+            (maxWidth - horizontalPadding * 2 + spacing).value /
+                (minColumnWidth + spacing).value
+            ).toInt().coerceAtLeast(1)
+        val columns = capacity.coerceAtMost(sections.size.coerceAtLeast(1))
+        val centeredWidth = if (columns < capacity) {
+            minColumnWidth * columns + spacing * (columns - 1) + horizontalPadding * 2
+        } else {
+            null
+        }
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(columns),
+            modifier = Modifier
+                .then(if (centeredWidth != null) Modifier.widthIn(max = centeredWidth) else Modifier)
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .testTag(STATS_LIST_TAG),
+            contentPadding = PaddingValues(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = contentTopPadding,
+                bottom = 16.dp,
+            ),
+            verticalItemSpacing = spacing,
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+        ) {
+            items(sections, key = { it.key }) { section ->
+                StatsCard(section)
+            }
         }
     }
 }

@@ -452,6 +452,15 @@ fun ColorsPage(
     }
 }
 
+/** The sync card's duration unit patterns, localized for the current language. */
+data class SyncDurationLabels(
+    val milliseconds: (String) -> String = { "$it ms" },
+    val seconds: (String) -> String = { "$it s" },
+    val minutesSeconds: (String, String) -> String = { minutes, seconds ->
+        "${minutes}m ${seconds}s"
+    },
+)
+
 /** The database stats page's strings beyond the shared [DbStatsLabels]. */
 data class DbStatsPageLabels(
     val dbStats: DbStatsLabels,
@@ -461,6 +470,7 @@ data class DbStatsPageLabels(
     val lastSync: String,
     val syncNow: String,
     val syncStateLabel: (SyncState) -> String,
+    val duration: SyncDurationLabels = SyncDurationLabels(),
 )
 
 /**
@@ -499,7 +509,13 @@ fun DbStatsPage(
             }
         }
     }
-    StatsGrid(sections = sections, modifier = modifier)
+    StatsGrid(
+        sections = sections,
+        modifier = modifier,
+        // The host's top bar sits directly above the grid; the 12dp the
+        // standalone stats screens use would read as an empty band under it.
+        contentTopPadding = 0.dp,
+    )
 }
 
 private suspend fun loadDbStatsSections(
@@ -526,14 +542,14 @@ private suspend fun loadDbStatsSections(
                         add(
                             StatsEntry(
                                 label = labels.lastSync,
-                                value = formatSyncDuration(stats.total),
+                                value = formatSyncDuration(stats.total, labels.duration),
                                 // The per-step timings are one tap away: the
                                 // whole run is the row's value, each step a
                                 // detail under it.
                                 details = stats.steps.map { step ->
                                     StatsEntry(
                                         labels.syncStateLabel(step.state),
-                                        formatSyncDuration(step.duration),
+                                        formatSyncDuration(step.duration, labels.duration),
                                     )
                                 },
                             )
@@ -558,12 +574,15 @@ private suspend fun loadDbStatsSections(
  * Renders a sync step's duration compactly: milliseconds under a second,
  * tenths of a second under a minute, and whole minutes and seconds above that.
  */
-internal fun formatSyncDuration(duration: Duration): String {
+internal fun formatSyncDuration(
+    duration: Duration,
+    labels: SyncDurationLabels = SyncDurationLabels(),
+): String {
     val millis = duration.inWholeMilliseconds
-    if (millis < 1_000) return "$millis ms"
+    if (millis < 1_000) return labels.milliseconds(millis.toString())
     val seconds = millis / 1_000
-    if (seconds < 60) return "$seconds.${(millis % 1_000) / 100} s"
-    return "${seconds / 60}m ${seconds % 60}s"
+    if (seconds < 60) return labels.seconds("$seconds.${(millis % 1_000) / 100}")
+    return labels.minutesSeconds((seconds / 60).toString(), (seconds % 60).toString())
 }
 
 /** A titled radio list in a dialog, the shape Android shows as picker dialogs. */

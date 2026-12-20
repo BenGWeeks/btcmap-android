@@ -182,6 +182,13 @@ fun appLabels(
         lastSync = strings["db_stats_last_sync"],
         syncNow = strings["sync"],
         syncStateLabel = { strings[it.labelKey()] },
+        duration = SyncDurationLabels(
+            milliseconds = { strings.format("db_stats_duration_millis", it) },
+            seconds = { strings.format("db_stats_duration_seconds", it) },
+            minutesSeconds = { minutes, seconds ->
+                strings.format("db_stats_duration_minutes_seconds", minutes, seconds)
+            },
+        ),
     ),
     imageStatsTitle = strings["image_stats"],
     imageStats = ImageStatsLabels(
