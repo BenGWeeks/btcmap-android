@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Fix missing markers on the globe projection: the viewport query now samples points along the viewport's curved edges instead of relying only on its four corners, whose bounding box missed the higher latitudes between them and left northern Europe empty while its centre was on screen
+
+- Switch the map back to MapLibre's built-in clustering instead of pre-grouping markers into zoom-sized grid cells: clusters now group points by screen distance and sit at their members' centroid, removing the visible square grid of cluster bubbles while merchants, events, exchanges and notes still share one clustered source
+
 - Move the desktop app's state to canonical platform directories and drop the `BTCMAP_HOME` override: Linux uses `$XDG_DATA_HOME/btcmap` (default `~/.local/share/btcmap`) for `btcmap.db` and `$XDG_CACHE_HOME/btcmap` (default `~/.cache/btcmap`) for the map cache, macOS uses `~/Library/Application Support/btcmap` and `~/Library/Caches/btcmap`, and Windows uses `%LOCALAPPDATA%\btcmap`; if no database exists at the new location but one exists in `~/.btcmap`, the database, SQLite sidecars and old map cache are moved there before the usual database initialization
 
 - Stop shipping the JSON data snapshots with Android and desktop and keep them only as the web fallback; the native packages now carry only the prebuilt SQLite database, and the database stats screen no longer lists the JSON bundles on native hosts

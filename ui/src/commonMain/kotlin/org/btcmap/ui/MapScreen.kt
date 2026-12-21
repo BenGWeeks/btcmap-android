@@ -2,8 +2,6 @@ package org.btcmap.ui
 
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
-import kotlin.math.pow
-import kotlin.math.roundToInt
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -468,9 +465,9 @@ fun MapScreen(
     val density = LocalDensity.current
 
     // Opening a place's or an event's sheet is a coordinate jump: the zoom the
-    // user is at is kept when it is already close enough (15+, where the cluster
-    // layers stop clustering), otherwise the map zooms in to 15 so the feature is
-    // not lost inside a cluster.
+    // user is at is kept when it is already close enough (15+, where MapLibre no
+    // longer clusters), otherwise the map zooms in to 15 so the feature is not
+    // lost inside a cluster.
     fun sheetCameraUpdate(lat: Double, lon: Double, currentZoom: Double?): CameraUpdate =
         CameraUpdate(
             center = Position(lon, lat),
@@ -687,15 +684,6 @@ fun MapScreen(
                 )
             }
         }
-    }
-
-    // Every kind is grouped into the same zoom-sized cells: the database
-    // aggregates the places, and the merge below aggregates the events and
-    // notes with them, so one square never produces two overlapping bubbles.
-    // A derived state so the camera's continuous position does not recompose
-    // this screen on every pan frame: the value only changes at a half-zoom step.
-    val clusterCellDegrees = remember(state) {
-        derivedStateOf { markerCellDegrees(state.cameraPosition.zoom) }
     }
 
     // A tap that no marker layer consumed is either on a basemap POI the style
@@ -1018,41 +1006,36 @@ fun MapScreen(
         }
     }
 
-    val merchantCells = rememberViewportData(
+    val merchantMarkers = rememberViewportData(
         state = state,
         reloadKey = reloadKey,
         enabled = MarkerKind.Merchants in visibleMarkerKinds,
         globeProjection = globeMode,
     ) { bounds ->
-        val cellDegrees = clusterCellDegrees.value
         bounds.longitudeRanges().flatMap { (minLon, maxLon) ->
-            db.place.selectMarkerCellsByBounds(
+            db.place.selectMerchantsByBounds(
                 minLat = bounds.south,
                 maxLat = bounds.north,
                 minLon = minLon,
                 maxLon = maxLon,
                 minVerifiedAt = minVerifiedAt,
-                cellDegrees = cellDegrees,
             )
         }
     }
 
-    val exchangeCells = rememberViewportData(
+    val exchangeMarkers = rememberViewportData(
         state = state,
         reloadKey = reloadKey,
         enabled = MarkerKind.Exchanges in visibleMarkerKinds,
         globeProjection = globeMode,
     ) { bounds ->
-        val cellDegrees = clusterCellDegrees.value
         bounds.longitudeRanges().flatMap { (minLon, maxLon) ->
-            db.place.selectMarkerCellsByBounds(
+            db.place.selectExchangesByBounds(
                 minLat = bounds.south,
                 maxLat = bounds.north,
                 minLon = minLon,
                 maxLon = maxLon,
                 minVerifiedAt = minVerifiedAt,
-                cellDegrees = cellDegrees,
-                exchanges = true,
             )
         }
     }
@@ -1076,18 +1059,16 @@ fun MapScreen(
     // screen, which on the browser costs most of a frame and hides the map.
     LaunchedEffect(cachedNotes, visibleMarkerKinds) {
         snapshotFlow {
-            Triple(merchantCells.value, exchangeCells.value, eventRows.value) to
-                clusterCellDegrees.value
-        }.collectLatest { (cells, cellDegrees) ->
+            Triple(merchantMarkers.value, exchangeMarkers.value, eventRows.value)
+        }.collectLatest { (markers, exchanges, events) ->
             // Building the collection is CPU-bound, so it stays on Default
             // rather than the IO pool; on web both are the browser's thread.
             combinedGeoJson.value = withContext(Dispatchers.Default) {
                 mapObjectsGeoJson(
-                    cellDegrees = cellDegrees,
                     visibleKinds = visibleMarkerKinds,
-                    merchantCells = cells.first,
-                    exchangeCells = cells.second,
-                    events = cells.third,
+                    merchants = markers,
+                    exchanges = exchanges,
+                    events = events,
                     notes = cachedNotes,
                 )
             }
@@ -1100,8 +1081,8 @@ fun MapScreen(
     LaunchedEffect(onFeaturesDrawn) {
         val callback = onFeaturesDrawn ?: return@LaunchedEffect
         snapshotFlow {
-            merchantCells.value.isNotEmpty() ||
-                exchangeCells.value.isNotEmpty() ||
+            merchantMarkers.value.isNotEmpty() ||
+                exchangeMarkers.value.isNotEmpty() ||
                 eventRows.value.isNotEmpty()
         }.collect { hasFeatures ->
             if (!hasFeatures || featuresReported) return@collect
@@ -1509,34 +1490,10 @@ private suspend fun MapState.poiMatchingName(
         .firstOrNull { it.matchesName(name) }
 }
 
-/**
- * The zoom at which a place jumped to is shown on its own: above
- * [MARKER_CLUSTER_MAX_ZOOM] the markers are no longer grouped into grid cells,
- * so jumping closer than this always separates a place from its neighbours.
- */
 /** How long the camera must be still before its position is stored. */
 private const val CAMERA_SAVE_DEBOUNCE_MS = 500L
 
 private const val PLACE_MIN_ZOOM = 15.0
-
-/**
- * The grid cell, in degrees, that markers are grouped into before they reach
- * the map: roughly one cell per 80 screen pixels at the equator, which tracks
- * the radius the map's own clustering used. The zoom is rounded to half levels
- * so the value changes in a few steps while zooming and the cell stays near
- * that size instead of doubling between whole levels. Zero from
- * [MARKER_CLUSTER_MAX_ZOOM] up, where every marker is drawn on its own.
- */
-internal fun markerCellDegrees(zoom: Double): Double =
-    if (zoom >= MARKER_CLUSTER_MAX_ZOOM) {
-        0.0
-    } else {
-        val quantizedZoom = (zoom * 2.0).roundToInt() / 2.0
-        360.0 * 80.0 / (512.0 * 2.0.pow(quantizedZoom))
-    }
-
-/** The zoom from which every marker is drawn on its own. */
-private const val MARKER_CLUSTER_MAX_ZOOM = 14.0
 
 /** The zoom the location button moves to, matching the Android map's own. */
 private const val LOCATION_ZOOM = 14.0

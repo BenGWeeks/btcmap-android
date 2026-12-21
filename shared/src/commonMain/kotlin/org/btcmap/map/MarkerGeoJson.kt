@@ -9,7 +9,6 @@ import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.db.table.event.TYPE_CONFERENCE
 import org.btcmap.db.table.event.TYPE_MEETUP
 import org.btcmap.db.table.place.Marker
-import org.btcmap.db.table.place.MarkerCell
 
 private const val OUTDATED_AFTER_YEARS = 1
 private const val ESTIMATED_BYTES_PER_FEATURE = 320

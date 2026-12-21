@@ -10,8 +10,6 @@ import org.btcmap.db.bindInstantOrNull
 import org.btcmap.db.escapeLikePattern
 import org.btcmap.db.insertRows
 import org.btcmap.db.getInstantOrNull
-import org.btcmap.db.getLongOrNull
-import org.btcmap.db.getTextOrNull
 import kotlin.time.Instant
 
 /**
@@ -250,100 +248,6 @@ class PlaceQueries(private val conn: SQLiteConnection) {
                 rows.add(MarkerProjection.fromStatement(it))
             }
             return rows
-        }
-    }
-
-    /**
-     * Markers inside the box, grouped into [cellDegrees]-sized grid cells when
-     * it is positive: one row per occupied cell, with its count and centre, and
-     * the place itself when the cell holds only that one. Grouping here instead
-     * of in the app is what keeps a world view from reading and handing over
-     * every place on the planet before the first pin can be drawn.
-     *
-     * At [cellDegrees] 0 the rows come back ungrouped, one cell per place.
-     */
-    suspend fun selectMarkerCellsByBounds(
-        minLat: Double,
-        maxLat: Double,
-        minLon: Double,
-        maxLon: Double,
-        minVerifiedAt: Instant? = null,
-        cellDegrees: Double = 0.0,
-        exchanges: Boolean = false,
-    ): List<MarkerCell> {
-        if (cellDegrees <= 0.0) {
-            val rows = if (exchanges) {
-                selectExchangesByBounds(minLat, maxLat, minLon, maxLon, minVerifiedAt)
-            } else {
-                selectMerchantsByBounds(minLat, maxLat, minLon, maxLon, minVerifiedAt)
-            }
-            return rows.map { MarkerCell(count = 1, lat = it.lat, lon = it.lon, marker = it) }
-        }
-
-        val iconClause = if (exchanges) {
-            "($ICON = 'local_atm' OR $ICON = 'currency_exchange')"
-        } else {
-            "$ICON <> 'local_atm' AND $ICON <> 'currency_exchange'"
-        }
-        val whereClause = buildString {
-            append(iconClause)
-            append(" AND $DELETED_AT IS NULL")
-            append(" AND $LAT >= ?1 AND $LAT <= ?2 AND $LON >= ?3 AND $LON <= ?4")
-            if (minVerifiedAt != null) {
-                append(" AND julianday($VERIFIED_AT) >= julianday(?5)")
-            }
-        }
-        conn.prepare(
-            """
-                SELECT COUNT(*) AS n,
-                    AVG($LAT), AVG($LON),
-                    MIN($ID), MIN($ICON), MIN($COMMENTS),
-                    MIN($BOOSTED_UNTIL), MIN($REQUIRED_APP_URL), MIN($VERIFIED_AT)
-                FROM $TABLE
-                WHERE $whereClause
-                GROUP BY CAST(($LAT + 90.0) / ?6 AS INTEGER),
-                    CAST(($LON + 180.0) / ?6 AS INTEGER)
-                ORDER BY AVG($LAT) DESC;
-            """
-        ).use {
-            it.bindDouble(1, minLat)
-            it.bindDouble(2, maxLat)
-            it.bindDouble(3, minLon)
-            it.bindDouble(4, maxLon)
-            if (minVerifiedAt != null) {
-                it.bindText(5, minVerifiedAt.toString())
-            }
-            it.bindDouble(6, cellDegrees)
-            val cells = mutableListOf<MarkerCell>()
-            while (it.step()) {
-                val count = it.getLong(0).toInt()
-                val lat = it.getDouble(1)
-                val lon = it.getDouble(2)
-                cells.add(
-                    MarkerCell(
-                        count = count,
-                        lat = lat,
-                        lon = lon,
-                        // A one-place cell has exactly one row, so the MIN()
-                        // columns are that place's own values.
-                        marker = if (count == 1) {
-                            Marker(
-                                id = it.getLong(3),
-                                lat = lat,
-                                lon = lon,
-                                icon = it.getText(4),
-                                comments = it.getLongOrNull(5) ?: 0,
-                                boostedUntil = it.getInstantOrNull(6),
-                                requiredAppUrl = it.getTextOrNull(7),
-                                verifiedAt = it.getInstantOrNull(8),
-                            )
-                        } else {
-                            null
-                        },
-                    ),
-                )
-            }
-            return cells
         }
     }
 

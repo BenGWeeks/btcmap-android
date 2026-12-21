@@ -3,7 +3,6 @@ package org.btcmap.ui.map
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
-import org.maplibre.compose.expression.dsl.all
 import org.maplibre.compose.expression.dsl.const
 import org.maplibre.compose.expression.dsl.convertToString
 import org.maplibre.compose.expression.dsl.feature
@@ -17,16 +16,21 @@ import org.maplibre.compose.source.rememberGeoJsonSource
 const val MAP_CLUSTER_BACKGROUND_LAYER_ID = "map_cluster_background"
 const val MAP_CLUSTER_COUNT_LAYER_ID = "map_cluster_count"
 
+/** The zoom at which MapLibre stops grouping nearby markers into clusters. */
+const val MAP_CLUSTER_MAX_ZOOM = 14
+
+/** How close, in screen pixels, markers must be to join one cluster. */
+const val MAP_CLUSTER_RADIUS = 50
+
 /**
- * Every visible map object kind drawn from one source. Keeping the kinds in a
- * single source is what lets a cluster count a merchant, an event, an exchange
- * and a note together; separate sources each clustered only their own kind.
+ * Every visible map object kind drawn from one clustered source. Keeping the
+ * kinds in a single source is what lets a cluster count a merchant, an event, an
+ * exchange and a note together; separate sources each clustered only their own
+ * kind.
  *
- * The clustering itself happens in the database-facing GeoJSON builders, which
- * group markers into grid cells sized by the current zoom: the map is handed a
- * few hundred cluster features at a world view instead of every place on the
- * planet. A cluster is an ordinary feature carrying `point_count`, so the
- * source must not cluster again or the counts would be of cells, not places.
+ * The source hands each marker's real position to MapLibre's built-in
+ * clustering, which groups points by screen distance and places each cluster at
+ * its members' centroid instead of snapping it to a grid cell.
  *
  * The source's features carry a `kind` property, and each kind's marker layers
  * filter on it, so the shared source still draws the right pin, glyph and badge
@@ -46,7 +50,11 @@ fun MapObjectLayers(
     onMarkerClick: MarkerClickHandler,
     onNoteClick: MarkerClickHandler,
 ) {
-    val source = rememberGeoJsonSource(data = GeoJsonData.JsonString(geoJson))
+    val source = rememberGeoJsonSource(data = GeoJsonData.JsonString(geoJson)) {
+        cluster = true
+        clusterMaxZoom = MAP_CLUSTER_MAX_ZOOM
+        clusterRadius = MAP_CLUSTER_RADIUS
+    }
 
     // A bitmap rather than a CircleLayer: this renderer draws circle edges
     // without antialiasing, so the bubble would show a stair-stepped border.
@@ -65,6 +73,7 @@ fun MapObjectLayers(
         id = MAP_CLUSTER_COUNT_LAYER_ID,
         source = source,
     ) {
+        filter = feature.has("point_count")
         textField = feature["point_count"].convertToString().cast()
         textSize = const(18.sp)
         textColor = const(clusterTextColor)

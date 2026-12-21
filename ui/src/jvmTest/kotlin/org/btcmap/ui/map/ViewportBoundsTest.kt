@@ -101,6 +101,47 @@ class ViewportBoundsTest {
     }
 
     @Test
+    fun viewportBoundsFromPositions_includesEdgeExtremesBetweenCorners() {
+        // The corners of a globe viewport can sit south of a point on the
+        // curved top edge; the bounds must include that edge midpoint.
+        val bounds = viewportBoundsFromPositions(
+            positions = listOf(
+                position(longitude = -74.0, latitude = 43.0),
+                position(longitude = 92.0, latitude = 43.0),
+                position(longitude = 9.0, latitude = 65.0),
+                position(longitude = -38.0, latitude = 10.0),
+                position(longitude = 56.0, latitude = 10.0),
+            ),
+            referenceLongitude = 9.0,
+        )
+
+        assertTrue(bounds != null)
+        val viewport = bounds
+        assertEquals(-74.0, viewport.west, EPSILON)
+        assertEquals(92.0, viewport.east, EPSILON)
+        assertEquals(10.0, viewport.south, EPSILON)
+        assertEquals(65.0, viewport.north, EPSILON)
+    }
+
+    @Test
+    fun viewportBoundsFromPositions_unwrapsAcrossTheAntimeridian() {
+        val bounds = viewportBoundsFromPositions(
+            positions = listOf(
+                position(longitude = 170.0, latitude = 10.0),
+                position(longitude = -170.0, latitude = 10.0),
+                position(longitude = 180.0, latitude = 20.0),
+            ),
+            referenceLongitude = 179.0,
+        )
+
+        val viewport = bounds!!
+        assertEquals(170.0, viewport.west, EPSILON)
+        assertEquals(190.0, viewport.east, EPSILON)
+        assertEquals(10.0, viewport.south, EPSILON)
+        assertEquals(20.0, viewport.north, EPSILON)
+    }
+
+    @Test
     fun covers_worldCoversAnyViewport() {
         val world = bounds(south = -90.0, north = 90.0, west = -180.0, east = 180.0)
 
@@ -139,6 +180,9 @@ class ViewportBoundsTest {
         west: Double,
         east: Double,
     ): ViewportBounds = ViewportBounds(south = south, north = north, west = west, east = east)
+
+    private fun position(longitude: Double, latitude: Double) =
+        org.maplibre.spatialk.geojson.Position(longitude = longitude, latitude = latitude)
 
     private companion object {
         const val EPSILON = 1e-6
