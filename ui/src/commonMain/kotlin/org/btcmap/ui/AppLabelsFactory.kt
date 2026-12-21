@@ -543,6 +543,7 @@ fun appLabels(
         reasons = strings["map_location_error_reasons"],
         other = { detail -> strings.format("map_location_error_other", detail) },
     ),
+    searchHint = strings["search_hint"],
     searchOpenStreetMap = strings["search_openstreetmap"],
     osmAttribution = strings["osm_attribution"],
     formatDistance = { meters ->

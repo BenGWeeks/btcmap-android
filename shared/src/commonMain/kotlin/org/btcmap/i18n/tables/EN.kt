@@ -462,7 +462,7 @@ internal val EN: Map<String, String> = mapOf(
         "save" to "Save",
         "saved_areas" to "Saved areas",
         "saved_places" to "Saved places",
-        "search_hint" to "Places, events, communities",
+        "search_hint" to "Places, events, areas",
         "search_openstreetmap" to "OpenStreetMap",
         "settings" to "Settings",
         "settings_section_about" to "About",

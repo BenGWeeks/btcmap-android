@@ -457,6 +457,8 @@ fun MapScreen(
      * when the host has no network client.
      */
     nominatimSearch: NominatimSearch? = null,
+    /** The placeholder in the map's search field. */
+    searchPlaceholder: String = "Places, events, areas",
     /** The heading above the OpenStreetMap group. */
     nominatimHeader: String = "OpenStreetMap",
     modifier: Modifier = Modifier,
@@ -1408,6 +1410,7 @@ fun MapScreen(
                 onResultClick = onSearchResultClick,
                 actions = mapSearchActions,
                 addLocationLabels = addLocationLabels,
+                placeholder = searchPlaceholder,
                 nominatimResults = searchResults.nominatim,
                 nominatimLoading = searchResults.nominatimLoading,
                 nominatimHeader = nominatimHeader,

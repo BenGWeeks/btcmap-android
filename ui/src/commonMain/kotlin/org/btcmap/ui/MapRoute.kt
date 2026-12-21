@@ -461,6 +461,7 @@ internal fun MapRoute(
         },
         formatDistance = labels.formatDistance,
         nominatimSearch = services.nominatimSearch,
+        searchPlaceholder = labels.searchHint,
         nominatimHeader = labels.searchOpenStreetMap,
         modifier = modifier,
     )

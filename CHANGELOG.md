@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Translate the map context menu's "Copy coordinates" action into every bundled language
+
+- Translate the add place, add event and add note labels into every bundled language, covering the map's add-location popup and the add form titles
+
+- Translate the map's "Places, events, areas" search placeholder into every bundled language instead of leaving it in English
+
 - Fix missing markers on the globe projection: the viewport query now samples points along the viewport's curved edges instead of relying only on its four corners, whose bounding box missed the higher latitudes between them and left northern Europe empty while its centre was on screen
 
 - Switch the map back to MapLibre's built-in clustering instead of pre-grouping markers into zoom-sized grid cells: clusters now group points by screen distance and sit at their members' centroid, removing the visible square grid of cluster bubbles while merchants, events, exchanges and notes still share one clustered source
