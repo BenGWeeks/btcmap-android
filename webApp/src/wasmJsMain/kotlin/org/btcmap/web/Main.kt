@@ -47,6 +47,8 @@ import org.btcmap.api.getPlace
 import org.btcmap.api.toArea
 import org.btcmap.api.toEvent
 import org.btcmap.api.toPlace
+import org.btcmap.auth.OsmAuth
+import org.btcmap.auth.OsmAuthOutcome
 import org.btcmap.bundle.BundledAreas
 import org.btcmap.bundle.BundledComments
 import org.btcmap.bundle.BundledEvents
@@ -81,6 +83,7 @@ import org.btcmap.util.DeepLink
 import org.btcmap.util.deepLinkForPath
 import org.btcmap.util.rethrowIfCancellation
 import org.btcmap.util.toUrl
+import org.btcmap.util.userFacingMessage
 import org.w3c.dom.HTMLElement
 
 private const val API_URL = "https://api.btcmap.org"
@@ -196,7 +199,36 @@ private fun WebApp() {
                 onOpenPlace = { openPlaceId = it },
             )
             performanceMark("btcmap:services-ready")
-            when (val link = deepLinkForPath(window.location.pathname)) {
+            when (
+                val link = deepLinkForPath(
+                    window.location.pathname,
+                    window.location.search.removePrefix("?"),
+                )
+            ) {
+                is DeepLink.OsmCallback -> {
+                    val outcome = OsmAuth.complete(
+                        api = web.app.api,
+                        db = web.app.db,
+                        settings = web.app.settings,
+                        code = link.code,
+                        state = link.state,
+                        error = link.error,
+                        errorDescription = link.errorDescription,
+                    )
+                    jsReplacePath("/")
+                    when (outcome) {
+                        is OsmAuthOutcome.SignedIn, is OsmAuthOutcome.Linked -> {
+                            pendingRoute = AppRoute.UserProfile
+                        }
+
+                        is OsmAuthOutcome.Failed -> {
+                            message = outcome.error.userFacingMessage(
+                                Strings.current()["failed_to_sign_in"],
+                            )
+                        }
+                    }
+                }
+
                 is DeepLink.Event -> {
                     val event = web.eventById(link.id)
                     pendingEvent = event
@@ -270,6 +302,8 @@ private fun WebApp() {
                     pendingRoute = area.asRoute()
                 }
             }
+
+            is DeepLink.OsmCallback -> pendingRoute = AppRoute.Map
 
             null -> pendingRoute = AppRoute.Map
         }

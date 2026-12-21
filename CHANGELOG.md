@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Add the OpenStreetMap OAuth callback route at `https://app.btcmap.org/osm/callback`: Caddy serves the app shell for the callback, Android intercepts the same URL as an App Link backed by `/.well-known/assetlinks.json`, and the shared auth layer exchanges the code for a BTC Map session or links the OSM account; the sign-in dialog offers "Sign in with OpenStreetMap"
+
 - Translate the map context menu's "Copy coordinates" action into every bundled language
 
 - Translate the add place, add event and add note labels into every bundled language, covering the map's add-location popup and the add form titles

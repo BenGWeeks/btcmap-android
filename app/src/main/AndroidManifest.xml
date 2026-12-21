@@ -87,6 +87,16 @@
                     android:pathPrefix="/areas/" />
             </intent-filter>
 
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="app.btcmap.org"
+                    android:pathPrefix="/osm/callback" />
+            </intent-filter>
+
         </activity>
 
         <!-- Hands the camera a writable location for a new evidence photo. The

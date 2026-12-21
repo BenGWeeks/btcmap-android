@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ internal fun AuthDialog(
     onDismiss: () -> Unit,
     onAuthenticated: () -> Unit,
     onError: (Throwable) -> Unit = {},
+    onSignInWithOsm: (() -> Unit)? = null,
 ) {
     var signUp by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
@@ -166,6 +168,15 @@ internal fun AuthDialog(
                         }
                     },
                 )
+                if (onSignInWithOsm != null) {
+                    OutlinedButton(
+                        onClick = onSignInWithOsm,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(labels.signInWithOsm)
+                    }
+                }
             }
         }
     }

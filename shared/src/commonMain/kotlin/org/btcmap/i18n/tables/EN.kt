@@ -475,6 +475,7 @@ internal val EN: Map<String, String> = mapOf(
         "show_attribution_secondary" to "Visible by default per OSM policy",
         "show_password" to "Show password",
         "sign_in_subtitle" to "Use your existing username and password",
+        "sign_in_with_osm" to "Sign in with OpenStreetMap",
         "sign_up" to "Sign up",
         "start_over" to "Start over",
         "stats_row_description" to "%1\$s: %2\$s",

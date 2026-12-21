@@ -125,7 +125,7 @@ the cached object without contacting the origin.
   record from `api.btcmap.org` (60 s in-memory cache, 3 s API timeout) and
   returns the same shell with `<title>` and OpenGraph/Twitter tags filled in.
   Unknown/deleted records or API failures fall back to the plain shell.
-  Other SPA deep links (`/events/*`, `/merchant/*`, `/area/*`, etc.) are
+  Other SPA deep links (`/events/*`, `/merchant/*`, `/area/*`, `/osm/callback`, etc.) are
   rewritten to `index.html` and given a 5-minute edge cache.
 
 ### 2. HTML shell and startup screen

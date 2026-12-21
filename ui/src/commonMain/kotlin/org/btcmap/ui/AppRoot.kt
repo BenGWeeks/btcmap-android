@@ -14,12 +14,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.btcmap.api.deleteComment
 import org.btcmap.api.deleteEvent
@@ -46,6 +48,7 @@ import org.btcmap.api.verifyArea
 import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.place.toMarker
+import org.btcmap.auth.OsmAuth
 import org.btcmap.event.withoutEventWebsitePlaceholder
 import org.btcmap.i18n.getLocalizedName
 import org.btcmap.map.toEventGeoJson
@@ -123,6 +126,7 @@ fun AppRoot(
 ) {
     AppTheme(iconFont = services.iconFont) {
         val nav = rememberNavController(startRoute)
+        val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) { registerBack { nav.pop() } }
         // The auth dialog is shown by the root, so any screen can ask for a
         // session; a success bumps a key the account screens re-read.
@@ -164,6 +168,9 @@ fun AppRoot(
             // A browser history entry names a whole screen rather than adding
             // to the app's stack, so rebuild the stack around it: the map is
             // the root and an event sits on top of it, like an opened link.
+            // A pending route also means a host-side sign-in finished, so close
+            // any password auth dialog that was open when it started.
+            showAuth = false
             nav.reset(AppRoute.Map)
             selectedPlaceId = null
             if (requested != AppRoute.Map) nav.push(requested)
@@ -667,6 +674,16 @@ fun AppRoot(
                     authReload++
                 },
                 onError = platform::logError,
+                onSignInWithOsm = {
+                    scope.launch {
+                        try {
+                            val url = OsmAuth.beginSignIn(services.api, services.settings)
+                            platform.openAuthUrl(url)
+                        } catch (t: Throwable) {
+                            platform.showError(t)
+                        }
+                    }
+                },
             )
         }
     }

@@ -9,9 +9,15 @@ import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 import org.btcmap.util.toUrlOrNull
 import org.btcmap.databinding.ActivityBinding
+import org.btcmap.auth.OsmAuth
+import org.btcmap.auth.OsmAuthOutcome
+import org.btcmap.i18n.Strings
 import org.btcmap.nav.AppRootFragment
+import org.btcmap.settings.prefs
+import org.btcmap.ui.AppRoute
 import org.btcmap.util.DeepLink
 import org.btcmap.util.deepLink
+import org.btcmap.util.userFacingMessage
 
 class Activity : AppCompatActivity() {
 
@@ -101,6 +107,34 @@ class Activity : AppCompatActivity() {
             is DeepLink.Place -> root.openPlace(deepLink.id)
             is DeepLink.Event -> root.openEventById(deepLink.id)
             is DeepLink.Area -> root.openArea(deepLink.id, deepLink.alias)
+            is DeepLink.OsmCallback -> completeOsmCallback(deepLink)
+        }
+    }
+
+    private fun completeOsmCallback(callback: DeepLink.OsmCallback) {
+        val app = application as App
+        lifecycleScope.launch {
+            app.databaseReady.await()
+            val outcome = OsmAuth.complete(
+                api = app.api,
+                db = app.db,
+                settings = prefs,
+                code = callback.code,
+                state = callback.state,
+                error = callback.error,
+                errorDescription = callback.errorDescription,
+            )
+            when (outcome) {
+                is OsmAuthOutcome.SignedIn, is OsmAuthOutcome.Linked -> {
+                    val root = supportFragmentManager
+                        .findFragmentById(R.id.fragmentContainerView) as? AppRootFragment
+                    root?.openRoute(AppRoute.UserProfile)
+                }
+
+                is OsmAuthOutcome.Failed -> showMessage(
+                    outcome.error.userFacingMessage(Strings.current()["failed_to_sign_in"]),
+                )
+            }
         }
     }
 

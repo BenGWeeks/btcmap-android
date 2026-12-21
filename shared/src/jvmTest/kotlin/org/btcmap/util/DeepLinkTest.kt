@@ -199,4 +199,39 @@ class DeepLinkTest {
         Assert.assertNull(deepLinkForPath("/area/5/extra"))
         Assert.assertNull(deepLinkForPath("/areas/bitcoin-powerhouse/extra"))
     }
+
+    @Test
+    fun osmCallbackUrl_returnsOsmCallbackDeepLink() {
+        Assert.assertEquals(
+            DeepLink.OsmCallback(code = "abc", state = "xyz", error = null),
+            "https://app.btcmap.org/osm/callback?code=abc&state=xyz".toUrl().deepLink(),
+        )
+    }
+
+    @Test
+    fun osmCallbackErrorUrl_returnsErrorFields() {
+        Assert.assertEquals(
+            DeepLink.OsmCallback(
+                code = null,
+                state = null,
+                error = "access_denied",
+                errorDescription = "User denied access",
+            ),
+            "https://app.btcmap.org/osm/callback?error=access_denied&error_description=User%20denied%20access"
+                .toUrl()
+                .deepLink(),
+        )
+    }
+
+    @Test
+    fun pathOsmCallback_parsesQueryWithoutLeadingQuestionMark() {
+        Assert.assertEquals(
+            DeepLink.OsmCallback(code = "abc", state = "xyz", error = null),
+            deepLinkForPath("/osm/callback", "code=abc&state=xyz"),
+        )
+        Assert.assertEquals(
+            DeepLink.OsmCallback(code = "abc", state = "xyz", error = null),
+            deepLinkForPath("/osm/callback/", "?code=abc&state=xyz"),
+        )
+    }
 }

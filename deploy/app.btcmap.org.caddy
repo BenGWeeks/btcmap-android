@@ -45,7 +45,7 @@
 
     # Paths the app resolves itself instead of fetching a file: event, place
     # and area pages opened from a link.
-    @deepLink path /events/* /merchant/* /event/* /area/* /areas/*
+    @deepLink path /events/* /merchant/* /event/* /area/* /areas/* /osm/callback /osm/callback/
 
     # Event, place and area pages carry their OpenGraph tags in the HTML, which
     # social scrapers read without running the app. The renderer serves the

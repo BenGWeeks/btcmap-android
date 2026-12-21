@@ -21,6 +21,15 @@ interface AppPlatform {
     fun openUrl(url: String)
 
     /**
+     * Opens an authentication URL. The browser host navigates the current tab so
+     * the OAuth callback returns to this app; native hosts can open the system
+     * browser or a Custom Tab.
+     */
+    fun openAuthUrl(url: String) {
+        openUrl(url)
+    }
+
+    /**
      * Opens a bolt11 invoice in the user's Lightning wallet, telling them when
      * no wallet is installed.
      */

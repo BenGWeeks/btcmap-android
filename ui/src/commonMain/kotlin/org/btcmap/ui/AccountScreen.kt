@@ -11,6 +11,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,6 +76,8 @@ data class AccountLabels(
     val failedToCreateAccount: String = "Failed to create new account",
     /** Shown when the server could not be reached at all. */
     val networkError: String = "Couldn't connect to BTC Map. Please try again.",
+    /** The alternative sign-in button for OpenStreetMap OAuth. */
+    val signInWithOsm: String = "Sign in with OpenStreetMap",
 )
 
 /**
@@ -94,6 +97,7 @@ fun AccountScreen(
     labels: AccountLabels,
     profile: @Composable (onLoggedOut: () -> Unit) -> Unit,
     onError: (Throwable) -> Unit = {},
+    onSignInWithOsm: (() -> Unit)? = null,
 ) {
     var authorized by remember { mutableStateOf(settings.authorized) }
     var signUp by remember { mutableStateOf(false) }
@@ -217,6 +221,15 @@ fun AccountScreen(
                 }
             },
         )
+        if (onSignInWithOsm != null) {
+            OutlinedButton(
+                onClick = onSignInWithOsm,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(labels.signInWithOsm)
+            }
+        }
     }
 }
 

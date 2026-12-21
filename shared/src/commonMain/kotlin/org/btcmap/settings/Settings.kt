@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.btcmap.db.Database
 import org.btcmap.db.table.user.User
 
@@ -214,6 +215,29 @@ class Settings(
                 values.forEach { (key, value) ->
                     if (value == null) db.preference.delete(key) else db.preference.upsert(key, value)
                 }
+            }
+        }
+    }
+
+    /**
+     * Writes several values as one transaction and waits for the commit before
+     * returning. Used for state that must survive the app being killed while the
+     * user is in another app, such as an OAuth round-trip.
+     */
+    suspend fun putAllDurable(values: Map<String, String?>) {
+        if (values.isEmpty()) return
+        ensureLoaded()
+        val db = boundDb ?: dbProvider()
+        withContext(ioDispatcher) {
+            db.transaction {
+                values.forEach { (key, value) ->
+                    if (value == null) db.preference.delete(key) else db.preference.upsert(key, value)
+                }
+            }
+        }
+        lock.withLock {
+            values.forEach { (key, value) ->
+                if (value == null) cache.remove(key) else cache[key] = value
             }
         }
     }

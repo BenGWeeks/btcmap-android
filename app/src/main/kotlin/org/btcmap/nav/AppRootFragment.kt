@@ -210,6 +210,11 @@ class AppRootFragment : Fragment() {
         }
     }
 
+    /** Opens [route] in the shared root, replacing any deep-linked screen state. */
+    fun openRoute(route: AppRoute) {
+        binding.appRoot.pendingRoute = route
+    }
+
     /** Whether this host was opened on [route], used to avoid re-opening a screen. */
     fun isShowing(route: AppRoute): Boolean = routeFromArgs(arguments) == route
 

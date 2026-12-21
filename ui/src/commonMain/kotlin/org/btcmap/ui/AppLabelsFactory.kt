@@ -525,6 +525,7 @@ fun appLabels(
         failedToSignIn = strings["failed_to_sign_in"],
         failedToCreateAccount = strings["failed_to_create_new_account"],
         networkError = strings["could_not_reach_server"],
+        signInWithOsm = strings["sign_in_with_osm"],
     ),
     placeStrings = placeSheetStrings(strings),
     addLocation = AddLocationLabels(

@@ -166,6 +166,8 @@ class WebAppPlatform(
 
     override fun openUrl(url: String) = jsOpen(url)
 
+    override fun openAuthUrl(url: String) = jsNavigate(url)
+
     override fun openLightningWallet(bolt11: String) = jsNavigate("lightning:$bolt11")
 
     override fun copyBolt11(label: String, bolt11: String) {

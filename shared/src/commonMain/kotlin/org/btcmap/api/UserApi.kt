@@ -83,6 +83,21 @@ suspend fun Api.getUser(): User {
 }
 
 /**
+ * Fetches `GET /v4/users/me` using an explicit token instead of the stored
+ * session. Used right after OSM sign-in, before the new session is persisted.
+ */
+suspend fun Api.getUserWithToken(authToken: String): User {
+    val url = buildUrl("v4", "users", "me")
+
+    return call(
+        method = HttpMethod.Get,
+        url = url,
+        authorization = "Bearer $authToken",
+        clearSessionOnUnauthorized = false,
+    ) { body -> body.toJsonObject().toUser() }
+}
+
+/**
  * Fetches a user's public display record (`GET /v4/users/{id}`), used to label
  * public comments by their `user_id`. Unknown or deleted users return 404.
  *

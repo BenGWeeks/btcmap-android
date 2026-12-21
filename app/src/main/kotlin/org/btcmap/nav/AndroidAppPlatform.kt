@@ -74,6 +74,8 @@ class AndroidAppPlatform(
         )
     }
 
+    override fun openAuthUrl(url: String) = openOnBtcmap(url)
+
     override fun openLightningWallet(bolt11: String) {
         val intent = Intent(Intent.ACTION_VIEW, "lightning:$bolt11".toUri())
         try {
