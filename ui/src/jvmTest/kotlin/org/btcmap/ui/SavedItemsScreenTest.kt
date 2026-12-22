@@ -28,6 +28,30 @@ class SavedItemsScreenTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun openingAndDeletingAreIndependent() = runComposeUiTest {
+        val cafe = SavedItemUi(10, "Cafe")
+        val opened = mutableListOf<SavedItemUi>()
+        val deleted = mutableListOf<SavedItemUi>()
+        setContent {
+            AppTheme {
+                SavedItemsScreen(
+                    labels = labels,
+                    load = { listOf(cafe) },
+                    delete = { deleted += it },
+                    onOpen = { opened += it },
+                )
+            }
+        }
+        onNodeWithText("Cafe").performClick()
+        onNodeWithTag(SAVED_ITEMS_DELETE_TAG_PREFIX + 10L).performClick()
+        runOnIdle {
+            assertEquals(listOf(cafe), opened)
+            assertEquals(listOf(cafe), deleted)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun listsItemsAndDeletesOne() {
         val stored = mutableListOf(
             SavedItemUi(10, "Cafe"),

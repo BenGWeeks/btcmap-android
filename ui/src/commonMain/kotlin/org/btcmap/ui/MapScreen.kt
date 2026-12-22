@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +95,7 @@ import org.btcmap.ui.map.MapCameraState
 import org.btcmap.ui.map.MapObjectLayers
 import org.btcmap.ui.map.MarkerBitmapFactory
 import org.btcmap.ui.map.MarkerClickHandler
+import org.btcmap.ui.map.MapFilters
 import org.btcmap.ui.map.MarkerFilterButtons
 import org.btcmap.ui.map.MarkerKind
 import org.btcmap.ui.map.mapSearchBarMargin
@@ -208,6 +211,7 @@ fun MapScreen(
     globeMode: Boolean = true,
     iconFont: FontFamily?,
     placeSheetStrings: PlaceSheetStrings,
+    mapNavigation: MapNavigationState? = null,
     searchActions: SearchActions? = null,
     /**
      * Creates a place at the map centre, if the host can. The map supplies the
@@ -797,6 +801,14 @@ fun MapScreen(
     }
 
     val areas = rememberMapAreas(state, db, reloadKey)
+    if (mapNavigation != null) {
+        SideEffect { mapNavigation.areas = areas }
+        // Capture the live centre on Add even if the debounced camera save has not fired.
+        DisposableEffect(mapNavigation, state) {
+            mapNavigation.center = { state.cameraPosition.center.let { it.latitude to it.longitude } }
+            onDispose { mapNavigation.center = null }
+        }
+    }
 
     // The host may want to remember where the user left the map. The callback is
     // read through a live state so a recomposition that hands over a new lambda
@@ -863,6 +875,7 @@ fun MapScreen(
         state.animateCamera(sheetCameraUpdate(place.lat, place.lon, state.cameraPosition.zoom))
     }
 
+    // Standalone hosts (desktop) still use the search field for actions.
     // The host supplies what it can do, but only the map knows where it is
     // looking, so the add-location actions are handed the map centre.
     val mapSearchActions = if (
@@ -1166,6 +1179,9 @@ fun MapScreen(
                     onOpenUrl = onOpenUrl,
                 )
             }
+            // The navigation bar already clears the system gesture area.
+            val attributionBottom = if (mapNavigation == null) 32.dp else 20.dp
+            val controlsBottom = attributionBottom + 20.dp
             if (showAttribution) {
                 Text(
                     text = attributionText,
@@ -1173,7 +1189,7 @@ fun MapScreen(
                     fontSize = 11.sp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = ATTRIBUTION_BOTTOM),
+                        .padding(bottom = attributionBottom),
                 )
             }
             // The map's own controls wear the app's configurable button colours,
@@ -1188,7 +1204,7 @@ fun MapScreen(
                 verticalArrangement = Arrangement.spacedBy(MAP_CONTROLS_GAP),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 24.dp, bottom = MAP_CONTROLS_BOTTOM),
+                    .padding(end = 24.dp, bottom = controlsBottom),
             ) {
                 // The compass heads the column, above the area chips, and fades
                 // in only once the camera turns off north. It is drawn here
@@ -1355,7 +1371,7 @@ fun MapScreen(
                     // The filter buttons' touch targets extend 4dp below their
                     // circles, so lift the group by that much to line their
                     // visual bottoms up with the round buttons on the right.
-                    .padding(start = 24.dp, bottom = MAP_CONTROLS_BOTTOM - FILTER_BUTTON_INSET),
+                    .padding(start = 24.dp, bottom = controlsBottom - FILTER_BUTTON_INSET),
             ) {
                 if (syncVisible) {
                     val transition = rememberInfiniteTransition()
@@ -1394,11 +1410,13 @@ fun MapScreen(
                         )
                     }
                 }
-                MarkerFilterButtons(
-                    visible = visibleMarkerKinds,
-                    onToggle = { kind -> onMarkerKindsChange(visibleMarkerKinds.toggled(kind)) },
-                    palette = areaChipPalette,
-                )
+                if (mapNavigation == null) {
+                    MarkerFilterButtons(
+                        visible = visibleMarkerKinds,
+                        onToggle = { kind -> onMarkerKindsChange(visibleMarkerKinds.toggled(kind)) },
+                        palette = areaChipPalette,
+                    )
+                }
             }
             SearchOverlay(
                 query = searchQuery,
@@ -1409,6 +1427,13 @@ fun MapScreen(
                 boostedMarkerColor = palette.boostedMarkerBackground,
                 onResultClick = onSearchResultClick,
                 actions = mapSearchActions,
+                filterAction = if (mapNavigation == null) null else {
+                    {
+                        MapFilters(mapNavigation.labels, visibleMarkerKinds) { kind ->
+                            onMarkerKindsChange(visibleMarkerKinds.toggled(kind))
+                        }
+                    }
+                },
                 addLocationLabels = addLocationLabels,
                 placeholder = searchPlaceholder,
                 nominatimResults = searchResults.nominatim,
@@ -1437,15 +1462,6 @@ fun MapScreen(
         }
     }
 }
-
-/** How far the attribution line sits above the bottom of the map. */
-private val ATTRIBUTION_BOTTOM = 32.dp
-
-/**
- * How far the side panels sit above the bottom: just clear of the attribution
- * line, as the Views button groups did before the map swap.
- */
-private val MAP_CONTROLS_BOTTOM = ATTRIBUTION_BOTTOM + 20.dp
 
 /** The zoom a host-supplied map target is shown at. */
 private const val OPEN_ZOOM = 16.0

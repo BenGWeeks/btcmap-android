@@ -1,0 +1,168 @@
+package org.btcmap.ui
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import org.btcmap.i18n.Strings
+import org.btcmap.map.MapArea
+import org.btcmap.settings.MapStyle
+import org.btcmap.ui.map.DEFAULT_VISIBLE_MARKER_KINDS
+import org.btcmap.ui.map.MARKER_FILTER_EVENTS_TAG
+import org.btcmap.ui.map.MARKER_FILTER_EXCHANGES_TAG
+import org.btcmap.ui.map.MARKER_FILTER_MERCHANTS_TAG
+import org.btcmap.ui.map.MARKER_FILTER_NOTES_TAG
+import org.btcmap.ui.map.MapFilters
+import org.btcmap.ui.map.MarkerKind
+import org.btcmap.ui.map.SearchOverlay
+import org.btcmap.ui.map.toggled
+
+@OptIn(ExperimentalTestApi::class)
+class MainNavigationTest {
+    private val labels = appLabels(
+        strings = Strings.current(),
+        currentStyle = MapStyle.Auto,
+        formatNumber = { value, _ -> value.toString() },
+        formatBytes = { "$it B" },
+        formatFeedDate = { it },
+    )
+
+    @Test
+    fun mapFiltersShowTheExistingLayerChoicesAndYieldToSearch() = runComposeUiTest {
+        var visible by mutableStateOf(DEFAULT_VISIBLE_MARKER_KINDS)
+        var searching by mutableStateOf(false)
+        setContent {
+            AppTheme {
+                SearchOverlay(
+                    query = if (searching) "Cambridge" else "",
+                    onQueryChange = {},
+                    results = emptyList(),
+                    onResultClick = {},
+                    active = searching,
+                    filterAction = { MapFilters(labels.mapMenu, visible) { visible = visible.toggled(it) } },
+                    modifier = Modifier.requiredWidth(340.dp),
+                )
+            }
+        }
+        onNodeWithText(labels.mapMenu.filters).performClick()
+        onNodeWithTag(MARKER_FILTER_MERCHANTS_TAG).assertIsOn()
+        onNodeWithTag(MARKER_FILTER_EVENTS_TAG).assertIsOn().performClick()
+        onNodeWithTag(MARKER_FILTER_EXCHANGES_TAG).assertIsOff().performClick()
+        onNodeWithTag(MARKER_FILTER_NOTES_TAG).assertIsOn()
+        runOnIdle {
+            assertEquals(setOf(MarkerKind.Merchants, MarkerKind.Exchanges, MarkerKind.Notes), visible)
+            searching = true
+        }
+        onNodeWithText(labels.mapMenu.filters).assertDoesNotExist()
+        onNodeWithTag(MARKER_FILTER_MERCHANTS_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun standaloneFeedHasNoMapNavigation() = runComposeUiTest {
+        val map = MapNavigationState(labels.mapMenu)
+        val nav = NavController<AppRoute>(map.feed())
+        setContent {
+            AppTheme {
+                MainNavigation(
+                    nav = nav,
+                    labels = labels,
+                    map = map,
+                    lastCenter = { 0.0 to 0.0 },
+                    onAdd = {},
+                ) {}
+            }
+        }
+        onNodeWithText(labels.feedSavedTab).assertDoesNotExist()
+        onNodeWithText(labels.mapMenu.add).assertDoesNotExist()
+        assertFalse(nav.canGoBack)
+    }
+
+    @Test
+    fun switchesTabsWithoutStackingAndUsesTheCurrentMapAreas() = runComposeUiTest {
+        val nav = NavController<AppRoute>(AppRoute.Map)
+        val map = MapNavigationState(labels.mapMenu)
+        setContent {
+            AppTheme {
+                MainNavigation(
+                    nav = nav,
+                    labels = labels,
+                    map = map,
+                    lastCenter = { 0.0 to 0.0 },
+                    onAdd = { error("Unexpected add") },
+                    modifier = Modifier.requiredWidth(360.dp),
+                ) {}
+            }
+        }
+        onNodeWithText(labels.settings.sectionMap).assertIsSelected()
+        map.areas = listOf(MapArea(7, "Cambridge", "community", "cambridge", 0, null))
+        onNodeWithText(labels.feedSavedTab).performClick().assertIsSelected()
+        onNodeWithText(labels.settingsTitle).performClick().assertIsSelected()
+        onNodeWithText(labels.feedTitle).performClick().assertIsSelected()
+        onNodeWithText(labels.feedTitle).performClick()
+        runOnIdle {
+            assertEquals(
+                listOf(AppRoute.Map, AppRoute.Feed(listOf("cambridge"), listOf("Cambridge"), listOf("community"))),
+                nav.routes.toList(),
+            )
+            assertTrue(nav.pop())
+            assertFalse(nav.canGoBack)
+        }
+        onNodeWithText(labels.settings.sectionMap).assertIsSelected()
+        onNodeWithText(labels.feedSavedTab).performClick()
+        onNodeWithText(labels.settings.sectionMap).performClick().assertIsSelected()
+        runOnIdle { assertFalse(nav.canGoBack) }
+    }
+
+    @Test
+    fun addUsesTheCenterAtTapAndKeepsTheSelectedTab() = runComposeUiTest {
+        val map = MapNavigationState(labels.mapMenu)
+        map.center = { 52.1 to 0.1 }
+        val added = mutableListOf<AppRoute>()
+        val nav = NavController<AppRoute>(AppRoute.Map)
+        setContent {
+            AppTheme {
+                MainNavigation(
+                    nav = nav,
+                    labels = labels,
+                    map = map,
+                    lastCenter = { 51.5 to -0.1 },
+                    onAdd = { added += it },
+                    modifier = Modifier.fillMaxSize(),
+                ) {}
+            }
+        }
+        onNodeWithText(labels.mapMenu.add).performClick()
+        onNodeWithText(labels.addLocation.addPlace).assertIsDisplayed()
+        map.center = null
+        onNodeWithText(labels.addLocation.addPlace).performClick()
+        onNodeWithText(labels.addLocation.addPlace).assertDoesNotExist()
+        onNodeWithText(labels.settingsTitle).performClick()
+        onNodeWithText(labels.mapMenu.add).performClick()
+        onNodeWithText(labels.addLocation.addEvent).performClick()
+        onNodeWithText(labels.mapMenu.add).performClick()
+        onNodeWithText(labels.addLocation.addNote).performClick()
+        onNodeWithText(labels.settingsTitle).assertIsSelected()
+        assertEquals(
+            listOf(AppRoute.AddPlace(52.1, 0.1), AppRoute.AddEvent(51.5, -0.1), AppRoute.AddNote(51.5, -0.1)),
+            added,
+        )
+        runOnIdle { nav.push(AppRoute.Place(123)) }
+        onNodeWithText(labels.mapMenu.add).assertDoesNotExist()
+    }
+}

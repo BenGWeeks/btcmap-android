@@ -177,6 +177,9 @@ sealed interface AppRoute {
      */
     data class AreaAdmin(val areaId: Long) : AppRoute
 
+    /** Bookmarked places and areas. */
+    data object Saved : AppRoute
+
     /** The signed-in account page (see `ProfileScreen`). */
     data object UserProfile : AppRoute
 
@@ -222,6 +225,7 @@ fun AppRoute.key(): String = when (this) {
     is AppRoute.Area -> "area"
     is AppRoute.AreaClaim -> "area-claim"
     is AppRoute.AreaIssues -> "area-issues"
+    AppRoute.Saved -> "saved"
     is AppRoute.Settings -> "settings"
     is AppRoute.ManageUsers -> "manage-users"
     is AppRoute.UserAdmin -> "user-admin"

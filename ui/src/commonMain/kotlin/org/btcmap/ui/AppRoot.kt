@@ -128,6 +128,7 @@ fun AppRoot(
 ) {
     AppTheme(iconFont = services.iconFont) {
         val nav = rememberNavController(startRoute)
+        val mapNavigation = remember(labels.mapMenu) { MapNavigationState(labels.mapMenu) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) { registerBack { nav.pop() } }
         // The auth dialog is shown by the root, so any screen can ask for a
@@ -153,9 +154,8 @@ fun AppRoot(
         // sheet rather than dropping the selection. Saved across configuration
         // changes but not persisted, so a fresh app start begins with none.
         var selectedPlaceId by rememberSaveable { mutableStateOf<Long?>(null) }
-        // Hoisted above the route switch so returning from an event edit or
-        // duplicate lands back on My events instead of resetting to the profile
-        // home screen.
+        // Keep the selected sub-page when returning from a saved item or event editor.
+        var savedShowsAreas by rememberSaveable { mutableStateOf(false) }
         var profileShowsMyEvents by rememberSaveable { mutableStateOf(false) }
         val back = {
             // At the start route there is nothing left on the stack to pop, so
@@ -206,13 +206,19 @@ fun AppRoot(
             },
         )
 
-        Box(
+        MainNavigation(
+            nav = nav,
+            labels = labels,
+            map = mapNavigation,
+            lastCenter = { services.settings.mapCenterLat to services.settings.mapCenterLon },
+            onAdd = { if (services.settings.authorized) nav.push(it) else showAuth = true },
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (route == AppRoute.Map) Modifier else Modifier.imePadding()),
         ) {
             when (route) {
             AppRoute.Map -> MapRoute(
+                mapNavigation = mapNavigation,
                 services = services,
                 platform = platform,
                 labels = labels,
@@ -512,6 +518,17 @@ fun AppRoot(
                 platform = platform,
                 labels = labels,
                 onBack = back,
+            )
+
+            AppRoute.Saved -> SavedRoute(
+                areas = savedShowsAreas,
+                onSelectAreas = { savedShowsAreas = it },
+                signedIn = services.settings.authorized,
+                services = services,
+                labels = labels,
+                onBack = back,
+                onShowAuth = { showAuth = true },
+                onOpen = { nav.push(it) },
             )
 
             is AppRoute.Feed -> FeedRoute(

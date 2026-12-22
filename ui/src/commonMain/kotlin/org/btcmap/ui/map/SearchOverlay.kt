@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import org.btcmap.search.SearchAdapterItem
+import org.btcmap.ui.MapMenuColors
 import org.btcmap.ui.MaterialSymbol
 
 /**
@@ -82,6 +84,7 @@ fun SearchOverlay(
      * group sits under it. The app's own name, so it is not translated.
      */
     localHeader: String = "BTC Map",
+    filterAction: (@Composable () -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -91,6 +94,7 @@ fun SearchOverlay(
     // and centres itself, so the search field and its results do the same; the
     // host aligns this column to the top centre.
     Column(modifier = modifier.widthIn(max = BottomSheetDefaults.SheetMaxWidth)) {
+        val fieldColor = if (filterAction != null) MapMenuColors.surface else MaterialTheme.colorScheme.surfaceContainerHigh
         TextField(
             value = query,
             onValueChange = onQueryChange,
@@ -121,6 +125,7 @@ fun SearchOverlay(
                     // results have room; de-focusing with a live query must not
                     // bring them back over the results.
                     if (!isFocused && !active) {
+                        filterAction?.invoke()
                         actions?.let { actions ->
                             AddLocationAction(
                                 onAddPlace = actions.onAddPlace,
@@ -137,20 +142,29 @@ fun SearchOverlay(
                     }
                 }
             },
-            placeholder = { Text(placeholder) },
+            placeholder = {
+                Text(
+                    placeholder,
+                    style = if (filterAction != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
             shape = RoundedCornerShape(28.dp),
             // Material 3's search bar is a filled container with no outline or
             // indicator; the field floats over the map, so it also needs an
             // opaque surface behind it.
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedContainerColor = fieldColor,
+                unfocusedContainerColor = fieldColor,
+                disabledContainerColor = fieldColor,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 disabledIndicatorColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(
+                if (filterAction == null) Modifier else Modifier.shadow(5.dp, CircleShape)
+            ),
         )
 
         // The panel stays up for the whole search: a spinner while it runs, the

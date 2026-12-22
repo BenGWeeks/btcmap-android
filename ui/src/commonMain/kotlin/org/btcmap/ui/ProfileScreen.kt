@@ -56,8 +56,6 @@ import org.btcmap.db.table.user.User
 import org.btcmap.i18n.getLocalizedName
 import org.btcmap.note.Notes
 import org.btcmap.saved.SavedItems
-import org.btcmap.saved.withLocalizedAreaNames
-import org.btcmap.saved.withLocalizedPlaceNames
 import org.btcmap.settings.Settings
 import org.btcmap.settings.mapBearing
 import org.btcmap.settings.mapCenterLat
@@ -189,18 +187,6 @@ fun ProfileScreen(
         loaded = true
     }
 
-    /** The saved places, re-resolved against the local cache for localized names. */
-    suspend fun loadSavedPlaces(): List<SavedItemUi> {
-        val saved = withContext(ioDispatcher) { db.user.select()?.savedPlaces ?: emptyList() }
-        return saved.withLocalizedPlaceNames(db).map { SavedItemUi(it.id, it.name) }
-    }
-
-    /** The saved areas, re-resolved against the local cache for localized names. */
-    suspend fun loadSavedAreas(): List<SavedItemUi> {
-        val saved = withContext(ioDispatcher) { db.user.select()?.savedAreas ?: emptyList() }
-        return saved.withLocalizedAreaNames(db).map { SavedItemUi(it.id, it.name) }
-    }
-
     LaunchedEffect(Unit) { reload() }
 
     val current = account
@@ -233,13 +219,13 @@ fun ProfileScreen(
 
         showSavedPlaces -> SavedItemsScreen(
             labels = savedPlacesLabels,
-            load = { loadSavedPlaces() },
+            load = { db.loadSavedPlaces() },
             delete = { item -> SavedItems.removePlace(api, db, item.id) },
         )
 
         showSavedAreas -> SavedItemsScreen(
             labels = savedAreasLabels,
-            load = { loadSavedAreas() },
+            load = { db.loadSavedAreas() },
             delete = { item -> SavedItems.removeArea(api, db, item.id) },
         )
 
