@@ -34,11 +34,16 @@ codesign --force --sign - "$app"
 xcrun simctl install "$device" "$app"
 open -a Simulator
 if [[ "${SMOKE_TEST:-0}" == 1 ]]; then
-    log="$PWD/iosApp/build/launch.log"
-    : > "$log"
-    : > "$PWD/iosApp/build/launch-errors.log"
+    # simctl redirects /tmp paths into the simulated device when the checkout
+    # lives under /tmp. Capture on the host first, then keep the usual build logs.
+    mkdir -p "$HOME/Library/Logs"
+    log_dir=$(mktemp -d "$HOME/Library/Logs/BTCMap.XXXXXX")
+    log="$log_dir/launch.log"
+    errors="$log_dir/launch-errors.log"
+    touch "$log" "$errors"
+    trap 'mv "$log" "$errors" iosApp/build/ && rmdir "$log_dir"' EXIT
     result=$(xcrun simctl launch --terminate-running-process --stdout="$log" \
-        --stderr="$PWD/iosApp/build/launch-errors.log" "$device" org.btcmap.simulator)
+        --stderr="$errors" "$device" org.btcmap.simulator)
     echo "$result"
     pid=${result##* }
     for ((i = 0; i < 60; i++)); do
