@@ -3,6 +3,7 @@ package org.btcmap.ui.map
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.runBlocking
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
@@ -10,6 +11,13 @@ import org.maplibre.spatialk.geojson.Position
 
 class ClusterZoomTest {
     private val cluster = Position(0.12, 52.21)
+
+    @Test
+    fun largerZoomsTakeLongerWithinTheAnimationLimits() {
+        assertEquals(300.milliseconds, clusterAnimation(0.25).duration)
+        assertEquals(600.milliseconds, clusterAnimation(3.0).duration)
+        assertEquals(900.milliseconds, clusterAnimation(8.0).duration)
+    }
 
     @Test
     fun usesTheFittedCenterAndZoomWithoutResettingOrientation() = runBlocking {

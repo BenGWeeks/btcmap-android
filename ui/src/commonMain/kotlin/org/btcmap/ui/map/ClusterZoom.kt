@@ -1,12 +1,15 @@
 package org.btcmap.ui.map
 
 import androidx.compose.ui.unit.dp
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
+import org.maplibre.compose.camera.CubicBezier
 import org.maplibre.compose.camera.DpPadding
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.source.GeoJsonSource
@@ -44,7 +47,14 @@ internal suspend fun MapState.zoomToCluster(
         // The source may have changed while querying the tapped cluster.
         return
     }
-    if (update != null) animateCamera(update)
+    val targetZoom = update?.zoom ?: return
+    animateCamera(update, clusterAnimation(targetZoom - camera.zoom))
+}
+
+// Give larger jumps more time to reveal the pins, while keeping repeated taps responsive.
+internal fun clusterAnimation(zoomDelta: Double) = CameraAnimation.Ease {
+    duration = (zoomDelta * 200).coerceIn(300.0, 900.0).milliseconds
+    easing = CubicBezier.EaseInOut
 }
 
 private suspend fun MapState.fitCluster(points: List<Position>, camera: CameraPosition): CameraPosition? {
