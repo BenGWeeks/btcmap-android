@@ -541,6 +541,7 @@ fun appLabels(
     ),
     placeStrings = placeSheetStrings(strings, formatFeedDate),
     mapMenu = MapMenuLabels(
+        strings = strings,
         add = strings["add"],
         heading = strings["map_add_heading"],
         placeHint = strings["map_add_place_hint"],

@@ -53,10 +53,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.btcmap.i18n.Strings
 import org.btcmap.map.MapArea
+import org.btcmap.ui.map.BusinessFilterState
 import org.btcmap.ui.map.AddLocationLabels
 
 data class MapMenuLabels(
+    val strings: Strings,
     val add: String,
     val heading: String,
     val placeHint: String,
@@ -85,6 +88,7 @@ private val AddRise = 16.dp
 
 /** Read on a tap, so moving the camera does not recompose the navigation bar. */
 class MapNavigationState {
+    internal val businesses = BusinessFilterState()
     internal var center: (() -> Pair<Double, Double>)? = null
     internal var areas: List<MapArea> = emptyList()
 

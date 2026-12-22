@@ -85,6 +85,7 @@ fun SearchOverlay(
      */
     localHeader: String = "BTC Map",
     filterAction: (@Composable () -> Unit)? = null,
+    belowSearch: (@Composable () -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -166,6 +167,8 @@ fun SearchOverlay(
                 if (filterAction == null) Modifier else Modifier.shadow(5.dp, CircleShape)
             ),
         )
+
+        belowSearch?.invoke()
 
         // The panel stays up for the whole search: a spinner while it runs, the
         // matches when there are any, and a message when there are none. It is

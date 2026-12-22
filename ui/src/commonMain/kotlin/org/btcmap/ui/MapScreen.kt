@@ -66,6 +66,7 @@ import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.event.soonestPerLocation
 import org.btcmap.db.table.note.Note as DbNote
 import org.btcmap.db.table.place.Place
+import org.btcmap.db.table.place.toMarker
 import org.btcmap.map.EMPTY_GEOJSON
 import org.btcmap.map.EVENT_ICON
 import org.btcmap.map.MAP_OBJECT_KIND_EXCHANGE
@@ -91,6 +92,10 @@ import org.btcmap.ui.map.DEFAULT_VISIBLE_MARKER_KINDS
 import org.btcmap.ui.map.FILTER_BUTTON_INSET
 import org.btcmap.ui.map.MAP_BADGE_OFFSET
 import org.btcmap.ui.map.MAP_CONTROLS_GAP
+import org.btcmap.ui.map.BusinessFilters
+import org.btcmap.ui.map.BusinessMatcher
+import org.btcmap.ui.map.FilterSummary
+import org.btcmap.ui.map.MapFilters
 import org.btcmap.ui.map.MapCameraState
 import org.btcmap.ui.map.MapObjectLayers
 import org.btcmap.ui.map.MarkerBitmapFactory
@@ -211,7 +216,7 @@ fun MapScreen(
     iconFont: FontFamily?,
     placeSheetStrings: PlaceSheetStrings,
     mapNavigation: MapNavigationState? = null,
-    filterAction: (@Composable () -> Unit)? = null,
+    filterLabels: MapMenuLabels? = null,
     searchActions: SearchActions? = null,
     /**
      * Creates a place at the map centre, if the host can. The map supplies the
@@ -847,10 +852,24 @@ fun MapScreen(
         onOpenTargetConsumed()
     }
 
+    val businesses = mapNavigation?.businesses
+    val choices = businesses?.applied
+    val directory = businesses?.directory
+    val saved = businesses?.saved
+    val matcher = remember(choices, directory, saved, minVerifiedAt) {
+        if (choices == null || choices.size == 0) null
+        else BusinessMatcher(choices, directory.orEmpty(), saved.orEmpty(), minVerifiedAt = minVerifiedAt)
+    }
+    val matchCount = remember { mutableStateOf(0) }
+
     LaunchedEffect(openPlaceId) {
         val id = openPlaceId ?: return@LaunchedEffect
         val place = withContext(ioDispatcher) { db.place.selectById(id) }
             ?: return@LaunchedEffect
+        // Opening a specific merchant must not leave it hidden by a previous filter.
+        if (place.isMerchant() && matcher?.matches(place.toMarker()) == false) {
+            businesses?.applied = BusinessFilters()
+        }
         // A deep link replaces any basemap POI sheet the map was showing.
         shownPoi = null
         selectedPlace = place
@@ -915,6 +934,7 @@ fun MapScreen(
         db = db,
         state = state,
         query = searchQuery,
+        includePlace = remember(matcher) { matcher?.let { filter -> { place -> filter.matches(place) } } },
         formatDistance = formatDistance,
         nominatimSearch = nominatimSearch,
     )
@@ -1072,21 +1092,24 @@ fun MapScreen(
     // The viewport sets are read inside these effects rather than in the
     // screen's composition: a viewport update must not recompose the whole
     // screen, which on the browser costs most of a frame and hides the map.
-    LaunchedEffect(cachedNotes, visibleMarkerKinds) {
+    LaunchedEffect(cachedNotes, visibleMarkerKinds, matcher) {
         snapshotFlow {
             Triple(merchantMarkers.value, exchangeMarkers.value, eventRows.value)
         }.collectLatest { (markers, exchanges, events) ->
             // Building the collection is CPU-bound, so it stays on Default
             // rather than the IO pool; on web both are the browser's thread.
-            combinedGeoJson.value = withContext(Dispatchers.Default) {
+            val (geoJson, count) = withContext(Dispatchers.Default) {
+                val filtered = if (matcher == null) markers else markers.filter(matcher::matches)
                 mapObjectsGeoJson(
                     visibleKinds = visibleMarkerKinds,
-                    merchants = markers,
+                    merchants = filtered,
                     exchanges = exchanges,
                     events = events,
                     notes = cachedNotes,
-                )
+                ) to filtered.size
             }
+            combinedGeoJson.value = geoJson
+            matchCount.value = count
         }
     }
 
@@ -1410,7 +1433,7 @@ fun MapScreen(
                         )
                     }
                 }
-                if (filterAction == null) {
+                if (filterLabels == null) {
                     MarkerFilterButtons(
                         visible = visibleMarkerKinds,
                         onToggle = { kind -> onMarkerKindsChange(visibleMarkerKinds.toggled(kind)) },
@@ -1427,7 +1450,20 @@ fun MapScreen(
                 boostedMarkerColor = palette.boostedMarkerBackground,
                 onResultClick = onSearchResultClick,
                 actions = mapSearchActions,
-                filterAction = filterAction,
+                filterAction = if (businesses == null || filterLabels == null) null else {
+                    {
+                        MapFilters(filterLabels, visibleMarkerKinds, businesses, merchantMarkers, onMarkerKindsChange)
+                    }
+                },
+                belowSearch = {
+                    if (businesses != null && filterLabels != null) {
+                        FilterSummary(filterLabels, businesses, searchQuery, matchCount) {
+                            searchFocusManager.clearFocus()
+                            searchQuery = ""
+                            revealMarkerKind(MarkerKind.Merchants)
+                        }
+                    }
+                },
                 addLocationLabels = addLocationLabels,
                 placeholder = searchPlaceholder,
                 nominatimResults = searchResults.nominatim,
