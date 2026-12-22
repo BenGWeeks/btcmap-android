@@ -1,15 +1,20 @@
 package org.btcmap.ui.map
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import org.maplibre.compose.expression.dsl.const
 import org.maplibre.compose.expression.dsl.convertToString
 import org.maplibre.compose.expression.dsl.feature
 import org.maplibre.compose.expression.dsl.image
 import org.maplibre.compose.expression.value.SymbolAnchor
+import org.maplibre.compose.interaction.ClickResult
+import org.maplibre.compose.interaction.FeatureClickHandler
 import org.maplibre.compose.layer.LayerDefaults
 import org.maplibre.compose.layer.SymbolLayer
+import org.maplibre.compose.map.LocalMapState
 import org.maplibre.compose.source.GeoJsonData
 import org.maplibre.compose.source.rememberGeoJsonSource
 
@@ -56,12 +61,21 @@ fun MapObjectLayers(
         clusterRadius = MAP_CLUSTER_RADIUS
     }
 
+    val map = checkNotNull(LocalMapState.current)
+    val scope = rememberCoroutineScope()
+    val onClusterClick = FeatureClickHandler { event ->
+        val cluster = event.hits.first().feature
+        scope.launch { map.zoomToCluster(source, cluster) }
+        ClickResult.Consume
+    }
+
     // A bitmap rather than a CircleLayer: this renderer draws circle edges
     // without antialiasing, so the bubble would show a stair-stepped border.
     SymbolLayer(
         id = MAP_CLUSTER_BACKGROUND_LAYER_ID,
         source = source,
     ) {
+        interactions { onClick(handler = onClusterClick) }
         filter = feature.has("point_count")
         iconImage = image(CLUSTER_BUBBLE_IMAGE_ID)
         iconAnchor = const(SymbolAnchor.Center)
@@ -73,6 +87,7 @@ fun MapObjectLayers(
         id = MAP_CLUSTER_COUNT_LAYER_ID,
         source = source,
     ) {
+        interactions { onClick(handler = onClusterClick) }
         filter = feature.has("point_count")
         textField = feature["point_count"].convertToString().cast()
         textSize = const(18.sp)
