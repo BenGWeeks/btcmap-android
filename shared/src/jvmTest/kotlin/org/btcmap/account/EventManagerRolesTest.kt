@@ -24,6 +24,14 @@ class EventManagerRolesTest {
     }
 
     @Test
+    fun onlyRootMayReassignEventOwners() {
+        assertTrue(user("root").isRoot())
+        assertFalse(user("admin").isRoot())
+        assertFalse(user("event_manager").isRoot())
+        assertFalse(user("user").isRoot())
+    }
+
+    @Test
     fun regularUsersCannotManage() {
         assertFalse(user("user").canManageEvents())
         assertFalse(user().canManageEvents())

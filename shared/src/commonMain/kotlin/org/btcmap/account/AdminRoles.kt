@@ -10,3 +10,6 @@ val ADMIN_ROLES = setOf("admin", "root")
  * `GET /v4/dashboard/infra` endpoint, which stays authoritative.
  */
 fun User.isAdmin(): Boolean = roles.any { it in ADMIN_ROLES }
+
+/** Whether [user] holds the root role, which may reassign event owners. */
+fun User.isRoot(): Boolean = "root" in roles

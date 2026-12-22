@@ -12,6 +12,27 @@ private const val IMPORT_ID_BASE = 1_000_000_000
 @JsFun("(url) => new Worker(url, { type: 'module' })")
 private external fun createModuleWorker(url: String): Worker
 
+/**
+ * Releases the worker's OPFS locks when the page is hidden or cached for
+ * back/forward navigation (for example while OAuth sends the tab through
+ * openstreetmap.org), and reloads if the browser restores that cached page so
+ * it starts with a fresh worker instead of the terminated one.
+ */
+@JsFun(
+    """(worker) => {
+    window.addEventListener('pagehide', () => {
+        try {
+            worker.terminate();
+        } catch (_) {
+        }
+    });
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) window.location.reload();
+    });
+}""",
+)
+private external fun installWorkerLifecycle(worker: Worker)
+
 /** Records the worker's bundle-import progress/done/error messages. */
 @JsFun(
     """(worker) => {
@@ -122,11 +143,14 @@ class WebDatabase private constructor(
     }
 
     companion object {
-        fun create(snapshotUrl: String, snapshotVersion: Int): WebDatabase =
-            WebDatabase(
-                worker = createModuleWorker("sqlite-worker.mjs"),
+        fun create(snapshotUrl: String, snapshotVersion: Int): WebDatabase {
+            val worker = createModuleWorker("sqlite-worker.mjs")
+            installWorkerLifecycle(worker)
+            return WebDatabase(
+                worker = worker,
                 snapshotUrl = snapshotUrl,
                 snapshotVersion = snapshotVersion,
             )
+        }
     }
 }

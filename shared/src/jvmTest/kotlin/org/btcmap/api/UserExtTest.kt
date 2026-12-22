@@ -15,6 +15,8 @@ class UserExtTest {
             savedAreas = listOf(SavedItem(id = 2, name = "Downtown")),
             geofence = listOf(3L, 7L),
             displayName = "Nati",
+            osmId = 12345L,
+            osmUsername = "Mapper",
         )
 
         val dbUser = user.toDbUser()
@@ -32,5 +34,7 @@ class UserExtTest {
         )
         Assert.assertEquals(listOf(3L, 7L), dbUser.geofence)
         Assert.assertEquals("Nati", dbUser.displayName)
+        Assert.assertEquals(12345L, dbUser.osmId)
+        Assert.assertEquals("Mapper", dbUser.osmUsername)
     }
 }

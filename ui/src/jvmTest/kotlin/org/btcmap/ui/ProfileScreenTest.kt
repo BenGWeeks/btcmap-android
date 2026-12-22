@@ -168,6 +168,53 @@ class ProfileScreenTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun profileScreen_linksOpenStreetMapAccount() {
+        seedUser()
+        var linkStarted = false
+        runComposeUiTest {
+            setContent { TestProfile(onLinkOpenStreetMap = { linkStarted = true }) }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("alice").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithTag(PROFILE_LINK_OSM_TAG).performScrollTo().performClick()
+            waitUntil(timeoutMillis = 5_000) { linkStarted }
+        }
+        assertTrue(linkStarted)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun userProfile_showsLinkedOpenStreetMapAccount() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    UserProfileScreen(
+                        state = UserProfileUiState(
+                            username = "alice",
+                            password = "••••••••",
+                            labels = TEST_PROFILE_LABELS,
+                            osmId = 12345L,
+                            osmUsername = "Mapper",
+                        ),
+                        onEditUsername = {},
+                        onEditPassword = {},
+                        onOpenSavedPlaces = {},
+                        onOpenSavedAreas = {},
+                        onOpenUploadedImages = {},
+                        onOpenMyEvents = {},
+                        onOpenMyNotes = {},
+                        onOpenMyComments = {},
+                        onLogOut = {},
+                    )
+                }
+            }
+            onNodeWithText("OpenStreetMap").performScrollTo().assertExists()
+            onNodeWithText("Linked as Mapper").assertExists()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun userProfile_avatarClickOpensPicker() {
         var opened = false
         runComposeUiTest {
@@ -267,6 +314,7 @@ class ProfileScreenTest {
     private fun TestProfile(
         onLoggedOut: () -> Unit = {},
         pickAvatar: suspend () -> ByteArray? = { null },
+        onLinkOpenStreetMap: (() -> Unit)? = null,
     ) {
         var showUploadedImages by remember { mutableStateOf(false) }
         var showMyEvents by remember { mutableStateOf(false) }
@@ -302,6 +350,7 @@ class ProfileScreenTest {
                 showSavedAreas = showSavedAreas,
                 onShowSavedAreasChange = { showSavedAreas = it },
                 pickAvatar = pickAvatar,
+                onLinkOpenStreetMap = onLinkOpenStreetMap,
                 onLoggedOut = onLoggedOut,
             )
         }

@@ -24,6 +24,7 @@ import org.btcmap.databinding.AppRootFragmentBinding
 import org.btcmap.db
 import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.i18n.getLocalizedName
 import org.btcmap.platform.ioDispatcher
 import org.btcmap.settings.offlineStyleFamily
@@ -52,6 +53,8 @@ private const val ARG_EVENT_ENDS_AT = "app_event_ends_at"
 private const val ARG_EVENT_PLACE_OSM_ID = "app_event_place_osm_id"
 private const val ARG_EVENT_DESCRIPTION = "app_event_description"
 private const val ARG_EVENT_TYPE = "app_event_type"
+private const val ARG_EVENT_SUBMITTED_BY_ID = "app_event_submitted_by_id"
+private const val ARG_EVENT_SUBMITTED_BY_NAME = "app_event_submitted_by_name"
 private const val ARG_LAT = "app_lat"
 private const val ARG_LON = "app_lon"
 private const val ARG_NAME = "app_name"
@@ -256,6 +259,10 @@ private fun AppRoute.toArgs(): Bundle = Bundle().apply {
             putString(ARG_EVENT_PLACE_OSM_ID, event.placeOsmId)
             putString(ARG_EVENT_DESCRIPTION, event.description)
             putString(ARG_EVENT_TYPE, event.type)
+            event.submittedBy?.let {
+                putLong(ARG_EVENT_SUBMITTED_BY_ID, it.id)
+                putString(ARG_EVENT_SUBMITTED_BY_NAME, it.name)
+            }
         }
 
         is AppRoute.EditEvent -> {
@@ -269,6 +276,10 @@ private fun AppRoute.toArgs(): Bundle = Bundle().apply {
             putString(ARG_EVENT_PLACE_OSM_ID, event.placeOsmId)
             putString(ARG_EVENT_DESCRIPTION, event.description)
             putString(ARG_EVENT_TYPE, event.type)
+            event.submittedBy?.let {
+                putLong(ARG_EVENT_SUBMITTED_BY_ID, it.id)
+                putString(ARG_EVENT_SUBMITTED_BY_NAME, it.name)
+            }
         }
 
         is AppRoute.AddPlace -> {
@@ -332,6 +343,15 @@ private fun AppRoute.toArgs(): Bundle = Bundle().apply {
     }
 }
 
+/** The event owner packed into [Bundle], or null when omitted. */
+private fun Bundle?.eventAuthor(): EventAuthor? {
+    val name = this?.getString(ARG_EVENT_SUBMITTED_BY_NAME) ?: return null
+    return EventAuthor(
+        id = getLong(ARG_EVENT_SUBMITTED_BY_ID),
+        name = name,
+    )
+}
+
 /** Rebuilds the route [AppRootFragment] should open from its arguments. */
 private fun routeFromArgs(args: Bundle?): AppRoute = when (args?.getString(ARG_KEY)) {
     "infra-dashboard" -> AppRoute.InfraDashboard
@@ -358,6 +378,7 @@ private fun routeFromArgs(args: Bundle?): AppRoute = when (args?.getString(ARG_K
             placeOsmId = args.getString(ARG_EVENT_PLACE_OSM_ID),
             description = args.getString(ARG_EVENT_DESCRIPTION),
             type = args.getString(ARG_EVENT_TYPE).orEmpty().ifEmpty { DEFAULT_TYPE },
+            submittedBy = args.eventAuthor(),
         ),
     )
 
@@ -373,6 +394,7 @@ private fun routeFromArgs(args: Bundle?): AppRoute = when (args?.getString(ARG_K
             placeOsmId = args.getString(ARG_EVENT_PLACE_OSM_ID),
             description = args.getString(ARG_EVENT_DESCRIPTION),
             type = args.getString(ARG_EVENT_TYPE).orEmpty().ifEmpty { DEFAULT_TYPE },
+            submittedBy = args.eventAuthor(),
         ),
     )
 

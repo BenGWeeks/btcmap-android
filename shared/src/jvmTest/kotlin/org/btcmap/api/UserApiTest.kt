@@ -49,7 +49,9 @@ class UserApiTest : ApiTestBase() {
                 "roles": ["user"],
                 "saved_places": [{"id": 1, "name": "Bitcoin Cafe"}],
                 "saved_areas": [{"id": 2, "name": "Downtown"}],
-                "geofence": [3, 7]
+                "geofence": [3, 7],
+                "osm_id": 12345,
+                "osm_username": "Mapper"
             }
             """.trimIndent()
         )
@@ -65,6 +67,8 @@ class UserApiTest : ApiTestBase() {
         Assert.assertEquals("Bitcoin Cafe", user.savedPlaces.single().name)
         Assert.assertEquals(listOf(3L, 7L), user.geofence)
         Assert.assertEquals("Satoshi", user.displayName)
+        Assert.assertEquals(12345L, user.osmId)
+        Assert.assertEquals("Mapper", user.osmUsername)
     }
 
     @Test

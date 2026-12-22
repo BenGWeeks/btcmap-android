@@ -18,4 +18,5 @@ fun GetEventsItem.toEvent(): Event = eventOf(
     type = type,
     placeOsmId = placeOsmId,
     description = description,
+    submittedBy = submittedBy,
 )

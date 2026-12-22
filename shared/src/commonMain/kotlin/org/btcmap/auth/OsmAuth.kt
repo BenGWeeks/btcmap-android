@@ -32,7 +32,11 @@ sealed interface OsmAuthOutcome {
     ) : OsmAuthOutcome
 
     /** The flow failed; [error] is suitable for reporting to the user. */
-    data class Failed(val error: Throwable) : OsmAuthOutcome
+    data class Failed(
+        val error: Throwable,
+        /** Whether the failed flow was linking an OSM account rather than signing in. */
+        val wasLinking: Boolean = false,
+    ) : OsmAuthOutcome
 }
 
 /** A user-facing OAuth flow failure that is not an API error. */
@@ -97,19 +101,23 @@ object OsmAuth {
             ?.let { stored -> OsmAuthMode.entries.firstOrNull { it.name == stored } }
         clearPending(settings)
 
+        val wasLinking = mode == OsmAuthMode.Link
         if (error != null) {
             return OsmAuthOutcome.Failed(
                 OsmAuthException(errorDescription?.takeIf { it.isNotBlank() } ?: error),
+                wasLinking = wasLinking,
             )
         }
         if (expectedState.isNullOrBlank() || state.isNullOrBlank() || state != expectedState) {
             return OsmAuthOutcome.Failed(
                 OsmAuthException("OpenStreetMap login expired or was tampered with. Please try again."),
+                wasLinking = wasLinking,
             )
         }
         if (code.isNullOrBlank()) {
             return OsmAuthOutcome.Failed(
                 OsmAuthException("OpenStreetMap did not return an authorization code."),
+                wasLinking = wasLinking,
             )
         }
         if (mode == null) {
@@ -150,7 +158,7 @@ object OsmAuth {
                 )
             } catch (t: Throwable) {
                 t.rethrowIfCancellation()
-                OsmAuthOutcome.Failed(t)
+                OsmAuthOutcome.Failed(t, wasLinking = true)
             }
         }
     }

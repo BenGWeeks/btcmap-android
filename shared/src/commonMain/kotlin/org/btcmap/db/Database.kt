@@ -50,7 +50,7 @@ class Database(
          * project's history, so the stale file can be told apart from ours by
          * the pragma alone (see [initialize]).
          */
-        const val VERSION = 115
+        const val VERSION = 116
 
         /**
          * The first version this app is responsible for upgrading. Anything
@@ -721,6 +721,26 @@ class Database(
                         "ALTER TABLE ${org.btcmap.db.table.event.TABLE} " +
                             "ADD COLUMN ${org.btcmap.db.table.event.TYPE} TEXT NOT NULL " +
                             "DEFAULT '${org.btcmap.db.table.event.DEFAULT_TYPE}';"
+                    )
+                    conn.execSQL(
+                        "UPDATE ${org.btcmap.db.table.event.TABLE} " +
+                            "SET ${org.btcmap.db.table.event.UPDATED_AT} = " +
+                            "'2000-01-01T00:00:00Z';"
+                    )
+                }
+
+                115 -> {
+                    // Events cache their owner (`submitted_by`) now, so the
+                    // edit screen can show and reassign it. Add the columns
+                    // and rewind the delta cursor so the next sync fills them
+                    // for events cached before this version.
+                    conn.execSQL(
+                        "ALTER TABLE ${org.btcmap.db.table.event.TABLE} " +
+                            "ADD COLUMN ${org.btcmap.db.table.event.SUBMITTED_BY_ID} INTEGER;"
+                    )
+                    conn.execSQL(
+                        "ALTER TABLE ${org.btcmap.db.table.event.TABLE} " +
+                            "ADD COLUMN ${org.btcmap.db.table.event.SUBMITTED_BY_NAME} TEXT;"
                     )
                     conn.execSQL(
                         "UPDATE ${org.btcmap.db.table.event.TABLE} " +

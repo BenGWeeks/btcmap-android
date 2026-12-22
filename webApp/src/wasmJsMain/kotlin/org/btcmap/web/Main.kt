@@ -217,14 +217,22 @@ private fun WebApp() {
                     )
                     jsReplacePath("/")
                     when (outcome) {
-                        is OsmAuthOutcome.SignedIn, is OsmAuthOutcome.Linked -> {
+                        is OsmAuthOutcome.SignedIn -> {
                             pendingRoute = AppRoute.UserProfile
                         }
 
+                        is OsmAuthOutcome.Linked -> {
+                            pendingRoute = AppRoute.UserProfile
+                            message = Strings.current()["osm_account_linked"]
+                        }
+
                         is OsmAuthOutcome.Failed -> {
-                            message = outcome.error.userFacingMessage(
-                                Strings.current()["failed_to_sign_in"],
-                            )
+                            val fallback = if (outcome.wasLinking) {
+                                "failed_to_link_osm"
+                            } else {
+                                "failed_to_sign_in"
+                            }
+                            message = outcome.error.userFacingMessage(Strings.current()[fallback])
                         }
                     }
                 }

@@ -55,6 +55,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.launch
 import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.util.rethrowIfCancellation
 
 /** Test tag so a test can retry a failed load. */
@@ -141,6 +142,8 @@ data class MyEventUi(
     val placeOsmId: String? = null,
     /** The event's free-form category, defaulting to `other`. */
     val type: String = DEFAULT_TYPE,
+    /** The event's owner when the API attributes one. */
+    val submittedBy: EventAuthor? = null,
 )
 
 /**
@@ -160,6 +163,7 @@ fun MyEventUi.toEvent(): Event = Event(
     type = type,
     placeOsmId = placeOsmId,
     description = description.takeIf { it.isNotEmpty() },
+    submittedBy = submittedBy,
 )
 
 /** The my-events screen's strings, so it stays resource-free. */

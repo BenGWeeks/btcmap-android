@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Show the current event owner (`submitted_by`) while editing an event and let root users reassign or clear it through the API, with a user search picker and cached owner backfill
+
+- Remove the post-submit confirmation screen from the add and edit event flows: saving now returns directly to the previous screen, and editing or duplicating an event from My events lands back on My events instead of the profile home
+
+- Fix the web app showing "BTC Map is probably already open in another tab" after a full-page navigation such as an OpenStreetMap OAuth redirect or manually editing the URL: the page holding the SQLite worker could enter back/forward cache while the next page opened, keeping the OPFS pool locked; the worker is now terminated on `pagehide` (and the cached page reloads on restore), and pool initialization retries briefly for racing lock release without deleting the stored database on failed attempts
+
+- Let a signed-in account link an existing OpenStreetMap account from the profile screen: the account card shows "Link OpenStreetMap" while unlinked and starts the OAuth link flow, then shows the linked OSM display name; the cached user now carries `osm_id`/`osm_username`, the callback confirms the link with a message, and a failed link reports a link-specific error
+
 - Add the OpenStreetMap OAuth callback route at `https://app.btcmap.org/osm/callback`: Caddy serves the app shell for the callback, Android intercepts the same URL as an App Link backed by `/.well-known/assetlinks.json`, and the shared auth layer exchanges the code for a BTC Map session or links the OSM account; the sign-in dialog offers "Sign in with OpenStreetMap"
 
 - Translate the map context menu's "Copy coordinates" action into every bundled language

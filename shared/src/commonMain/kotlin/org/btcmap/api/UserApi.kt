@@ -24,6 +24,10 @@ data class User(
     val geofence: List<Long> = emptyList(),
     /** Optional public display name; null falls back to [name]. */
     val displayName: String? = null,
+    /** Numeric OpenStreetMap user id linked to the account, or null. */
+    val osmId: Long? = null,
+    /** OpenStreetMap display name cached at link/login time, or null. */
+    val osmUsername: String? = null,
 )
 
 /** A user's public display record, for labelling public comments. */
@@ -324,6 +328,8 @@ private fun JsonObject.toUser(): User {
         savedAreas = arrayOrNull("saved_areas")?.map { it.jsonObject.toSavedItem() } ?: emptyList(),
         geofence = arrayOrNull("geofence")?.map { it.jsonPrimitive.long } ?: emptyList(),
         displayName = stringOrNull("display_name"),
+        osmId = longOrNull("osm_id"),
+        osmUsername = stringOrNull("osm_username"),
     )
 }
 

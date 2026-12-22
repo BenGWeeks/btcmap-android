@@ -6,9 +6,16 @@ import kotlin.time.Instant
 import org.btcmap.db.getHttpUrlOrNull
 import org.btcmap.db.getInstant
 import org.btcmap.db.getInstantOrNull
+import org.btcmap.db.getLongOrNull
 import org.btcmap.db.getTextOrNull
 
 typealias Event = FullProjection
+
+/** The user an event is attributed to, as the API nests it under `submitted_by`. */
+data class EventAuthor(
+    val id: Long,
+    val name: String,
+)
 
 data class FullProjection(
     val id: Long,
@@ -29,9 +36,11 @@ data class FullProjection(
     // delta cursor, and an epoch value simply means "sync from the beginning".
     val updatedAt: Instant = Instant.fromEpochSeconds(0),
     val deletedAt: Instant? = null,
+    // The event owner when the API attributes one; null for legacy/RPC events.
+    val submittedBy: EventAuthor? = null,
 ) {
     companion object {
-        const val COLUMNS = "$ID, $LAT, $LON, $NAME, $WEBSITE, $TYPE, $DESCRIPTION, $STARTS_AT, $ENDS_AT, $PLACE_OSM_ID, $UPDATED_AT, $DELETED_AT"
+        const val COLUMNS = "$ID, $LAT, $LON, $NAME, $WEBSITE, $TYPE, $DESCRIPTION, $STARTS_AT, $ENDS_AT, $PLACE_OSM_ID, $UPDATED_AT, $DELETED_AT, $SUBMITTED_BY_ID, $SUBMITTED_BY_NAME"
 
         fun fromStatement(stmt: SQLiteStatement): FullProjection {
             return FullProjection(
@@ -47,6 +56,9 @@ data class FullProjection(
                 placeOsmId = stmt.getTextOrNull(9),
                 updatedAt = stmt.getInstant(10),
                 deletedAt = stmt.getInstantOrNull(11),
+                submittedBy = stmt.getLongOrNull(12)?.let { id ->
+                    stmt.getTextOrNull(13)?.let { name -> EventAuthor(id, name) }
+                },
             )
         }
     }

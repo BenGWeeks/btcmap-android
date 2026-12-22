@@ -28,12 +28,14 @@ import org.btcmap.api.deleteEvent
 import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.editEvent
 import org.btcmap.api.getDashboard
+import org.btcmap.api.getEvent
 import org.btcmap.api.createNote
 import org.btcmap.api.getPendingEvents
 import org.btcmap.api.getRecentPlaceImages
 import org.btcmap.api.restoreComment
 import org.btcmap.api.searchComments
 import org.btcmap.api.placeImageUrl
+import org.btcmap.api.preferredName
 import org.btcmap.api.preferredPublicUserName
 import org.btcmap.api.revokeEvent
 import org.btcmap.api.searchUsers
@@ -47,6 +49,7 @@ import org.btcmap.api.toEvent
 import org.btcmap.api.verifyArea
 import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.db.table.place.toMarker
 import org.btcmap.auth.OsmAuth
 import org.btcmap.event.withoutEventWebsitePlaceholder
@@ -64,6 +67,7 @@ import org.btcmap.settings.mapZoom
 import org.btcmap.settings.mapStyle
 import org.btcmap.sync.SyncEvent
 import org.btcmap.sync.SyncState
+import org.btcmap.util.rethrowIfCancellation
 import org.btcmap.ui.map.AreaPreviewMap
 import org.btcmap.ui.map.CommentMapPoint
 import org.btcmap.ui.map.CommentsMap
@@ -151,6 +155,10 @@ fun AppRoot(
         // sheet rather than dropping the selection. Saved across configuration
         // changes but not persisted, so a fresh app start begins with none.
         var selectedPlaceId by rememberSaveable { mutableStateOf<Long?>(null) }
+        // Hoisted above the route switch so returning from an event edit or
+        // duplicate lands back on My events instead of resetting to the profile
+        // home screen.
+        var profileShowsMyEvents by rememberSaveable { mutableStateOf(false) }
         val back = {
             // At the start route there is nothing left on the stack to pop, so
             // the host closes the screen instead.
@@ -173,6 +181,7 @@ fun AppRoot(
             showAuth = false
             nav.reset(AppRoute.Map)
             selectedPlaceId = null
+            profileShowsMyEvents = false
             if (requested != AppRoute.Map) nav.push(requested)
             onPendingRouteConsumed()
         }
@@ -407,47 +416,81 @@ fun AppRoot(
                 initialOsmId = route.placeOsmId,
             )
 
-            is AppRoute.EditEvent -> AddEventScreen(
-                lat = route.event.lat,
-                lon = route.event.lon,
-                styleUrl = mapStyle.url,
-                styleJson = mapStyle.json,
-                labels = labels.editEvent,
-                iconFont = services.iconFont,
-                palette = markerPalette(services.settings),
-                osmSearch = services.nominatimSearch?.toOsmPlaceSearch(),
-                submit = { draft ->
-                    services.api.editEvent(
-                        id = route.event.id,
-                        lat = draft.lat,
-                        lon = draft.lon,
-                        name = draft.name,
-                        website = draft.website,
-                        startsAt = draft.startsAt.toDeviceApiTimestamp(),
-                        endsAt = draft.endsAt?.toDeviceApiTimestamp(),
-                        placeOsmId = draft.placeOsmId,
-                        description = draft.description,
-                        type = draft.type,
-                    )
-                },
-                onBack = {
-                    if (route.fromDetails) {
-                        // The form says "Back to the map": drop it and the event
-                        // screen under it, whose copy of the event is stale now.
-                        nav.pop()
-                        nav.pop()
-                    } else {
-                        back()
+            is AppRoute.EditEvent -> {
+                val isRoot = rememberIsRoot(services.db)
+                var owner by remember(route.event.id) { mutableStateOf(route.event.submittedBy) }
+                // Roots get the owner from the server too, so an attribution
+                // changed after the local cache was synced is still current.
+                LaunchedEffect(route.event.id, isRoot) {
+                    if (!isRoot) return@LaunchedEffect
+                    try {
+                        owner = services.api.getEvent(route.event.id, status = "all").submittedBy
+                    } catch (t: Throwable) {
+                        t.rethrowIfCancellation()
                     }
-                },
-                initialName = route.event.name,
-                initialWebsite = route.event.website?.toString().orEmpty(),
-                initialStartsAt = route.event.startsAt.toDeviceLocalDateTime(),
-                initialEndsAt = route.event.endsAt?.toDeviceLocalDateTime(),
-                initialDescription = route.event.description.orEmpty(),
-                initialType = route.event.type,
-                initialOsmId = route.event.placeOsmId.orEmpty(),
-            )
+                }
+                AddEventScreen(
+                    lat = route.event.lat,
+                    lon = route.event.lon,
+                    styleUrl = mapStyle.url,
+                    styleJson = mapStyle.json,
+                    labels = labels.editEvent,
+                    iconFont = services.iconFont,
+                    palette = markerPalette(services.settings),
+                    osmSearch = services.nominatimSearch?.toOsmPlaceSearch(),
+                    initialSubmittedBy = owner,
+                    canReassignOwner = isRoot,
+                    searchUsers = if (isRoot) {
+                        { query ->
+                            withContext(ioDispatcher) {
+                                services.api.searchUsers(query).map { user ->
+                                    EventAuthor(user.id, user.preferredName)
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    submit = { draft ->
+                        val changes = draft.changedFieldsFrom(route.event)
+                        services.api.editEvent(
+                            id = route.event.id,
+                            lat = changes.lat,
+                            lon = changes.lon,
+                            name = changes.name,
+                            website = changes.website,
+                            startsAt = changes.startsAt,
+                            endsAt = changes.endsAt,
+                            placeOsmId = changes.placeOsmId,
+                            description = changes.description,
+                            type = changes.type,
+                            submittedBy = changes.submittedBy,
+                            clearSubmittedBy = changes.submittedByChanged &&
+                                changes.submittedBy == null,
+                            updateEndsAt = changes.endsAtChanged,
+                            updatePlaceOsmId = changes.placeOsmIdChanged,
+                            updateDescription = changes.descriptionChanged,
+                        )
+                    },
+                    onBack = {
+                        if (route.fromDetails) {
+                            // The form says "Back to the map": drop it and the event
+                            // screen under it, whose copy of the event is stale now.
+                            nav.pop()
+                            nav.pop()
+                        } else {
+                            back()
+                        }
+                    },
+                    initialName = route.event.name,
+                    initialWebsite = route.event.website?.toString().orEmpty(),
+                    initialStartsAt = route.event.startsAt.toDeviceLocalDateTime(),
+                    initialEndsAt = route.event.endsAt?.toDeviceLocalDateTime(),
+                    initialDescription = route.event.description.orEmpty(),
+                    initialType = route.event.type,
+                    initialOsmId = route.event.placeOsmId.orEmpty(),
+                )
+            }
 
             is AppRoute.Report -> ScreenPage(
                 title = route.placeName,
@@ -555,6 +598,7 @@ fun AppRoot(
                     api = services.api,
                     onOpenAccount = {
                         if (services.settings.authorized) {
+                            profileShowsMyEvents = false
                             nav.push(AppRoute.UserProfile)
                         } else {
                             showAuth = true
@@ -619,7 +663,12 @@ fun AppRoot(
                 services = services,
                 platform = platform,
                 labels = labels,
-                onBack = back,
+                onBack = {
+                    profileShowsMyEvents = false
+                    back()
+                },
+                showMyEvents = profileShowsMyEvents,
+                onShowMyEventsChange = { profileShowsMyEvents = it },
                 onDuplicateEvent = { event ->
                     nav.push(
                         AppRoute.AddEvent(
@@ -644,6 +693,7 @@ fun AppRoot(
                     // Focusing a note supersedes any place selection, so the
                     // remembered sheet does not reopen over the note's banner.
                     selectedPlaceId = null
+                    profileShowsMyEvents = false
                     mapFocus = note.lat to note.lon
                     nav.reset(AppRoute.Map)
                 },
@@ -820,17 +870,19 @@ private fun UserProfileRoute(
     platform: AppPlatform,
     labels: AppLabels,
     onBack: () -> Unit,
+    showMyEvents: Boolean,
+    onShowMyEventsChange: (Boolean) -> Unit,
     onDuplicateEvent: (MyEventUi) -> Unit,
     onEditEvent: (MyEventUi) -> Unit,
     onOpenNoteOnMap: (MyNoteUi) -> Unit,
 ) {
     var showUploadedImages by remember { mutableStateOf(false) }
-    var showMyEvents by remember { mutableStateOf(false) }
     var showMyNotes by remember { mutableStateOf(false) }
     var showMyComments by remember { mutableStateOf(false) }
     var showSavedPlaces by remember { mutableStateOf(false) }
     var showSavedAreas by remember { mutableStateOf(false) }
     val mapStyle = services.rememberMapStyle()
+    val scope = rememberCoroutineScope()
 
     ScreenPage(
         title = when {
@@ -845,7 +897,7 @@ private fun UserProfileRoute(
         onBack = {
             when {
                 showUploadedImages -> showUploadedImages = false
-                showMyEvents -> showMyEvents = false
+                showMyEvents -> onShowMyEventsChange(false)
                 showMyNotes -> showMyNotes = false
                 showMyComments -> showMyComments = false
                 showSavedPlaces -> showSavedPlaces = false
@@ -872,7 +924,7 @@ private fun UserProfileRoute(
             showUploadedImages = showUploadedImages,
             onShowUploadedImagesChange = { showUploadedImages = it },
             showMyEvents = showMyEvents,
-            onShowMyEventsChange = { showMyEvents = it },
+            onShowMyEventsChange = onShowMyEventsChange,
             showMyNotes = showMyNotes,
             onShowMyNotesChange = { showMyNotes = it },
             showMyComments = showMyComments,
@@ -885,6 +937,16 @@ private fun UserProfileRoute(
             onEditEvent = onEditEvent,
             onOpenNoteOnMap = onOpenNoteOnMap,
             pickAvatar = platform::pickAvatar,
+            onLinkOpenStreetMap = {
+                scope.launch {
+                    try {
+                        val url = OsmAuth.beginLink(services.api, services.settings)
+                        platform.openAuthUrl(url)
+                    } catch (t: Throwable) {
+                        platform.showError(t)
+                    }
+                }
+            },
             onLoggedOut = onBack,
         )
     }

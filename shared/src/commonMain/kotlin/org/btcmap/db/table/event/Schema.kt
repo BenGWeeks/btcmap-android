@@ -21,6 +21,8 @@ const val ENDS_AT = "ends_at"
 const val PLACE_OSM_ID = "place_osm_id"
 const val UPDATED_AT = "updated_at"
 const val DELETED_AT = "deleted_at"
+const val SUBMITTED_BY_ID = "submitted_by_id"
+const val SUBMITTED_BY_NAME = "submitted_by_name"
 
 const val CREATE = """
     CREATE TABLE $TABLE (
@@ -35,7 +37,9 @@ const val CREATE = """
         $ENDS_AT TEXT,
         $PLACE_OSM_ID TEXT,
         $UPDATED_AT TEXT NOT NULL,
-        $DELETED_AT TEXT
+        $DELETED_AT TEXT,
+        $SUBMITTED_BY_ID INTEGER,
+        $SUBMITTED_BY_NAME TEXT
     );
  """
 

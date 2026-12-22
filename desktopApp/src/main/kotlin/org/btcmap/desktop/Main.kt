@@ -68,6 +68,7 @@ import org.btcmap.account.AccountSession
 import org.btcmap.account.canManageArea
 import org.btcmap.account.canManageEvents
 import org.btcmap.account.isAdmin
+import org.btcmap.account.isRoot
 import org.btcmap.api.ActivityFeedItem
 import org.btcmap.api.AreaActivityItem
 import org.btcmap.api.getActivity
@@ -77,6 +78,7 @@ import org.btcmap.api.revokeEvent
 import org.btcmap.api.deleteComment
 import org.btcmap.api.deleteEvent
 import org.btcmap.api.editEvent
+import org.btcmap.api.getEvent
 import org.btcmap.api.setEventStatus
 import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deletePlaceImage
@@ -153,6 +155,7 @@ import org.btcmap.ui.PlaceAction
 import org.btcmap.ui.PLACE_PHOTO_FULL_SIZE
 import org.btcmap.ui.PLACE_PHOTO_THUMBNAIL_SIZE
 import org.btcmap.ui.PendingEventUi
+import org.btcmap.ui.changedFieldsFrom
 import org.btcmap.ui.PlaceDetails
 import org.btcmap.ui.PlacePhoto
 import org.btcmap.ui.toPlacePhoto
@@ -298,6 +301,7 @@ import org.btcmap.area.shouldShowWebsite
 import org.btcmap.area.websiteDisplayText
 import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.db.table.user.preferredName
 import org.btcmap.event.withoutEventWebsitePlaceholder
 import org.btcmap.db.table.place.Place
@@ -610,6 +614,11 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
 
                     var isAdmin by remember { mutableStateOf(false) }
                     var canManageEvents by remember { mutableStateOf(false) }
+                    var isRoot by remember { mutableStateOf(false) }
+                    // Hoisted above the route switch so returning from an event
+                    // edit or duplicate lands back on My events rather than the
+                    // profile home screen.
+                    var profileShowsMyEvents by remember { mutableStateOf(false) }
                     var pendingEventCount by remember { mutableStateOf(0) }
                     // Bumped by a sync that reports the events (or the profile)
                     // changed, so the pending-event count below is refetched
@@ -628,10 +637,11 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                     // step re-reads the profile), so a sign-in, a sign-out or a
                     // promotion made elsewhere is reflected.
                     LaunchedEffect(route, userVersion, syncState) {
-                        if (route == Route.Map) {
+                        if (route == Route.Map || route == Route.EditEvent) {
                             val user = withContext(ioDispatcher) { db.user.select() }
                             isAdmin = user?.isAdmin() == true
                             canManageEvents = user?.canManageEvents() == true
+                            isRoot = user?.isRoot() == true
                         }
                     }
 
@@ -768,15 +778,30 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             searchActions = SearchActions(onSettings = { nav.push(Route.Settings) }),
                             onAddPlace = { lat, lon ->
                                 addPlace = AddPlacePrefill(lat = lat, lon = lon)
-                                nav.push(if (settings.authorized) Route.AddPlace else Route.Account)
+                                if (settings.authorized) {
+                                    nav.push(Route.AddPlace)
+                                } else {
+                                    profileShowsMyEvents = false
+                                    nav.push(Route.Account)
+                                }
                             },
                             onAddEvent = { lat, lon ->
                                 addEvent = AddEventPrefill(lat = lat, lon = lon)
-                                nav.push(if (settings.authorized) Route.AddEvent else Route.Account)
+                                if (settings.authorized) {
+                                    nav.push(Route.AddEvent)
+                                } else {
+                                    profileShowsMyEvents = false
+                                    nav.push(Route.Account)
+                                }
                             },
                             onAddNote = { lat, lon ->
                                 addNote = AddNotePrefill(lat = lat, lon = lon)
-                                nav.push(if (settings.authorized) Route.AddNote else Route.Account)
+                                if (settings.authorized) {
+                                    nav.push(Route.AddNote)
+                                } else {
+                                    profileShowsMyEvents = false
+                                    nav.push(Route.Account)
+                                }
                             },
                             onAddPlaceFromPoi = { poi ->
                                 addPlace = AddPlacePrefill(
@@ -785,11 +810,21 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     name = poi.name,
                                     category = poi.categoryToken().orEmpty(),
                                 )
-                                nav.push(if (settings.authorized) Route.AddPlace else Route.Account)
+                                if (settings.authorized) {
+                                    nav.push(Route.AddPlace)
+                                } else {
+                                    profileShowsMyEvents = false
+                                    nav.push(Route.Account)
+                                }
                             },
                             onAddNoteFromPoi = { poi ->
                                 addNote = AddNotePrefill(lat = poi.lat, lon = poi.lon, text = poi.name)
-                                nav.push(if (settings.authorized) Route.AddNote else Route.Account)
+                                if (settings.authorized) {
+                                    nav.push(Route.AddNote)
+                                } else {
+                                    profileShowsMyEvents = false
+                                    nav.push(Route.Account)
+                                }
                             },
                             onOpenUrl = { openUrl(it) },
                             addLocationLabels = ADD_LOCATION_LABELS,
@@ -854,6 +889,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             }
                                             nav.push(Route.Report)
                                         } else {
+                                            profileShowsMyEvents = false
                                             nav.push(Route.Account)
                                         }
                                     }
@@ -868,6 +904,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             }
                                         } else {
                                             selectedPlaceId = null
+                                            profileShowsMyEvents = false
                                             nav.push(Route.Account)
                                         }
                                     }
@@ -893,6 +930,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     PlaceAction.AddPhoto -> {
                                         if (!settings.authorized) {
                                             selectedPlaceId = null
+                                            profileShowsMyEvents = false
                                             nav.push(Route.Account)
                                         } else {
                                             // Mark busy before launching so the
@@ -1146,6 +1184,17 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                         )
 
                         Route.EditEvent -> editEvent?.let { event ->
+                            var owner by remember(event.id) { mutableStateOf(event.submittedBy) }
+                            // Roots get the owner from the server too, so an
+                            // attribution changed after the cache sync is current.
+                            LaunchedEffect(event.id, isRoot) {
+                                if (!isRoot) return@LaunchedEffect
+                                try {
+                                    owner = api.getEvent(event.id, status = "all").submittedBy
+                                } catch (t: Throwable) {
+                                    t.rethrowIfCancellation()
+                                }
+                            }
                             AddEventScreen(
                                 lat = event.lat,
                                 lon = event.lon,
@@ -1155,6 +1204,19 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 iconFont = iconFont,
                                 palette = markerPalette(settings),
                                 osmSearch = nominatimSearch.toOsmPlaceSearch(),
+                                initialSubmittedBy = owner,
+                                canReassignOwner = isRoot,
+                                searchUsers = if (isRoot) {
+                                    { query ->
+                                        withContext(ioDispatcher) {
+                                            api.searchUsers(query).map { user ->
+                                                EventAuthor(user.id, user.preferredName)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
                                 initialName = event.name,
                                 initialWebsite = event.website?.toString().orEmpty(),
                                 initialStartsAt = event.startsAt.toDeviceLocalDateTime(),
@@ -1163,17 +1225,24 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 initialType = event.type,
                                 initialOsmId = event.placeOsmId.orEmpty(),
                                 submit = { draft ->
+                                    val changes = draft.changedFieldsFrom(event)
                                     api.editEvent(
                                         id = event.id,
-                                        lat = draft.lat,
-                                        lon = draft.lon,
-                                        name = draft.name,
-                                        website = draft.website,
-                                        startsAt = draft.startsAt.toDeviceApiTimestamp(),
-                                        endsAt = draft.endsAt?.toDeviceApiTimestamp(),
-                                        placeOsmId = draft.placeOsmId,
-                                        description = draft.description,
-                                        type = draft.type,
+                                        lat = changes.lat,
+                                        lon = changes.lon,
+                                        name = changes.name,
+                                        website = changes.website,
+                                        startsAt = changes.startsAt,
+                                        endsAt = changes.endsAt,
+                                        placeOsmId = changes.placeOsmId,
+                                        description = changes.description,
+                                        type = changes.type,
+                                        submittedBy = changes.submittedBy,
+                                        clearSubmittedBy = changes.submittedByChanged &&
+                                            changes.submittedBy == null,
+                                        updateEndsAt = changes.endsAtChanged,
+                                        updatePlaceOsmId = changes.placeOsmIdChanged,
+                                        updateDescription = changes.descriptionChanged,
                                     )
                                 },
                                 onBack = {
@@ -1340,7 +1409,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                         }
                                     }
                                 },
-                                onOpenAccount = { nav.push(Route.Account) },
+                                onOpenAccount = {
+                                    profileShowsMyEvents = false
+                                    nav.push(Route.Account)
+                                },
                                 onOpenColors = { nav.push(Route.Colors) },
                                 onOpenDbStats = { nav.push(Route.DbStats) },
                                 onOpenManageUsers = { nav.push(Route.ManageUsers) },
@@ -1647,7 +1719,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             // profile, so the screen's back arrow returns to the
                             // profile page before leaving the account screen.
                             var showUploadedImages by remember { mutableStateOf(false) }
-                            var showMyEvents by remember { mutableStateOf(false) }
+                            val showMyEvents = profileShowsMyEvents
                             var showMyNotes by remember { mutableStateOf(false) }
                             var showMyComments by remember { mutableStateOf(false) }
                             var showSavedPlaces by remember { mutableStateOf(false) }
@@ -1665,12 +1737,15 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 onBack = {
                                     when {
                                         showUploadedImages -> showUploadedImages = false
-                                        showMyEvents -> showMyEvents = false
+                                        showMyEvents -> profileShowsMyEvents = false
                                         showMyNotes -> showMyNotes = false
                                         showMyComments -> showMyComments = false
                                         showSavedPlaces -> showSavedPlaces = false
                                         showSavedAreas -> showSavedAreas = false
-                                        else -> nav.pop()
+                                        else -> {
+                                            profileShowsMyEvents = false
+                                            nav.pop()
+                                        }
                                     }
                                 },
                             ) {
@@ -1700,7 +1775,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                                 showUploadedImages = it
                                             },
                                             showMyEvents = showMyEvents,
-                                            onShowMyEventsChange = { showMyEvents = it },
+                                            onShowMyEventsChange = { profileShowsMyEvents = it },
                                             showMyNotes = showMyNotes,
                                             onShowMyNotesChange = { showMyNotes = it },
                                             showMyComments = showMyComments,
@@ -1729,13 +1804,14 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                                 nav.push(Route.EditEvent)
                                             },
                                             onOpenNoteOnMap = { note ->
+                                                profileShowsMyEvents = false
                                                 mapFocus = note.lat to note.lon
                                                 nav.reset(Route.Map)
                                             },
                                             pickAvatar = avatarPhotoPicker(window),
                                             onLoggedOut = {
                                                 showUploadedImages = false
-                                                showMyEvents = false
+                                                profileShowsMyEvents = false
                                                 showMyNotes = false
                                                 showMyComments = false
                                                 showSavedPlaces = false
@@ -1805,7 +1881,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 areaName = claimAreaName,
                                 signedInName = signedInName,
                                 labels = LABELS.areaClaim,
-                                onSignIn = { nav.push(Route.Account) },
+                                onSignIn = {
+                                    profileShowsMyEvents = false
+                                    nav.push(Route.Account)
+                                },
                                 onMatrix = { openUrl(AREA_CLAIM_CONTACT_URL) },
                                 onTwitter = { openUrl(AREA_CLAIM_TWITTER_URL) },
                                 onEmail = { openUrl("mailto:$AREA_CLAIM_EMAIL_ADDRESS") },
@@ -1859,7 +1938,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     iconFont = iconFont,
                                     pickPhotos = placePhotoPicker(window),
                                     onBack = { nav.pop() },
-                                    onShowAuth = { nav.push(Route.Account) },
+                                    onShowAuth = {
+                                        profileShowsMyEvents = false
+                                        nav.push(Route.Account)
+                                    },
                                     onVerify = { place ->
                                         reportPlace = place.id to place.name.orEmpty()
                                         reportType = "verified"
@@ -2909,10 +2991,8 @@ private fun renderScreen(spec: String) {
 
                     "addevent" -> AddEventForm(
                         busy = false,
-                        submitted = false,
                         labels = ADD_EVENT_LABELS,
                         onSubmit = { _, _, _, _, _, _, _ -> },
-                        onBack = {},
                     )
 
                     "addnote" -> AddNoteForm(

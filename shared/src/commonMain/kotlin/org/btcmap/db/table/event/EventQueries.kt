@@ -4,6 +4,7 @@ import androidx.sqlite.SQLiteConnection
 import org.btcmap.db.bindHttpUrlOrNull
 import org.btcmap.db.bindInstant
 import org.btcmap.db.bindInstantOrNull
+import org.btcmap.db.bindLongOrNull
 import org.btcmap.db.bindTextOrNull
 import org.btcmap.db.escapeLikePattern
 import org.btcmap.db.getInstantOrNull
@@ -12,7 +13,7 @@ import kotlin.time.Instant
 
 private const val INSERT_COLUMNS =
     "$ID, $LAT, $LON, $NAME, $WEBSITE, $TYPE, $DESCRIPTION, $STARTS_AT, $ENDS_AT, " +
-        "$PLACE_OSM_ID, $UPDATED_AT, $DELETED_AT"
+        "$PLACE_OSM_ID, $UPDATED_AT, $DELETED_AT, $SUBMITTED_BY_ID, $SUBMITTED_BY_NAME"
 
 private const val INSERT_PREFIX = "INSERT OR REPLACE INTO $TABLE ($INSERT_COLUMNS)"
 
@@ -24,7 +25,7 @@ class EventQueries(private val conn: SQLiteConnection) {
         // the whole sync transaction with a primary-key conflict.
         conn.insertRows(
             prefix = INSERT_PREFIX,
-            columnCount = 12,
+            columnCount = 14,
             rows = rows,
         ) { stmt, offset, row ->
             stmt.bindLong(offset + 1, row.id)
@@ -39,6 +40,8 @@ class EventQueries(private val conn: SQLiteConnection) {
             stmt.bindTextOrNull(offset + 10, row.placeOsmId)
             stmt.bindInstant(offset + 11, row.updatedAt)
             stmt.bindInstantOrNull(offset + 12, row.deletedAt)
+            stmt.bindLongOrNull(offset + 13, row.submittedBy?.id)
+            stmt.bindTextOrNull(offset + 14, row.submittedBy?.name)
         }
     }
 

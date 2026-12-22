@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import org.btcmap.db.table.event.DEFAULT_TYPE
+import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.json.parseJson
 import org.btcmap.util.toInstant
 import org.btcmap.util.toJsonArray
@@ -36,6 +37,8 @@ data class GetEventsItem(
     val endsAt: Instant?,
     /** The linked OpenStreetMap place in `<type>/<id>` form, when set. */
     val placeOsmId: String?,
+    /** The event's owner when the API attributes one; omitted for legacy/RPC events. */
+    val submittedBy: EventAuthor? = null,
 )
 
 /**
@@ -56,6 +59,7 @@ data class GetEventsDeltaItem(
     val placeOsmId: String?,
     val updatedAt: String,
     val deletedAt: String?,
+    val submittedBy: EventAuthor? = null,
 )
 
 /** The result of [submitEvent]: the id and review state of the new event. */
@@ -90,6 +94,7 @@ data class EventWithStatus(
     val placeOsmId: String?,
     val startsAtLocal: String,
     val endsAtLocal: String?,
+    val submittedBy: EventAuthor? = null,
 )
 
 suspend fun Api.getEvents(updatedSince: Instant, limit: Long): List<GetEventsDeltaItem> {
@@ -105,8 +110,10 @@ suspend fun Api.getEvents(updatedSince: Instant, limit: Long): List<GetEventsDel
     return call(HttpMethod.Get, url) { it.toGetEventsDeltaItems() }
 }
 
-suspend fun Api.getEvent(id: Long): GetEventsItem {
-    val url = buildUrl("v4", "events", "$id")
+suspend fun Api.getEvent(id: Long, status: String? = null): GetEventsItem {
+    val url = buildUrl("v4", "events", "$id") {
+        status?.let { parameters.append("status", it) }
+    }
 
     return call(HttpMethod.Get, url) { body ->
         body.toJsonObject().toGetEventsItem()
@@ -263,54 +270,66 @@ suspend fun Api.submitEvent(
  * admin or root role, and the event's resulting location must fall inside the
  * caller's geofence when one is set. Soft-deleted events are refused as `404`.
  *
+ * Every field is optional on the wire and only the supplied changes are sent:
+ * pass null for a scalar field to leave it untouched. [endsAt], [placeOsmId]
+ * and [description] are sent when non-null; pass [updateEndsAt],
+ * [updatePlaceOsmId] or [updateDescription] as true with a null value to clear
+ * that field explicitly.
+ *
  * [startsAt] and [endsAt] are absolute RFC 3339 timestamps, offsets included.
- * The edit form shows the event's time in the device's zone and lets the user
- * adjust it there, so the caller resolves the picked wall-clock time back in
- * that same zone: an untouched time keeps its instant instead of being
- * re-interpreted as local to the event's coordinates. A null [endsAt] clears
- * the end time; `starts_at` always has a value.
- *
- * [placeOsmId] sets the optional OpenStreetMap place link in `<type>/<id>` form;
- * a null clears it, so callers must seed it from the event's current value when
- * the field is untouched.
- *
- * [description] likewise sets the free-form description and a null clears it, so
- * the caller must seed it from the event's current value too; a client that
- * drops the field would erase a description it never showed.
  *
  * [type] sets the free-form event category; a null omits the field so the
  * existing value is kept, while a blank value falls back to `other` on the
  * server (which is how an edit clears a custom category).
+ *
+ * [submittedBy] reassigns the event owner and is root-only; a null omits the
+ * field, keeping the current owner. Set [clearSubmittedBy] to send an explicit
+ * null and clear attribution, also root-only.
  */
 suspend fun Api.editEvent(
     id: Long,
-    lat: Double,
-    lon: Double,
-    name: String,
-    website: String,
-    startsAt: String,
-    endsAt: String?,
+    lat: Double? = null,
+    lon: Double? = null,
+    name: String? = null,
+    website: String? = null,
+    startsAt: String? = null,
+    endsAt: String? = null,
     placeOsmId: String? = null,
     description: String? = null,
     type: String? = null,
+    submittedBy: Long? = null,
+    clearSubmittedBy: Boolean = false,
+    updateEndsAt: Boolean = false,
+    updatePlaceOsmId: Boolean = false,
+    updateDescription: Boolean = false,
 ) {
     val url = buildUrl("v4", "events", "$id")
 
     val req = buildJsonObject {
-        put("lat", lat)
-        put("lon", lon)
-        put("name", name)
-        put("website", website)
-        put("starts_at", startsAt)
-        // An explicit null clears a previously set end time.
-        put("ends_at", endsAt?.let(::JsonPrimitive) ?: JsonNull)
-        // An explicit null clears a previously set place link.
-        put("place_osm_id", placeOsmId?.let(::JsonPrimitive) ?: JsonNull)
-        // An explicit null clears a previously set description.
-        put("description", description?.let(::JsonPrimitive) ?: JsonNull)
+        lat?.let { put("lat", it) }
+        lon?.let { put("lon", it) }
+        name?.let { put("name", it) }
+        website?.let { put("website", it) }
+        startsAt?.let { put("starts_at", it) }
+        // A non-null value updates the field; an explicit null only clears it
+        // when the caller asks for it, so an untouched nullable field stays out
+        // of a sparse PATCH.
+        if (endsAt != null) put("ends_at", endsAt)
+        else if (updateEndsAt) put("ends_at", JsonNull)
+        if (placeOsmId != null) put("place_osm_id", placeOsmId)
+        else if (updatePlaceOsmId) put("place_osm_id", JsonNull)
+        if (description != null) put("description", description)
+        else if (updateDescription) put("description", JsonNull)
         // Omitted when null keeps the current type; a blank string falls back
         // to `other`, which is how clearing the field resets a custom one.
         type?.let { put("type", it) }
+        // Root-only: a non-null id reassigns the owner; an explicit null clears
+        // attribution. Omitted for every other role, which the server rejects
+        // if the field is supplied.
+        when {
+            submittedBy != null -> put("submitted_by", submittedBy)
+            clearSubmittedBy -> put("submitted_by", JsonNull)
+        }
     }
 
     call(HttpMethod.Patch, url, body = req) { }
@@ -328,6 +347,15 @@ internal fun JsonObject.toGetEventsItem(): GetEventsItem {
         startsAt = string("starts_at").toApiInstant("starts_at"),
         endsAt = stringOrNull("ends_at")?.toApiInstant("ends_at"),
         placeOsmId = nonBlankStringOrNull("place_osm_id"),
+        submittedBy = eventAuthorOrNull(),
+    )
+}
+
+private fun JsonObject.eventAuthorOrNull(): EventAuthor? {
+    val author = objectOrNull("submitted_by") ?: return null
+    return EventAuthor(
+        id = author.long("id"),
+        name = author.string("name"),
     )
 }
 
@@ -347,6 +375,7 @@ private fun JsonObject.toEventWithStatus(): EventWithStatus {
         placeOsmId = item.placeOsmId,
         startsAtLocal = string("starts_at").toFloatingLocalTime(),
         endsAtLocal = stringOrNull("ends_at")?.toFloatingLocalTime(),
+        submittedBy = item.submittedBy,
     )
 }
 
@@ -377,6 +406,7 @@ internal fun JsonObject.toGetEventsDeltaItem(): GetEventsDeltaItem {
         placeOsmId = item.placeOsmId,
         updatedAt = string("updated_at"),
         deletedAt = nonBlankStringOrNull("deleted_at"),
+        submittedBy = item.submittedBy,
     )
 }
 

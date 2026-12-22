@@ -409,20 +409,72 @@ async function hasOpfs() {
     }
 }
 
+function isPoolBusyError(error) {
+    if (!error) return false;
+    const name = String(error.name || '');
+    const message = String(error.message || error);
+    return name === 'NoModificationAllowedError' ||
+        name === 'InvalidStateError' ||
+        /lock|busy|in use|already open|access handle/i.test(message);
+}
+
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Installs the single-tab OPFS pool, retrying briefly while a previous page
+ * or worker is still releasing its handles (notably during a reload or an OAuth
+ * redirect back to the app). `preserveOnInitFailure` keeps the stored database
+ * intact when an attempt fails, so the retry or the next page load can open it.
+ */
+async function openOpfsPool() {
+    const attempts = 5;
+    let lastError;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        try {
+            return await sqlite3.installOpfsSAHPoolVfs({
+                name: 'btcmap-sahpool',
+                preserveOnInitFailure: true,
+                forceReinitIfPreviouslyFailed: true,
+            });
+        } catch (error) {
+            lastError = error;
+            if (!isPoolBusyError(error) || attempt === attempts - 1) throw error;
+            console.info(
+                'btcmap: OPFS database is busy, retrying',
+                attempt + 1,
+                error,
+            );
+            await sleep(200 * (attempt + 1));
+        }
+    }
+    throw lastError;
+}
+
 sqlite3InitModule().then(async instance => {
     sqlite3 = instance;
     if (await hasOpfs()) {
         try {
-            poolUtil = await sqlite3.installOpfsSAHPoolVfs({ name: 'btcmap-sahpool' });
+            poolUtil = await openOpfsPool();
             Db = poolUtil.OpfsSAHPoolDb;
         } catch (error) {
-            // The pool is single-tab: a second tab cannot take it. Refuse to
-            // start rather than silently writing to a throwaway in-memory
-            // database while another tab holds the real one.
             console.warn('btcmap: could not open the OPFS database', error);
-            initError = BUSY_MESSAGE;
-            failQueuedRequests();
-            return;
+            if (isPoolBusyError(error)) {
+                // The pool is single-tab: a second tab (or a page still in
+                // back/forward cache) cannot share it. Refuse to start rather
+                // than silently writing to a throwaway in-memory database
+                // while another page holds the real one.
+                initError = BUSY_MESSAGE;
+                failQueuedRequests();
+                return;
+            }
+            // OPFS exists but is unusable here (for example a private window
+            // or a browser whose sync access handles are blocked). Fall back
+            // to the same per-tab in-memory database as a browser without OPFS.
+            console.info('btcmap: OPFS unavailable, using an in-memory database');
+            poolUtil = null;
+            Db = sqlite3.oo1.DB;
         }
     } else {
         // No OPFS at all: a private window, or a browser that does not offer

@@ -81,6 +81,7 @@ const val PROFILE_PASSWORD_CURRENT_TAG = "profile-password-current"
 const val PROFILE_PASSWORD_NEW_TAG = "profile-password-new"
 const val PROFILE_PASSWORD_CONFIRM_TAG = "profile-password-confirm"
 const val PROFILE_PASSWORD_SAVE_TAG = "profile-password-save"
+const val PROFILE_LINK_OSM_TAG = "profile-link-osm"
 
 /** The profile edit forms' strings, so the screens stay resource-free. */
 data class ProfileFormLabels(
@@ -166,6 +167,8 @@ fun ProfileScreen(
     /** Lets the user choose a new profile picture, or null when they cancel. */
     pickAvatar: suspend () -> ByteArray? = { null },
     onLoggedOut: () -> Unit,
+    /** Starts linking an OpenStreetMap account; null hides the row. */
+    onLinkOpenStreetMap: (() -> Unit)? = null,
 ) {
     var account by remember { mutableStateOf<User?>(null) }
     var loaded by remember { mutableStateOf(false) }
@@ -282,6 +285,7 @@ fun ProfileScreen(
                         description = event.description.orEmpty(),
                         placeOsmId = event.placeOsmId,
                         type = event.type,
+                        submittedBy = event.submittedBy,
                     )
                 }
             },
@@ -452,7 +456,16 @@ fun ProfileScreen(
                 avatarUrl = avatarUrl,
                 hasAvatar = hasAvatar == true,
                 displayName = current.displayName,
+                osmId = current.osmId,
+                osmUsername = current.osmUsername,
             ),
+            onLinkOpenStreetMap = onLinkOpenStreetMap?.let { link ->
+                {
+                    message = null
+                    errorMessage = null
+                    link()
+                }
+            },
             onEditUsername = {
                 message = null
                 errorMessage = null

@@ -146,7 +146,9 @@ class OsmAuthTest : ApiTestBase() {
         takeRequest()
 
         enqueueJson("""{"osm_id":555,"osm_username":"Mapper"}""")
-        enqueueJson("""{"id":1,"name":"alice","roles":["user"],"saved_places":[],"saved_areas":[]}""")
+        enqueueJson(
+            """{"id":1,"name":"alice","roles":["user"],"saved_places":[],"saved_areas":[],"osm_id":555,"osm_username":"Mapper"}""",
+        )
 
         val outcome = OsmAuth.complete(
             api = api,
@@ -171,5 +173,34 @@ class OsmAuthTest : ApiTestBase() {
         Assert.assertEquals("GET", profile.method)
         Assert.assertEquals("/v4/users/me", profile.url.encodedPath)
         Assert.assertEquals("alice", db.user.select()?.name)
+        Assert.assertEquals(555L, db.user.select()?.osmId)
+        Assert.assertEquals("Mapper", db.user.select()?.osmUsername)
+    }
+
+    @Test
+    fun completeLink_marksFailuresAsLinkFailures() = runBlocking<Unit> {
+        enqueueJson("""{"url":"https://www.openstreetmap.org/oauth2/authorize?state=abc"}""")
+        val db = testDatabase()
+        val prefs = settings(db)
+        prefs.setAuthTokenForTesting("session-token")
+        val api = Api(
+            httpClient = HttpClient(CIO),
+            baseUrl = { baseUrl() },
+            token = { prefs.authToken },
+            userAgent = userAgent,
+        )
+        OsmAuth.beginLink(api, prefs)
+        takeRequest()
+
+        val outcome = OsmAuth.complete(
+            api = api,
+            db = db,
+            settings = prefs,
+            code = "code-1",
+            state = "wrong",
+        )
+
+        Assert.assertTrue(outcome is OsmAuthOutcome.Failed)
+        Assert.assertTrue((outcome as OsmAuthOutcome.Failed).wasLinking)
     }
 }

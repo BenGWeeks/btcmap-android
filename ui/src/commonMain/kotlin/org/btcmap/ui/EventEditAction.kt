@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.withContext
 import org.btcmap.account.canManageEvents
+import org.btcmap.account.isRoot
 import org.btcmap.db.Database
 import org.btcmap.platform.ioDispatcher
 
@@ -30,6 +31,22 @@ internal fun rememberCanManageEvents(db: Database): Boolean {
     }
 
     return canManage
+}
+
+/**
+ * Whether the signed-in user holds the root role, which may reassign an event's
+ * owner. Like [rememberCanManageEvents] it starts false and resolves off the
+ * main thread; the server stays authoritative.
+ */
+@Composable
+internal fun rememberIsRoot(db: Database): Boolean {
+    var isRoot by remember { mutableStateOf(false) }
+
+    LaunchedEffect(db) {
+        isRoot = withContext(ioDispatcher) { db.user.select()?.isRoot() } == true
+    }
+
+    return isRoot
 }
 
 /**

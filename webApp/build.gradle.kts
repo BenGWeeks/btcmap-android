@@ -139,16 +139,20 @@ val generateWebBuildConfig = tasks.register("generateWebBuildConfig") {
 }
 
 /**
- * `sqlite3.mjs` and `sqlite3.wasm`, the browser build the database worker
- * imports. They are served beside the worker script rather than webpack-bundled,
- * so the worker can be a plain static file.
+ * `sqlite3.mjs`, its module chunks and `sqlite3.wasm`, the browser build the
+ * database worker imports. They are served beside the worker script rather
+ * than webpack-bundled, so the worker can be a plain static file. Since 3.55,
+ * `index.mjs` imports sibling modules such as `sqlite3-bundler-friendly-*.mjs`
+ * and `sqlite3-worker1-promiser.mjs`; missing any of them makes the worker
+ * fail to load. Copy every runtime module except the Node-only `node.mjs`.
  */
 val sqliteWasmDir = layout.buildDirectory.dir("generated/sqliteWasm")
 
 val copySqliteWasm = tasks.register<Copy>("copySqliteWasm") {
     dependsOn(":kotlinWasmNpmInstall")
     from(rootProject.layout.projectDirectory.dir("build/wasm/node_modules/@sqlite.org/sqlite-wasm/dist")) {
-        include("index.mjs", "sqlite3.wasm", "sqlite3-opfs-async-proxy.js")
+        include("*.mjs", "*.js", "*.wasm")
+        exclude("node.mjs")
         rename { if (it == "index.mjs") "sqlite3.mjs" else it }
     }
     into(sqliteWasmDir)

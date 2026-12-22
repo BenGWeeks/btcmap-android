@@ -16,6 +16,8 @@ fun User.toDbUser(): DbUser = DbUser(
     savedAreas = savedAreas.map { it.toDbSavedItem() },
     geofence = geofence,
     displayName = displayName,
+    osmId = osmId,
+    osmUsername = osmUsername,
 )
 
 private fun SavedItem.toDbSavedItem(): DbSavedItem = DbSavedItem(id = id, name = name)

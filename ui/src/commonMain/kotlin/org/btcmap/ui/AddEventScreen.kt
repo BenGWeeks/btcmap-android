@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -73,6 +76,8 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
 import org.btcmap.db.table.event.DEFAULT_TYPE
+import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.db.table.event.TYPE_CONFERENCE
 import org.btcmap.db.table.event.TYPE_MEETUP
 import org.btcmap.search.NominatimSearch
@@ -95,12 +100,20 @@ const val ADD_EVENT_STARTS_TAG = "add-event-starts"
 const val ADD_EVENT_ENDS_TAG = "add-event-ends"
 const val ADD_EVENT_END_CLEAR_TAG = "add-event-end-clear"
 const val ADD_EVENT_SUBMIT_TAG = "add-event-submit"
+const val ADD_EVENT_OWNER_TAG = "add-event-owner"
+const val ADD_EVENT_OWNER_CHANGE_TAG = "add-event-owner-change"
+const val ADD_EVENT_OWNER_CLEAR_TAG = "add-event-owner-clear"
+const val ADD_EVENT_OWNER_SEARCH_TAG = "add-event-owner-search"
+const val ADD_EVENT_OWNER_OPTION_TAG_PREFIX = "add-event-owner-option-"
 
 /** The shortest query the OpenStreetMap ID field sends to the search service. */
 private const val OSM_SEARCH_MIN_CHARS = 3
 
 /** How long typing settles before the OpenStreetMap ID field searches. */
 private const val OSM_SEARCH_DEBOUNCE_MS = 300L
+
+/** How long typing settles before the event-owner picker searches users. */
+private const val OWNER_SEARCH_DEBOUNCE_MS = 300L
 
 /**
  * The address an event is submitted with when the optional website field is
@@ -164,7 +177,57 @@ data class AddEventDraft(
     val placeOsmId: String? = null,
     val description: String? = null,
     val type: String = DEFAULT_TYPE,
+    /** The root-only owner update, or null to leave the owner untouched. */
+    val submittedBy: Long? = null,
+    /** Whether a root changed the owner in this edit (including clearing it). */
+    val submittedByChanged: Boolean = false,
 )
+
+/** The fields that actually changed when [AddEventDraft.changedFieldsFrom] compares a draft to an event. */
+data class EventEditChanges(
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val name: String? = null,
+    val website: String? = null,
+    val startsAt: String? = null,
+    val endsAt: String? = null,
+    val endsAtChanged: Boolean = false,
+    val placeOsmId: String? = null,
+    val placeOsmIdChanged: Boolean = false,
+    val description: String? = null,
+    val descriptionChanged: Boolean = false,
+    val type: String? = null,
+    val submittedBy: Long? = null,
+    val submittedByChanged: Boolean = false,
+)
+
+/**
+ * The fields of this draft that differ from [event] as the edit form would have
+ * submitted them untouched, so an owner-only edit PATCHes only `submitted_by`
+ * instead of re-sending every field.
+ */
+fun AddEventDraft.changedFieldsFrom(event: Event): EventEditChanges {
+    val originalWebsite = event.website?.toString().orEmpty().trim()
+        .ifBlank { DEFAULT_EVENT_WEBSITE }
+    val startsAt = startsAt.toDeviceApiTimestamp()
+    val endsAt = endsAt?.toDeviceApiTimestamp()
+    return EventEditChanges(
+        lat = lat.takeIf { it != event.lat },
+        lon = lon.takeIf { it != event.lon },
+        name = name.takeIf { it != event.name },
+        website = website.takeIf { it != originalWebsite },
+        startsAt = startsAt.takeIf { it != event.startsAt.toString() },
+        endsAt = endsAt,
+        endsAtChanged = endsAt != event.endsAt?.toString(),
+        placeOsmId = placeOsmId,
+        placeOsmIdChanged = placeOsmId != event.placeOsmId,
+        description = description,
+        descriptionChanged = description != event.description,
+        type = type.takeIf { it != typeOption(event.type) },
+        submittedBy = submittedBy,
+        submittedByChanged = submittedByChanged,
+    )
+}
 
 /** The add-event screen's strings, so it stays resource-free. */
 data class AddEventLabels(
@@ -207,7 +270,23 @@ data class AddEventLabels(
     val typeMeetup: String = "Meetup",
     val typeConference: String = "Conference",
     val typeOther: String = "Other",
+    /** The root-only event owner controls shown while editing. */
+    val owner: String = "Owner",
+    val ownerNone: String = "No owner",
+    val changeOwner: String = "Change owner",
+    val clearOwner: String = "Clear owner",
+    val ownerSearch: String = "Search users by name",
+    val ownerSearchPrompt: String = "Search for a user to assign as owner",
+    val ownerNoMatches: String = "No users found",
+    val ownerSearchFailed: String = "Couldn't load users",
 )
+
+/** The root-only owner selection while editing, including whether it changed. */
+private sealed interface EventOwnerSelection {
+    data object Unchanged : EventOwnerSelection
+    data class Assigned(val owner: EventAuthor) : EventOwnerSelection
+    data object Cleared : EventOwnerSelection
+}
 
 /** Maps a stored event type to one of the three options the form offers. */
 private fun typeOption(value: String): String = when (value.trim().lowercase()) {
@@ -295,6 +374,12 @@ fun AddEventScreen(
     initialType: String = "",
     /** The event's current OpenStreetMap place link when editing or duplicating. */
     initialOsmId: String = "",
+    /** The event's current owner when editing. */
+    initialSubmittedBy: EventAuthor? = null,
+    /** Whether the signed-in user is a root who may reassign the owner. */
+    canReassignOwner: Boolean = false,
+    /** Searches users by name for the root-only owner picker. */
+    searchUsers: (suspend (query: String) -> List<EventAuthor>)? = null,
     /** Searches OpenStreetMap for the optional place link field. */
     osmSearch: (suspend (query: String) -> List<OsmPlace>)? = null,
     map: @Composable (
@@ -330,7 +415,13 @@ fun AddEventScreen(
     var moveSequence by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var submitted by remember { mutableStateOf(false) }
+    var ownerSelection by remember { mutableStateOf<EventOwnerSelection>(EventOwnerSelection.Unchanged) }
+    var pickingOwner by remember { mutableStateOf(false) }
+    val owner = when (val selection = ownerSelection) {
+        EventOwnerSelection.Unchanged -> initialSubmittedBy
+        is EventOwnerSelection.Assigned -> selection.owner
+        EventOwnerSelection.Cleared -> null
+    }
     val scope = rememberCoroutineScope()
 
     // Submit failures surface through a dialog; the field errors stay inline.
@@ -358,42 +449,38 @@ fun AddEventScreen(
                         .widthIn(max = CONTENT_MAX_WIDTH)
                         .fillMaxSize(),
                 ) {
-                    // The positioning map is a terminal confirmation's backdrop only
-                    // while the form is still being filled in. It is inset to the
-                    // form's margin and clipped to the theme's medium shape, so it
-                    // reads as a contained M3 media block rather than a bare
-                    // rectangle wider than the fields below it.
-                    if (!submitted) {
-                        Box(
+                    // The positioning map is inset to the form's margin and
+                    // clipped to the theme's medium shape, so it reads as a
+                    // contained M3 media block rather than a bare rectangle
+                    // wider than the fields below it.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                            .height(240.dp)
+                            .clip(MaterialTheme.shapes.medium),
+                    ) {
+                        map(moveTo) { newLat, newLon -> center = newLat to newLon }
+                        // The hint floats on the map so it reads as belonging to
+                        // it, in the inverse-surface role M3 reserves for content
+                        // over imagery.
+                        Surface(
+                            color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.5f),
+                            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                            shape = RoundedCornerShape(percent = 50),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                                .height(240.dp)
-                                .clip(MaterialTheme.shapes.medium),
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 12.dp),
                         ) {
-                            map(moveTo) { newLat, newLon -> center = newLat to newLon }
-                            // The hint floats on the map so it reads as belonging to
-                            // it, in the inverse-surface role M3 reserves for content
-                            // over imagery.
-                            Surface(
-                                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.5f),
-                                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                                shape = RoundedCornerShape(percent = 50),
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 12.dp),
-                            ) {
-                                Text(
-                                    text = labels.dragMap,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                )
-                            }
+                            Text(
+                                text = labels.dragMap,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
                         }
                     }
                     AddEventForm(
                         busy = busy,
-                        submitted = submitted,
                         labels = labels,
                         initialName = initialName,
                         initialWebsite = initialWebsite,
@@ -403,6 +490,18 @@ fun AddEventScreen(
                         initialType = initialType,
                         initialOsmId = initialOsmId,
                         osmSearch = osmSearch,
+                        ownerField = if (canReassignOwner) {
+                            {
+                                EventOwnerField(
+                                    labels = labels,
+                                    owner = owner,
+                                    enabled = !busy && searchUsers != null,
+                                    onChange = { pickingOwner = true },
+                                )
+                            }
+                        } else {
+                            {}
+                        },
                         onOsmPlaceSelected = { place ->
                             center = place.lat to place.lon
                             moveSequence += 1
@@ -424,19 +523,22 @@ fun AddEventScreen(
                                 placeOsmId = placeOsmId,
                                 description = description,
                                 type = type,
+                                submittedBy = (ownerSelection as? EventOwnerSelection.Assigned)
+                                    ?.owner?.id,
+                                submittedByChanged = ownerSelection !is EventOwnerSelection.Unchanged,
                             )
                             scope.launch {
                                 try {
                                     submit(draft)
-                                    submitted = true
                                 } catch (t: Throwable) {
                                     error = t.message ?: t.toString()
-                                } finally {
                                     busy = false
+                                    return@launch
                                 }
+                                busy = false
+                                onBack()
                             }
                         },
-                        onBack = onBack,
                         dateTimePicker = dateTimePicker,
                         modifier = Modifier.weight(1f),
                     )
@@ -446,6 +548,31 @@ fun AddEventScreen(
 
         error?.let {
             ErrorDialog(labels = labels.error, message = it) { error = null }
+        }
+
+        if (pickingOwner && searchUsers != null) {
+            EventOwnerDialog(
+                labels = labels,
+                currentOwner = owner,
+                searchUsers = searchUsers,
+                onSelect = { picked ->
+                    ownerSelection = if (picked.id == initialSubmittedBy?.id) {
+                        EventOwnerSelection.Unchanged
+                    } else {
+                        EventOwnerSelection.Assigned(picked)
+                    }
+                    pickingOwner = false
+                },
+                onClear = {
+                    ownerSelection = if (initialSubmittedBy == null) {
+                        EventOwnerSelection.Unchanged
+                    } else {
+                        EventOwnerSelection.Cleared
+                    }
+                    pickingOwner = false
+                },
+                onDismiss = { pickingOwner = false },
+            )
         }
     }
 }
@@ -461,7 +588,6 @@ fun AddEventScreen(
 @Composable
 fun AddEventForm(
     busy: Boolean,
-    submitted: Boolean,
     labels: AddEventLabels,
     onSubmit: (
         name: String,
@@ -472,7 +598,6 @@ fun AddEventForm(
         description: String?,
         type: String,
     ) -> Unit,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialName: String = "",
     initialWebsite: String = "",
@@ -488,6 +613,8 @@ fun AddEventForm(
     osmSearch: (suspend (query: String) -> List<OsmPlace>)? = null,
     /** Called with the picked place so the screen can move the pin to it. */
     onOsmPlaceSelected: (OsmPlace) -> Unit = {},
+    /** The root-only owner section, supplied by [AddEventScreen]. */
+    ownerField: @Composable () -> Unit = {},
     dateTimePicker: EventDateTimePicker = { title, initial, onConfirm, onDismiss ->
         EventDateTimePickerDialog(
             title = title,
@@ -547,11 +674,6 @@ fun AddEventForm(
         }
         osmResults = results
         osmSearching = false
-    }
-
-    if (submitted) {
-        AddEventSubmitted(labels = labels, onBack = onBack, modifier = modifier)
-        return
     }
 
     when (picking) {
@@ -637,6 +759,7 @@ fun AddEventForm(
                 }
             }
         }
+        ownerField()
         if (osmSearch != null) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 OutlinedTextField(
@@ -827,6 +950,182 @@ fun AddEventForm(
     }
 }
 
+/** The root-only owner row shown in the edit form. */
+@Composable
+private fun EventOwnerField(
+    labels: AddEventLabels,
+    owner: EventAuthor?,
+    enabled: Boolean,
+    onChange: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+            .testTag(ADD_EVENT_OWNER_TAG),
+    ) {
+        Text(
+            text = labels.owner,
+            style = MaterialTheme.typography.labelLarge,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+        ) {
+            MaterialSymbol(
+                glyph = "person",
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary,
+            )
+            Text(
+                text = owner?.name ?: labels.ownerNone,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp),
+            )
+            TextButton(
+                onClick = onChange,
+                enabled = enabled,
+                modifier = Modifier.testTag(ADD_EVENT_OWNER_CHANGE_TAG),
+            ) {
+                Text(labels.changeOwner)
+            }
+        }
+    }
+}
+
+/**
+ * The root-only owner picker: searches users by name, then assigns the chosen
+ * one. The current owner can also be cleared, which sends an explicit null.
+ */
+@Composable
+private fun EventOwnerDialog(
+    labels: AddEventLabels,
+    currentOwner: EventAuthor?,
+    searchUsers: suspend (String) -> List<EventAuthor>,
+    onSelect: (EventAuthor) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf(emptyList<EventAuthor>()) }
+    var searching by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(query) {
+        val trimmed = query.trim()
+        failed = false
+        if (trimmed.isEmpty()) {
+            results = emptyList()
+            searching = false
+            return@LaunchedEffect
+        }
+        searching = true
+        delay(OWNER_SEARCH_DEBOUNCE_MS)
+        try {
+            results = searchUsers(trimmed)
+        } catch (t: Throwable) {
+            t.rethrowIfCancellation()
+            results = emptyList()
+            failed = true
+        } finally {
+            searching = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(labels.changeOwner) },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (currentOwner != null) {
+                    TextButton(
+                        onClick = onClear,
+                        modifier = Modifier.testTag(ADD_EVENT_OWNER_CLEAR_TAG),
+                    ) {
+                        MaterialSymbol(glyph = "person_remove", contentDescription = null)
+                        Text(
+                            text = labels.clearOwner,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(labels.ownerSearch) },
+                    singleLine = true,
+                    leadingIcon = { MaterialSymbol(glyph = "search", contentDescription = null) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(ADD_EVENT_OWNER_SEARCH_TAG),
+                )
+                when {
+                    searching -> Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    ) {
+                        CircularProgressIndicator(strokeWidth = 2.dp)
+                    }
+
+                    failed -> Text(
+                        text = labels.ownerSearchFailed,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+
+                    query.isBlank() -> Text(
+                        text = labels.ownerSearchPrompt,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+
+                    results.isEmpty() -> Text(
+                        text = labels.ownerNoMatches,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+
+                    else -> LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp)
+                            .padding(top = 8.dp),
+                    ) {
+                        items(results, key = { it.id }) { user ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect(user) }
+                                    .testTag(ADD_EVENT_OWNER_OPTION_TAG_PREFIX + user.id)
+                                    .padding(horizontal = 4.dp, vertical = 12.dp),
+                            ) {
+                                MaterialSymbol(glyph = "person", contentDescription = null)
+                                Text(
+                                    text = user.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.padding(start = 16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(labels.cancel) }
+        },
+    )
+}
+
 /**
  * A date and time field styled like the form's outlined text fields but opening
  * the pickers instead of a keyboard. The optional end field carries a clear
@@ -875,36 +1174,6 @@ private fun DateTimeField(
             ) {
                 MaterialSymbol(glyph = "close", contentDescription = clearDescription)
             }
-        }
-    }
-}
-
-/** The confirmation shown once an event has been submitted. */
-@Composable
-private fun AddEventSubmitted(
-    labels: AddEventLabels,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        MaterialSymbol(
-            glyph = "check_circle",
-            contentDescription = null,
-            size = 48.sp,
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = labels.submitted,
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp),
-        )
-        Button(onClick = onBack, modifier = Modifier.padding(top = 24.dp)) {
-            Text(labels.backToMap)
         }
     }
 }

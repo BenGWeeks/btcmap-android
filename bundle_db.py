@@ -79,7 +79,9 @@ CREATE TABLE event (
     ends_at TEXT,
     place_osm_id TEXT,
     updated_at TEXT NOT NULL,
-    deleted_at TEXT
+    deleted_at TEXT,
+    submitted_by_id INTEGER,
+    submitted_by_name TEXT
 );
 CREATE TABLE comment (
     id INTEGER PRIMARY KEY NOT NULL,
@@ -271,6 +273,21 @@ def map_comment(row: dict) -> tuple:
 
 def map_event(row: dict) -> tuple:
     ends_at = row.get("ends_at")
+    submitted_by = row.get("submitted_by")
+    if submitted_by is None:
+        submitted_by_id = None
+        submitted_by_name = None
+    else:
+        if not isinstance(submitted_by, dict):
+            raise RuntimeError(f"invalid event submitted_by: {submitted_by!r}")
+        submitted_by_id = submitted_by.get("id")
+        if not isinstance(submitted_by_id, int) or isinstance(submitted_by_id, bool):
+            raise RuntimeError(f"invalid event submitted_by id: {submitted_by_id!r}")
+        submitted_by_name = non_blank(submitted_by.get("name"))
+        if submitted_by_name is None:
+            raise RuntimeError(
+                f"invalid event submitted_by name: {submitted_by.get('name')!r}"
+            )
     return (
         row["id"],
         row["lat"],
@@ -284,6 +301,8 @@ def map_event(row: dict) -> tuple:
         non_blank(row.get("place_osm_id")),
         valid_instant(row["updated_at"], "updated_at"),
         instant_or_null(row.get("deleted_at")),
+        submitted_by_id,
+        submitted_by_name,
     )
 
 
@@ -321,7 +340,7 @@ PLACE_COLUMNS = (
 )
 EVENT_COLUMNS = (
     "id, lat, lon, name, website, type, description, starts_at, ends_at, "
-    "place_osm_id, updated_at, deleted_at"
+    "place_osm_id, updated_at, deleted_at, submitted_by_id, submitted_by_name"
 )
 COMMENT_COLUMNS = (
     "id, place_id, comment, created_at, updated_at, deleted_at, user_id"
@@ -352,7 +371,7 @@ def build_database(version: int, output_path: Path) -> None:
             (map_place(row) for row in places),
         )
         db.executemany(
-            f"INSERT INTO event ({EVENT_COLUMNS}) VALUES ({','.join('?' * 12)})",
+            f"INSERT INTO event ({EVENT_COLUMNS}) VALUES ({','.join('?' * 14)})",
             (map_event(row) for row in events),
         )
         db.executemany(

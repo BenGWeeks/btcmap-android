@@ -28,7 +28,7 @@ for tracking performance over time.
 | UI | Compose Multiplatform `1.14.0-alpha01` (Material 3), shared `:ui` and `:shared` modules |
 | Rendering | Skiko/Skia WebGL2 canvas; Skiko `0.158.0` splits Skia into `skiko.wasm` + the `skiko-ganesh` side module |
 | Map | MapLibre Compose `0.22.0` (Rust `mln-rs` engine, WebGL wasm runtime); style JSON is bundled from `app/src/main/assets/map-styles` and served from `/map-styles/*` on the app's CDN origin, tiles/sprites/glyphs come from `tiles.openfreemap.org` |
-| Database | `androidx.sqlite` `WebWorkerSQLiteDriver` + `@sqlite.org/sqlite-wasm` `3.54.1-build1` running in a module Web Worker on an OPFS SAH pool (`btcmap-sahpool`) |
+| Database | `androidx.sqlite` `WebWorkerSQLiteDriver` + `@sqlite.org/sqlite-wasm` `3.55.0-build1` running in a module Web Worker on an OPFS SAH pool (`btcmap-sahpool`) |
 | Networking | Ktor client (JS), kotlinx-serialization JSON, `api.btcmap.org` REST API; Coil 3 with Ktor fetcher and SVG decoder |
 | Platform APIs | kotlinx-datetime, kotlinx-browser, okio, `Intl` number/date formatting, Clipboard/Share/download APIs |
 | Static shell | `webApp/src/wasmJsMain/resources/index.html` (startup screen, Wasm-feature preflight, error UI, touch/pointer shims) |
@@ -69,7 +69,7 @@ compressed form.
 
 | File | Raw | gzip | zstd | When |
 | --- | ---: | ---: | ---: | --- |
-| `sqlite-worker.mjs` + `bundled-import.mjs` + `sqlite3.mjs` + `sqlite3-opfs-async-proxy.js` | 0.68 MiB | 0.18 MiB | 0.18 MiB | Database worker init |
+| `sqlite-worker.mjs` + `bundled-import.mjs` + sqlite-wasm runtime modules (`sqlite3.mjs`, `sqlite3-bundler-friendly-*.mjs`, `sqlite3-worker1*.mjs`, `sqlite3-opfs-async-proxy.js`) | 0.68 MiB | 0.18 MiB | 0.18 MiB | Database worker init |
 | `sqlite3.wasm` | 0.84 MiB | 0.39 MiB | 0.40 MiB | Database worker init |
 | `material-symbols.ttf?v=<hash>` | 0.80 MiB | 0.35 MiB | 0.36 MiB | Icon font for the shell |
 | MapLibre runtime wasm (2 content-hashed files) | 8.68 MiB | 3.07 MiB | 3.06 MiB | Map initialization |
@@ -176,10 +176,10 @@ benchmarks below.
 `WebServices.create` runs on the main event loop and suspends on I/O:
 
 1. Opens `btcmap.db` through `WebWorkerSQLiteDriver`. The page spawns the module
-   worker `sqlite-worker.mjs` (revalidated per load), which imports `sqlite3.mjs`
-   and `sqlite3.wasm` (also revalidated per load), checks for OPFS, installs the
-   single-tab SAH pool, and creates/migrates the schema in the worker so SQLite
-   work never blocks the Compose frame loop.
+   worker `sqlite-worker.mjs` (revalidated per load), which imports `sqlite3.mjs`,
+   its sibling runtime modules and `sqlite3.wasm` (also revalidated per load),
+   checks for OPFS, installs the single-tab SAH pool, and creates/migrates the
+   schema in the worker so SQLite work never blocks the Compose frame loop.
 2. Preloads settings from the database and applies the saved language/theme.
 3. Fetches `material-symbols.ttf?v=<content-hash>` (`immutable`) from the same
    origin and parses it before building the shell so icon ligatures render

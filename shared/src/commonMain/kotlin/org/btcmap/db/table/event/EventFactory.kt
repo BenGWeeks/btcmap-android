@@ -25,6 +25,7 @@ internal fun eventOf(
     description: String? = null,
     updatedAt: Instant = Instant.fromEpochSeconds(0),
     deletedAt: Instant? = null,
+    submittedBy: EventAuthor? = null,
 ): Event = Event(
     id = id,
     lat = lat,
@@ -38,4 +39,5 @@ internal fun eventOf(
     description = description,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
+    submittedBy = submittedBy,
 )

@@ -21,4 +21,5 @@ internal fun GetEventsDeltaItem.toEvent(): Event = eventOf(
     description = description,
     updatedAt = updatedAt.toInstant(),
     deletedAt = deletedAt?.toInstant(),
+    submittedBy = submittedBy,
 )

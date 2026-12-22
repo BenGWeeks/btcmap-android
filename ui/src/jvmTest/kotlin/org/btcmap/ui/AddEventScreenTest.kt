@@ -13,11 +13,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.ui.map.LocationMove
 import org.btcmap.ui.map.MarkerPalette
 import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -122,7 +124,7 @@ class AddEventScreenTest {
             onNodeWithTag(ADD_EVENT_STARTS_TAG).performClick()
             onNodeWithText("confirm").performClick()
             onNodeWithTag(ADD_EVENT_SUBMIT_TAG).performScrollTo().performClick()
-            onNodeWithText("Event submitted.").assertIsDisplayed()
+            waitUntil(timeoutMillis = 5_000) { drafts.isNotEmpty() }
         }
         assertEquals(DEFAULT_EVENT_WEBSITE, drafts.single().website)
     }
@@ -171,6 +173,7 @@ class AddEventScreenTest {
     @Test
     fun filledForm_submitsTheDraftAtTheMapCentre() {
         val drafts = mutableListOf<AddEventDraft>()
+        var backed = false
         runComposeUiTest {
             setContent {
                 AddEventScreen(
@@ -182,7 +185,7 @@ class AddEventScreenTest {
                     iconFont = null,
                     palette = palette,
                     submit = { drafts += it },
-                    onBack = {},
+                    onBack = { backed = true },
                     map = { _, _ -> },
                     // A stubbed picker that confirms a fixed local time instead
                     // of opening the Material dialogs.
@@ -198,7 +201,8 @@ class AddEventScreenTest {
             onNodeWithTag(ADD_EVENT_STARTS_TAG).performClick()
             onNodeWithText("confirm").performClick()
             onNodeWithTag(ADD_EVENT_SUBMIT_TAG).performScrollTo().performClick()
-            onNodeWithText("Event submitted.").assertIsDisplayed()
+            waitUntil(timeoutMillis = 5_000) { backed }
+            onAllNodesWithText("Event submitted.").assertCountEquals(0)
         }
         val draft = drafts.single()
         assertEquals("Meetup", draft.name)
@@ -463,12 +467,101 @@ class AddEventScreenTest {
             onNodeWithText("confirm").performClick()
             onNodeWithTag(ADD_EVENT_SUBMIT_TAG).performScrollTo().performClick()
 
-            onNodeWithText("Event submitted.").assertIsDisplayed()
+            waitUntil(timeoutMillis = 5_000) { drafts.isNotEmpty() }
         }
         val draft = drafts.single()
         assertEquals("node/14385962692", draft.placeOsmId)
         assertEquals(4.0, draft.lat)
         assertEquals(5.0, draft.lon)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun rootOwner_isShownAndCanBeReassigned() {
+        val drafts = mutableListOf<AddEventDraft>()
+        val queries = mutableListOf<String>()
+        runComposeUiTest {
+            setContent {
+                AddEventScreen(
+                    lat = 1.5,
+                    lon = 2.5,
+                    styleUrl = "",
+                    styleJson = null,
+                    labels = labels,
+                    iconFont = null,
+                    palette = palette,
+                    initialName = "Meetup",
+                    initialSubmittedBy = EventAuthor(1L, "alice"),
+                    canReassignOwner = true,
+                    searchUsers = { query ->
+                        queries += query
+                        listOf(EventAuthor(2L, "bob"))
+                    },
+                    submit = { drafts += it },
+                    onBack = {},
+                    map = { _, _ -> },
+                    dateTimePicker = { _, _, onConfirm, _ ->
+                        Button(onClick = { onConfirm(LocalDateTime(2026, 9, 25, 19, 0)) }) {
+                            Text("confirm")
+                        }
+                    },
+                )
+            }
+            onNodeWithTag(ADD_EVENT_OWNER_TAG).performScrollTo().assertIsDisplayed()
+            onNodeWithText("alice").assertIsDisplayed()
+            onNodeWithTag(ADD_EVENT_OWNER_CHANGE_TAG).performScrollTo().performClick()
+            onNodeWithTag(ADD_EVENT_OWNER_SEARCH_TAG).performTextInput("bo")
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("bob").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(listOf("bo"), queries)
+            onNodeWithText("bob").performClick()
+            onNodeWithText("bob").assertIsDisplayed()
+            onNodeWithTag(ADD_EVENT_STARTS_TAG).performScrollTo().performClick()
+            onNodeWithText("confirm").performClick()
+            onNodeWithTag(ADD_EVENT_SUBMIT_TAG).performScrollTo().performClick()
+            waitUntil(timeoutMillis = 5_000) { drafts.isNotEmpty() }
+        }
+        val draft = drafts.single()
+        assertEquals(2L, draft.submittedBy)
+        assertTrue(draft.submittedByChanged)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun nonRootOwner_isHiddenAndUnchanged() {
+        val drafts = mutableListOf<AddEventDraft>()
+        runComposeUiTest {
+            setContent {
+                AddEventScreen(
+                    lat = 1.5,
+                    lon = 2.5,
+                    styleUrl = "",
+                    styleJson = null,
+                    labels = labels,
+                    iconFont = null,
+                    palette = palette,
+                    initialName = "Meetup",
+                    initialSubmittedBy = EventAuthor(1L, "alice"),
+                    canReassignOwner = false,
+                    submit = { drafts += it },
+                    onBack = {},
+                    map = { _, _ -> },
+                    dateTimePicker = { _, _, onConfirm, _ ->
+                        Button(onClick = { onConfirm(LocalDateTime(2026, 9, 25, 19, 0)) }) {
+                            Text("confirm")
+                        }
+                    },
+                )
+            }
+            onNodeWithTag(ADD_EVENT_OWNER_TAG).assertDoesNotExist()
+            onNodeWithTag(ADD_EVENT_STARTS_TAG).performScrollTo().performClick()
+            onNodeWithText("confirm").performClick()
+            onNodeWithTag(ADD_EVENT_SUBMIT_TAG).performScrollTo().performClick()
+        }
+        val draft = drafts.single()
+        assertNull(draft.submittedBy)
+        assertFalse(draft.submittedByChanged)
     }
 
     @OptIn(ExperimentalTestApi::class)

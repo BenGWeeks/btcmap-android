@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,6 +60,16 @@ data class UserProfileLabels(
     val editDisplayName: String = "Change display name",
     /** The profile header's label when a display name is set. */
     val displayName: String = "Display name",
+    /** The account card's OpenStreetMap row once an OSM account is linked. */
+    val openStreetMap: String = "OpenStreetMap",
+    /** The account card's call to action while no OSM account is linked. */
+    val linkOpenStreetMap: String = "Link OpenStreetMap",
+    /** The supporting text under [linkOpenStreetMap]. */
+    val osmNotLinked: String = "Not linked",
+    /** The linked-row text when OpenStreetMap returned no display name. */
+    val osmLinked: String = "Linked",
+    /** Formats the linked OpenStreetMap display name. */
+    val osmLinkedAs: (String) -> String = { "Linked as $it" },
 )
 
 data class UserProfileUiState(
@@ -69,6 +80,9 @@ data class UserProfileUiState(
     val hasAvatar: Boolean = false,
     /** The optional public display name; null shows the username publicly. */
     val displayName: String? = null,
+    /** The linked OpenStreetMap account, or null when none is linked. */
+    val osmId: Long? = null,
+    val osmUsername: String? = null,
 )
 
 /** The window width at or above which the account uses its two-pane layout. */
@@ -107,6 +121,8 @@ fun UserProfileScreen(
     onDeleteAvatar: () -> Unit = {},
     onAvatarAvailability: (Boolean) -> Unit = {},
     onEditDisplayName: () -> Unit = {},
+    /** Starts linking an OpenStreetMap account; null hides the row. */
+    onLinkOpenStreetMap: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val twoPane = maxWidth >= PROFILE_EXPANDED_WIDTH
@@ -140,7 +156,13 @@ fun UserProfileScreen(
                                 onDeleteAvatar,
                                 onAvatarAvailability,
                             )
-                            AccountCard(state, onEditUsername, onEditPassword, onEditDisplayName)
+                            AccountCard(
+                                state,
+                                onEditUsername,
+                                onEditPassword,
+                                onEditDisplayName,
+                                onLinkOpenStreetMap,
+                            )
                             LogOutButton(state.labels.logOut, onLogOut)
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -157,7 +179,13 @@ fun UserProfileScreen(
                     }
                 } else {
                     ProfileHeader(state, onEditAvatar, onDeleteAvatar, onAvatarAvailability)
-                    AccountCard(state, onEditUsername, onEditPassword, onEditDisplayName)
+                    AccountCard(
+                        state,
+                        onEditUsername,
+                        onEditPassword,
+                        onEditDisplayName,
+                        onLinkOpenStreetMap,
+                    )
                     ContentCard(
                         state = state,
                         onOpenSavedPlaces = onOpenSavedPlaces,
@@ -251,13 +279,14 @@ private fun ProfileHeader(
     }
 }
 
-/** The username, display name and password rows. */
+/** The username, display name, OpenStreetMap and password rows. */
 @Composable
 private fun AccountCard(
     state: UserProfileUiState,
     onEditUsername: () -> Unit,
     onEditPassword: () -> Unit,
     onEditDisplayName: () -> Unit,
+    onLinkOpenStreetMap: (() -> Unit)?,
 ) {
     ProfileCard {
         EditRow(
@@ -273,6 +302,10 @@ private fun AccountCard(
             value = state.displayName,
             onClick = onEditDisplayName,
         )
+        if (state.osmId != null || onLinkOpenStreetMap != null) {
+            ListDivider()
+            OpenStreetMapRow(state = state, onLink = onLinkOpenStreetMap)
+        }
         ListDivider()
         EditRow(
             glyph = "lock",
@@ -281,6 +314,54 @@ private fun AccountCard(
             onClick = onEditPassword,
         )
     }
+}
+
+/** Shows the linked OSM identity, or starts the OAuth link flow when unlinked. */
+@Composable
+private fun OpenStreetMapRow(
+    state: UserProfileUiState,
+    onLink: (() -> Unit)?,
+) {
+    val linked = state.osmId != null
+    val canLink = !linked && onLink != null
+    val supporting = if (linked) {
+        state.osmUsername
+            ?.takeIf { it.isNotBlank() }
+            ?.let(state.labels.osmLinkedAs)
+            ?: state.labels.osmLinked
+    } else {
+        state.labels.osmNotLinked
+    }
+    ListItem(
+        headlineContent = {
+            Text(
+                if (linked) state.labels.openStreetMap else state.labels.linkOpenStreetMap,
+            )
+        },
+        supportingContent = { Text(supporting) },
+        leadingContent = { LeadingIcon(if (linked) "public" else "link") },
+        trailingContent = {
+            MaterialSymbol(
+                glyph = if (linked) "check_circle" else "chevron_right",
+                contentDescription = null,
+                tint = if (linked) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier
+            .testTag(PROFILE_LINK_OSM_TAG)
+            .then(
+                if (canLink) {
+                    Modifier.clickable(role = Role.Button, onClick = onLink)
+                } else {
+                    Modifier
+                },
+            ),
+    )
 }
 
 /** The saved and submitted content the account owns. */

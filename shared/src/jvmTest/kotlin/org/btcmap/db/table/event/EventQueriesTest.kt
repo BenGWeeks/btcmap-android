@@ -108,6 +108,36 @@ class EventQueriesTest {
     }
 
     @Test
+    fun insert_and_selectSubmittedBy() = runBlocking<Unit> {
+        val db = createDatabase()
+        db.event.insert(
+            listOf(
+                Event(
+                    id = 1L,
+                    lat = 40.7128,
+                    lon = -74.0060,
+                    name = "Meetup",
+                    website = null,
+                    startsAt = Instant.parse("2024-06-01T18:00:00Z"),
+                    endsAt = null,
+                    submittedBy = EventAuthor(7L, "satoshi"),
+                )
+            )
+        )
+
+        Assert.assertEquals(EventAuthor(7L, "satoshi"), db.event.selectById(1L)!!.submittedBy)
+    }
+
+    @Test
+    fun insert_clearsSubmittedByOfAnExistingEvent() = runBlocking<Unit> {
+        val db = createDatabase()
+        db.event.insert(listOf(event(id = 1L).copy(submittedBy = EventAuthor(7L, "satoshi"))))
+        db.event.insert(listOf(event(id = 1L).copy(submittedBy = null)))
+
+        Assert.assertNull(db.event.selectById(1L)!!.submittedBy)
+    }
+
+    @Test
     fun insert_defaultsTypeToOtherWhenBuiltForDisplay() = runBlocking<Unit> {
         val db = createDatabase()
         db.event.insert(listOf(event(id = 1L)))

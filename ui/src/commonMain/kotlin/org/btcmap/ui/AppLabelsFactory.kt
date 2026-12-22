@@ -406,6 +406,11 @@ fun appLabels(
         deletePhoto = strings["delete_photo"],
         editDisplayName = strings["change_display_name"],
         displayName = strings["display_name"],
+        openStreetMap = strings["openstreetmap"],
+        linkOpenStreetMap = strings["link_openstreetmap"],
+        osmNotLinked = strings["osm_not_linked"],
+        osmLinked = strings["osm_linked"],
+        osmLinkedAs = { username -> strings.format("osm_linked_as", username) },
     ),
     profileForm = ProfileFormLabels(
         passwordMask = strings["password_mask"],
@@ -609,6 +614,14 @@ private fun addEventLabels(strings: Strings): AddEventLabels =
         typeMeetup = strings["event_type_meetup"],
         typeConference = strings["event_type_conference"],
         typeOther = strings["event_type_other"],
+        owner = strings["event_owner"],
+        ownerNone = strings["event_owner_none"],
+        changeOwner = strings["event_owner_change"],
+        clearOwner = strings["event_owner_clear"],
+        ownerSearch = strings["event_owner_search"],
+        ownerSearchPrompt = strings["event_owner_search_prompt"],
+        ownerNoMatches = strings["event_owner_search_no_matches"],
+        ownerSearchFailed = strings["event_owner_search_failed"],
     )
 
 /** The string key for each user role, falling back to the id itself. */

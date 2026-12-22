@@ -34,7 +34,10 @@ class EventApiTest : ApiTestBase() {
         Assert.assertEquals("node/14385962692", events[0].placeOsmId)
         Assert.assertEquals("2024-01-01T10:00:00Z", events[0].updatedAt)
         Assert.assertNull(events[0].deletedAt)
+        Assert.assertEquals(123L, events[0].submittedBy?.id)
+        Assert.assertEquals("satoshi", events[0].submittedBy?.name)
         Assert.assertNull(events[1].description)
+        Assert.assertNull(events[1].submittedBy)
         Assert.assertEquals("other", events[1].type)
         Assert.assertEquals("2024-01-02T10:00:00Z", events[1].updatedAt)
         Assert.assertEquals("2024-01-02T10:00:00Z", events[1].deletedAt)
@@ -121,6 +124,18 @@ class EventApiTest : ApiTestBase() {
         Assert.assertEquals("Weekly meetup, all welcome", event.description)
         Assert.assertNotNull(event.endsAt)
         Assert.assertEquals("node/14385962692", event.placeOsmId)
+        Assert.assertEquals(org.btcmap.db.table.event.EventAuthor(123L, "satoshi"), event.submittedBy)
+    }
+
+    @Test
+    fun getEvent_sendsStatusQueryWhenGiven() = runTest {
+        enqueueJson(EVENT)
+
+        api().getEvent(1, status = "all")
+
+        val request = takeRequest()
+        Assert.assertEquals("/v4/events/1", request.url.encodedPath)
+        Assert.assertEquals("all", request.url.queryParameter("status"))
     }
 
     @Test
@@ -332,11 +347,82 @@ class EventApiTest : ApiTestBase() {
             website = "",
             startsAt = "2026-09-25T19:00:00+07:00",
             endsAt = null,
+            updateEndsAt = true,
+            updatePlaceOsmId = true,
+            updateDescription = true,
         )
 
         val request = takeRequest()
         Assert.assertEquals(
             """{"lat":1.0,"lon":2.0,"name":"Meetup","website":"","starts_at":"2026-09-25T19:00:00+07:00","ends_at":null,"place_osm_id":null,"description":null}""",
+            request.jsonBody(),
+        )
+    }
+
+    @Test
+    fun editEvent_reassignsSubmittedByForRoot() = runTest {
+        enqueueJson(
+            """
+            {"id":174,"lat":1.0,"lon":2.0,"name":"Meetup","website":"","status":"live","starts_at":"2026-09-25T19:00:00+07:00"}
+            """.trimIndent()
+        )
+
+        api().editEvent(
+            id = 174L,
+            lat = 1.0,
+            lon = 2.0,
+            name = "Meetup",
+            website = "",
+            startsAt = "2026-09-25T19:00:00+07:00",
+            endsAt = null,
+            submittedBy = 123L,
+        )
+
+        val request = takeRequest()
+        Assert.assertEquals(
+            """{"lat":1.0,"lon":2.0,"name":"Meetup","website":"","starts_at":"2026-09-25T19:00:00+07:00","submitted_by":123}""",
+            request.jsonBody(),
+        )
+    }
+
+    @Test
+    fun editEvent_ownerOnly_sendsOnlySubmittedBy() = runTest {
+        enqueueJson(
+            """
+            {"id":174,"lat":1.0,"lon":2.0,"name":"Meetup","website":"","status":"live","starts_at":"2026-09-25T19:00:00+07:00"}
+            """.trimIndent()
+        )
+
+        api().editEvent(id = 174L, submittedBy = 123L)
+
+        val request = takeRequest()
+        Assert.assertEquals("PATCH", request.method)
+        Assert.assertEquals("/v4/events/174", request.url.encodedPath)
+        Assert.assertEquals("""{"submitted_by":123}""", request.jsonBody())
+    }
+
+    @Test
+    fun editEvent_clearsSubmittedByWhenAsked() = runTest {
+        enqueueJson(
+            """
+            {"id":174,"lat":1.0,"lon":2.0,"name":"Meetup","website":"","status":"live","starts_at":"2026-09-25T19:00:00+07:00"}
+            """.trimIndent()
+        )
+
+        api().editEvent(
+            id = 174L,
+            lat = 1.0,
+            lon = 2.0,
+            name = "Meetup",
+            website = "",
+            startsAt = "2026-09-25T19:00:00+07:00",
+            endsAt = null,
+            clearSubmittedBy = true,
+        )
+
+        val request = takeRequest()
+        Assert.assertEquals(
+            """{"lat":1.0,"lon":2.0,"name":"Meetup","website":"","starts_at":"2026-09-25T19:00:00+07:00","submitted_by":null}""",
             request.jsonBody(),
         )
     }
@@ -353,6 +439,7 @@ class EventApiTest : ApiTestBase() {
                     "name": "My Pending Meetup",
                     "website": "https://example.com",
                     "status": "pending",
+                    "submitted_by": {"id": 123, "name": "satoshi"},
                     "starts_at": "2026-11-01T18:00:00Z",
                     "type": "meetup",
                     "description": "Weekly meetup, all welcome"
@@ -383,6 +470,8 @@ class EventApiTest : ApiTestBase() {
         Assert.assertEquals("meetup", events[0].type)
         Assert.assertEquals("Weekly meetup, all welcome", events[0].description)
         Assert.assertEquals("pending", events[0].status)
+        Assert.assertEquals(123L, events[0].submittedBy?.id)
+        Assert.assertEquals("satoshi", events[0].submittedBy?.name)
         Assert.assertNull(events[0].endsAt)
         Assert.assertEquals("2026-11-01T18:00:00", events[0].startsAtLocal)
         Assert.assertNull(events[0].endsAtLocal)
@@ -491,7 +580,8 @@ class EventApiTest : ApiTestBase() {
                 "starts_at": "2025-08-29T19:00:00+07:00",
                 "ends_at": "2025-08-29T22:00:00+07:00",
                 "place_osm_id": "node/14385962692",
-                "description": "Weekly meetup, all welcome"
+                "description": "Weekly meetup, all welcome",
+                "submitted_by": {"id": 123, "name": "satoshi"}
             }
         """
 
@@ -508,6 +598,7 @@ class EventApiTest : ApiTestBase() {
                     "ends_at": "2025-08-29T22:00:00+07:00",
                     "place_osm_id": "node/14385962692",
                     "description": "Weekly meetup, all welcome",
+                    "submitted_by": {"id": 123, "name": "satoshi"},
                     "updated_at": "2024-01-01T10:00:00Z"
                 },
                 {

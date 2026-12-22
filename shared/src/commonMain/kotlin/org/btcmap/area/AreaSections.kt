@@ -163,6 +163,7 @@ private fun Event.toGetEventsItem(): GetEventsItem {
         startsAt = startsAt,
         endsAt = endsAt,
         placeOsmId = placeOsmId,
+        submittedBy = submittedBy,
     )
 }
 

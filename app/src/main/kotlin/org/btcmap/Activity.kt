@@ -125,15 +125,27 @@ class Activity : AppCompatActivity() {
                 errorDescription = callback.errorDescription,
             )
             when (outcome) {
-                is OsmAuthOutcome.SignedIn, is OsmAuthOutcome.Linked -> {
+                is OsmAuthOutcome.SignedIn -> {
                     val root = supportFragmentManager
                         .findFragmentById(R.id.fragmentContainerView) as? AppRootFragment
                     root?.openRoute(AppRoute.UserProfile)
                 }
 
-                is OsmAuthOutcome.Failed -> showMessage(
-                    outcome.error.userFacingMessage(Strings.current()["failed_to_sign_in"]),
-                )
+                is OsmAuthOutcome.Linked -> {
+                    val root = supportFragmentManager
+                        .findFragmentById(R.id.fragmentContainerView) as? AppRootFragment
+                    root?.openRoute(AppRoute.UserProfile)
+                    showMessage(Strings.current()["osm_account_linked"])
+                }
+
+                is OsmAuthOutcome.Failed -> {
+                    val fallback = if (outcome.wasLinking) {
+                        "failed_to_link_osm"
+                    } else {
+                        "failed_to_sign_in"
+                    }
+                    showMessage(outcome.error.userFacingMessage(Strings.current()[fallback]))
+                }
             }
         }
     }

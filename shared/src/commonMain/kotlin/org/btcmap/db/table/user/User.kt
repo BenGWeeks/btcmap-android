@@ -17,6 +17,10 @@ data class User(
     val geofence: List<Long> = emptyList(),
     /** Optional public display name; null falls back to [name]. */
     val displayName: String? = null,
+    /** Numeric OpenStreetMap user id linked to the account, or null. */
+    val osmId: Long? = null,
+    /** OpenStreetMap display name cached at link/login time, or null. */
+    val osmUsername: String? = null,
 )
 
 /** The name to show for this user: the display name when set, else the username. */
