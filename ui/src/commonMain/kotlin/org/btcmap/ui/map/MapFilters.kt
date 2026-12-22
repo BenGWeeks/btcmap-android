@@ -18,7 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -134,6 +140,8 @@ private fun FilterSheet(
                         Modifier.weight(1f).clip(CircleShape)
                             .background(if (selected) Ink.surface else Color.Transparent)
                             .selectable(selected, role = Role.Tab) { layers = index == 1 }
+                            .heightIn(min = 48.dp)
+                            .wrapContentHeight()
                             .padding(vertical = 11.dp),
                         textAlign = TextAlign.Center,
                         fontSize = 14.sp,
@@ -168,7 +176,9 @@ private fun FilterSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!layers && count != null) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {
+                        liveRegion = LiveRegionMode.Polite
+                    }) {
                         Text(strings["filter_matches"], fontSize = 12.sp, color = Ink.muted)
                         Text(count.toString(), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ink.text)
                     }
@@ -252,7 +262,7 @@ private fun BusinessChoices(
             }
         }
     }
-    Text(strings["filter_more"], Modifier.padding(top = 12.dp, bottom = 4.dp),
+    Text(strings["filter_more"], Modifier.semantics { heading() }.padding(top = 12.dp, bottom = 4.dp),
         color = Ink.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     Detail.entries.forEach { detail ->
         val enabled = detail != Detail.Saved || state.saved != null || detail in choices.details
@@ -278,9 +288,12 @@ private fun BusinessChoices(
 @Composable
 private fun Section(title: String, strings: Strings, expanded: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(title, Modifier.weight(1f).semantics { heading() }, color = Ink.text,
+            fontSize = 16.sp, fontWeight = FontWeight.Bold)
         TextButton(onClick = onClick) {
-            Text(strings[if (expanded) "filter_collapse" else "filter_expand"], color = Ink.accent, fontSize = 13.sp)
+            val action = strings[if (expanded) "filter_collapse" else "filter_expand"]
+            Text(action, Modifier.clearAndSetSemantics { contentDescription = "$title, $action" },
+                color = Ink.accent, fontSize = 13.sp)
             MaterialSymbol(if (expanded) "expand_less" else "expand_more", null, tint = Ink.accent, size = 17.sp)
         }
     }
@@ -359,6 +372,8 @@ internal fun FilterSummary(
                     state.applied = suggested
                     onSearch()
                 }
+            }.semantics {
+                if (suggested == null) liveRegion = LiveRegionMode.Polite
             }.heightIn(min = 48.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),

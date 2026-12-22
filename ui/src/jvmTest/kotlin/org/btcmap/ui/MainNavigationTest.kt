@@ -40,7 +40,7 @@ import org.btcmap.ui.map.SearchOverlay
 @OptIn(ExperimentalTestApi::class)
 class MainNavigationTest {
     private val labels = appLabels(
-        strings = Strings.current(),
+        strings = Strings.forLocale("en"),
         currentStyle = MapStyle.Auto,
         formatNumber = { value, _ -> value.toString() },
         formatBytes = { "$it B" },
@@ -66,7 +66,7 @@ class MainNavigationTest {
             }
         }
         onNodeWithText(labels.mapMenu.filters).assertHeightIsAtLeast(48.dp).performClick()
-        onNodeWithText("Map layers").performClick()
+        onNodeWithText("Map layers").assertHeightIsAtLeast(48.dp).performClick()
         onNodeWithTag(MARKER_FILTER_MERCHANTS_TAG).assertIsOn()
         onNodeWithTag(MARKER_FILTER_EVENTS_TAG).assertIsOn().performClick()
         onNodeWithTag(MARKER_FILTER_EXCHANGES_TAG).assertIsOff().performClick()
@@ -90,6 +90,8 @@ class MainNavigationTest {
             }
         }
         onNodeWithText("Filters").performClick()
+        onNodeWithContentDescription("Business type, Show all").assertExists()
+        onNodeWithContentDescription("Cuisine, Show all").assertExists()
         onNodeWithText("Restaurants").performClick()
         onNodeWithContentDescription(labels.mapMenu.close).performClick()
         runOnIdle { assertEquals(0, state.applied.size) }
