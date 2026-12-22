@@ -1,7 +1,6 @@
 package org.btcmap.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -208,15 +207,7 @@ private fun MainNavigationBar(
                     .clickable(role = Role.Button, onClick = onAdd)
                     .padding(bottom = 7.dp),
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(bottom = 3.dp).size(52.dp)
-                        .shadow(5.dp, CircleShape)
-                        .background(BtcMapBrandBlue, CircleShape)
-                        .border(3.dp, MapMenuColors.surface, CircleShape),
-                ) {
-                    MaterialSymbol("add", null, tint = Color.White, size = 27.sp)
-                }
+                AddMapPin(Modifier.padding(bottom = 3.dp).size(52.dp))
                 NavigationLabel(
                     labels.mapMenu.add,
                     adding,
