@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,6 +27,9 @@ import kotlin.test.assertTrue
 import org.btcmap.i18n.Strings
 import org.btcmap.map.MapArea
 import org.btcmap.settings.MapStyle
+import org.btcmap.ui.map.BusinessFilterState
+import org.btcmap.ui.map.BusinessType
+import org.btcmap.ui.map.Cuisine
 import org.btcmap.ui.map.DEFAULT_VISIBLE_MARKER_KINDS
 import org.btcmap.ui.map.MARKER_FILTER_EVENTS_TAG
 import org.btcmap.ui.map.MARKER_FILTER_EXCHANGES_TAG
@@ -34,12 +38,11 @@ import org.btcmap.ui.map.MARKER_FILTER_NOTES_TAG
 import org.btcmap.ui.map.MapFilters
 import org.btcmap.ui.map.MarkerKind
 import org.btcmap.ui.map.SearchOverlay
-import org.btcmap.ui.map.toggled
 
 @OptIn(ExperimentalTestApi::class)
 class MainNavigationTest {
     private val labels = appLabels(
-        strings = Strings.current(),
+        strings = Strings.forLocale("en"),
         currentStyle = MapStyle.Auto,
         formatNumber = { value, _ -> value.toString() },
         formatBytes = { "$it B" },
@@ -50,6 +53,7 @@ class MainNavigationTest {
     fun mapFiltersShowTheExistingLayerChoicesAndYieldToSearch() = runComposeUiTest {
         var visible by mutableStateOf(DEFAULT_VISIBLE_MARKER_KINDS)
         var searching by mutableStateOf(false)
+        val filters = BusinessFilterState()
         setContent {
             AppTheme {
                 SearchOverlay(
@@ -58,22 +62,58 @@ class MainNavigationTest {
                     results = emptyList(),
                     onResultClick = {},
                     active = searching,
-                    filterAction = { MapFilters(labels.mapMenu, visible) { visible = visible.toggled(it) } },
+                    filterAction = { MapFilters(labels.mapMenu, visible, filters, mutableStateOf(emptySet())) { visible = it } },
                     modifier = Modifier.requiredWidth(340.dp),
                 )
             }
         }
         onNodeWithText(labels.mapMenu.filters).assertHeightIsAtLeast(48.dp).performClick()
+        onNodeWithText("Map layers").assertHeightIsAtLeast(48.dp).performClick()
         onNodeWithTag(MARKER_FILTER_MERCHANTS_TAG).assertIsOn()
         onNodeWithTag(MARKER_FILTER_EVENTS_TAG).assertIsOn().performClick()
         onNodeWithTag(MARKER_FILTER_EXCHANGES_TAG).assertIsOff().performClick()
         onNodeWithTag(MARKER_FILTER_NOTES_TAG).assertIsOn()
+        onNodeWithText("Show on map").performClick()
         runOnIdle {
             assertEquals(setOf(MarkerKind.Merchants, MarkerKind.Exchanges, MarkerKind.Notes), visible)
             searching = true
         }
         onNodeWithText(labels.mapMenu.filters).assertDoesNotExist()
         onNodeWithTag(MARKER_FILTER_MERCHANTS_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun businessFiltersStageChangesUntilApplyAndCanBeReset() = runComposeUiTest {
+        val state = BusinessFilterState().apply { directory = emptyMap() }
+        var visible by mutableStateOf(setOf(MarkerKind.Events))
+        setContent {
+            AppTheme {
+                MapFilters(labels.mapMenu, visible, state, mutableStateOf(emptySet())) { visible = it }
+            }
+        }
+        onNodeWithText("Filters").performClick()
+        onNodeWithContentDescription("Business type, Show all").assertExists()
+        onNodeWithContentDescription("Cuisine, Show all").assertExists()
+        onNodeWithText("Restaurants").performClick()
+        onNodeWithContentDescription(labels.mapMenu.close).performClick()
+        runOnIdle { assertEquals(0, state.applied.size) }
+        onNodeWithText("Filters").performClick()
+        onNodeWithText("Restaurants").assertIsOff().performClick()
+        onNodeWithText("Cafés").performClick()
+        onNodeWithText("Pizza").performClick()
+        onNodeWithText("Show on map").performClick()
+        runOnIdle {
+            assertEquals(setOf(BusinessType.Restaurant, BusinessType.Cafe), state.applied.types)
+            assertEquals(setOf(Cuisine.Pizza), state.applied.cuisines)
+            assertEquals(setOf(MarkerKind.Merchants, MarkerKind.Events), visible)
+        }
+        onNodeWithText("Filters · 3").performClick()
+        onNodeWithText("Reset").performClick()
+        onNodeWithText("Show on map").performClick()
+        runOnIdle {
+            assertEquals(0, state.applied.size)
+            assertEquals(DEFAULT_VISIBLE_MARKER_KINDS, visible)
+        }
     }
 
     @Test

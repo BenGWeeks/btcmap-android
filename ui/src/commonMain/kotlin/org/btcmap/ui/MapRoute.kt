@@ -18,6 +18,7 @@ import org.btcmap.account.isAdmin
 import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deleteEvent
 import org.btcmap.api.deletePlaceImage
+import org.btcmap.api.getBusinessTags
 import org.btcmap.api.getPendingEvents
 import org.btcmap.api.getPlaceCoordinates
 import org.btcmap.api.getPlaceImages
@@ -53,10 +54,8 @@ import org.btcmap.settings.showAttribution
 import org.btcmap.settings.verifiedFilterMinVerifiedAt
 import org.btcmap.sync.SyncEvent
 import org.btcmap.sync.SyncState
-import org.btcmap.ui.map.MapFilters
 import org.btcmap.ui.map.MarkerKind
 import org.btcmap.ui.map.categoryToken
-import org.btcmap.ui.map.toggled
 import org.btcmap.util.rethrowIfCancellation
 
 /**
@@ -97,6 +96,7 @@ internal fun MapRoute(
     val syncState by services.syncController.state.collectAsState()
     val updateAvailable by platform.updateAvailable.collectAsState()
 
+    val businesses = mapNavigation.businesses
     var currentOpenPlaceId by remember { mutableStateOf(openPlaceId) }
     var openTarget by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     // The kind to reveal when moving to [openTarget]. Only a note focus sets
@@ -146,8 +146,20 @@ internal fun MapRoute(
     // a promotion made elsewhere is reflected.
     LaunchedEffect(userVersion, syncState) {
         val user = withContext(ioDispatcher) { services.db.user.select() }
+        businesses.saved = user?.savedPlaces?.map { it.id }?.toSet()
         isAdmin = user?.isAdmin() == true
         canManageEvents = user?.canManageEvents() == true
+    }
+
+    LaunchedEffect(businesses.requested) {
+        if (!businesses.requested) return@LaunchedEffect
+        try {
+            businesses.directory = withContext(ioDispatcher) { services.api.getBusinessTags() }
+        } catch (t: Throwable) {
+            t.rethrowIfCancellation()
+            businesses.failed = true
+        }
+        businesses.requested = false
     }
 
     // The pending-event count is a network read: refetched when the
@@ -205,6 +217,7 @@ internal fun MapRoute(
         scope.launch {
             try {
                 SavedItems.togglePlace(services.api, services.db, place.id, place.name.orEmpty())
+                userVersion++
                 bookmarked = SavedItems.isPlaceSaved(services.db, place.id)
             } catch (t: Throwable) {
                 t.rethrowIfCancellation()
@@ -264,11 +277,7 @@ internal fun MapRoute(
         iconFont = services.iconFont,
         placeSheetStrings = labels.placeStrings,
         mapNavigation = mapNavigation,
-        filterAction = {
-            MapFilters(labels.mapMenu, visibleMarkerKinds) { kind ->
-                onMarkerKindsChange(visibleMarkerKinds.toggled(kind))
-            }
-        },
+        filterLabels = labels.mapMenu,
         onAddPlaceFromPoi = { poi ->
             if (services.settings.authorized) {
                 onNavigate(
