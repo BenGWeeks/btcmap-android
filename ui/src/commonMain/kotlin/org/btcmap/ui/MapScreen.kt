@@ -95,7 +95,6 @@ import org.btcmap.ui.map.MapCameraState
 import org.btcmap.ui.map.MapObjectLayers
 import org.btcmap.ui.map.MarkerBitmapFactory
 import org.btcmap.ui.map.MarkerClickHandler
-import org.btcmap.ui.map.MapFilters
 import org.btcmap.ui.map.MarkerFilterButtons
 import org.btcmap.ui.map.MarkerKind
 import org.btcmap.ui.map.mapSearchBarMargin
@@ -212,6 +211,7 @@ fun MapScreen(
     iconFont: FontFamily?,
     placeSheetStrings: PlaceSheetStrings,
     mapNavigation: MapNavigationState? = null,
+    filterAction: (@Composable () -> Unit)? = null,
     searchActions: SearchActions? = null,
     /**
      * Creates a place at the map centre, if the host can. The map supplies the
@@ -1410,7 +1410,7 @@ fun MapScreen(
                         )
                     }
                 }
-                if (mapNavigation == null) {
+                if (filterAction == null) {
                     MarkerFilterButtons(
                         visible = visibleMarkerKinds,
                         onToggle = { kind -> onMarkerKindsChange(visibleMarkerKinds.toggled(kind)) },
@@ -1427,13 +1427,7 @@ fun MapScreen(
                 boostedMarkerColor = palette.boostedMarkerBackground,
                 onResultClick = onSearchResultClick,
                 actions = mapSearchActions,
-                filterAction = if (mapNavigation == null) null else {
-                    {
-                        MapFilters(mapNavigation.labels, visibleMarkerKinds) { kind ->
-                            onMarkerKindsChange(visibleMarkerKinds.toggled(kind))
-                        }
-                    }
-                },
+                filterAction = filterAction,
                 addLocationLabels = addLocationLabels,
                 placeholder = searchPlaceholder,
                 nominatimResults = searchResults.nominatim,

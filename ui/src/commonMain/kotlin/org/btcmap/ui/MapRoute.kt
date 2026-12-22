@@ -53,8 +53,10 @@ import org.btcmap.settings.showAttribution
 import org.btcmap.settings.verifiedFilterMinVerifiedAt
 import org.btcmap.sync.SyncEvent
 import org.btcmap.sync.SyncState
+import org.btcmap.ui.map.MapFilters
 import org.btcmap.ui.map.MarkerKind
 import org.btcmap.ui.map.categoryToken
+import org.btcmap.ui.map.toggled
 import org.btcmap.util.rethrowIfCancellation
 
 /**
@@ -262,6 +264,11 @@ internal fun MapRoute(
         iconFont = services.iconFont,
         placeSheetStrings = labels.placeStrings,
         mapNavigation = mapNavigation,
+        filterAction = {
+            MapFilters(labels.mapMenu, visibleMarkerKinds) { kind ->
+                onMarkerKindsChange(visibleMarkerKinds.toggled(kind))
+            }
+        },
         onAddPlaceFromPoi = { poi ->
             if (services.settings.authorized) {
                 onNavigate(

@@ -5,9 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -40,9 +40,10 @@ internal fun MapFilters(labels: MapMenuLabels, visible: Set<MarkerKind>, onToggl
     var expanded by remember { mutableStateOf(false) }
     Box(Modifier.padding(end = 7.dp)) {
         Row(
-            modifier = Modifier.clip(CircleShape).background(MapMenuColors.highlight)
+            modifier = Modifier.clip(CircleShape)
                 .clickable(role = Role.Button) { expanded = true }
-                .height(42.dp).padding(horizontal = 11.dp),
+                .height(48.dp).padding(vertical = 3.dp)
+                .background(MapMenuColors.highlight, CircleShape).padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
@@ -72,7 +73,7 @@ internal fun MapFilters(labels: MapMenuLabels, visible: Set<MarkerKind>, onToggl
                 }
                 val checked = kind in visible
                 Row(
-                    modifier = Modifier.width(294.dp).testTag(tag)
+                    modifier = Modifier.widthIn(max = 294.dp).fillMaxWidth().testTag(tag)
                         .toggleable(checked, role = Role.Checkbox) { onToggle(kind) }
                         .padding(horizontal = 18.dp, vertical = 13.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

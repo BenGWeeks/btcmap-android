@@ -128,7 +128,7 @@ fun AppRoot(
 ) {
     AppTheme(iconFont = services.iconFont) {
         val nav = rememberNavController(startRoute)
-        val mapNavigation = remember(labels.mapMenu) { MapNavigationState(labels.mapMenu) }
+        val mapNavigation = remember { MapNavigationState() }
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) { registerBack { nav.pop() } }
         // The auth dialog is shown by the root, so any screen can ask for a
@@ -193,10 +193,7 @@ fun AppRoot(
         // the maps with the newly picked style.
         val mapStyle = services.rememberMapStyle()
 
-        // The system bars overlay the current screen. The map is full-bleed and
-        // can be a light style in a dark app, so its own style decides the icon
-        // tint there; every other screen paints the theme background, which
-        // already matches the platform's choice.
+        // The status bar overlays the map, whose style can differ from the app theme.
         val systemDark = isSystemInDarkTheme()
         PlatformSystemBarIcons(
             light = if (route == AppRoute.Map) {
@@ -370,7 +367,7 @@ fun AppRoot(
                     if (MarkerKind.Notes !in visibleMarkerKinds) {
                         setVisibleMarkerKinds(visibleMarkerKinds + MarkerKind.Notes)
                     }
-                    back()
+                    nav.returnFromSubmittedNote(back)
                 },
             )
 
@@ -523,7 +520,7 @@ fun AppRoot(
             AppRoute.Saved -> SavedRoute(
                 areas = savedShowsAreas,
                 onSelectAreas = { savedShowsAreas = it },
-                signedIn = services.settings.authorized,
+                signedIn = remember(authReload) { services.settings.authorized },
                 services = services,
                 labels = labels,
                 onBack = back,

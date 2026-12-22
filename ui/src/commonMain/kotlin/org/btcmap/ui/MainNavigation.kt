@@ -46,6 +46,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,7 +84,7 @@ internal object MapMenuColors {
 private val AddRise = 16.dp
 
 /** Read on a tap, so moving the camera does not recompose the navigation bar. */
-class MapNavigationState(internal val labels: MapMenuLabels) {
+class MapNavigationState {
     internal var center: (() -> Pair<Double, Double>)? = null
     internal var areas: List<MapArea> = emptyList()
 
@@ -90,6 +93,11 @@ class MapNavigationState(internal val labels: MapMenuLabels) {
         areaNames = areas.map { it.name },
         areaTypes = areas.map { it.type },
     )
+}
+
+/** A successful note submission reveals the map, even when Add was opened on another tab. */
+internal fun NavController<AppRoute>.returnFromSubmittedNote(back: () -> Unit) {
+    if (AppRoute.Map in routes) popTo(AppRoute.Map) else back()
 }
 
 private fun AppRoute.isMainDestination() =
@@ -138,7 +146,8 @@ internal fun MainNavigation(
         )
     }
     Column(
-        modifier = modifier,
+        // Only the sheet's copy of the bar should be reachable while it is open.
+        modifier = if (addAt == null) modifier else modifier.clearAndSetSemantics {},
         verticalArrangement = Arrangement.spacedBy(if (showBar) -AddRise else 0.dp),
     ) {
         Box(
@@ -195,6 +204,7 @@ private fun MainNavigationBar(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.weight(1f)
+                    .semantics { if (adding) stateDescription = labels.mapMenu.heading }
                     .clickable(role = Role.Button, onClick = onAdd)
                     .padding(bottom = 7.dp),
             ) {
@@ -293,11 +303,19 @@ private fun AddLocationSheet(
                 onAdd(AppRoute.AddPlace(lat, lon))
             }
             HorizontalDivider(color = MapMenuColors.divider)
-            AddOption(labels.addEvent, menu.eventHint, "calendar_month", Color(0xFF385DA7), Color(0xFFE8EFFF)) {
+            AddOption(
+                labels.addEvent, menu.eventHint, "calendar_month",
+                tint = if (MapMenuColors.dark) Color(0xFFB4CCFF) else Color(0xFF385DA7),
+                fill = if (MapMenuColors.dark) Color(0xFF233F6C) else Color(0xFFE8EFFF),
+            ) {
                 onAdd(AppRoute.AddEvent(lat, lon))
             }
             HorizontalDivider(color = MapMenuColors.divider)
-            AddOption(labels.addNote, menu.noteHint, "sticky_note_2", Color(0xFF97551B), Color(0xFFFFF1DC)) {
+            AddOption(
+                labels.addNote, menu.noteHint, "sticky_note_2",
+                tint = if (MapMenuColors.dark) Color(0xFFFFD29E) else Color(0xFF97551B),
+                fill = if (MapMenuColors.dark) Color(0xFF55381A) else Color(0xFFFFF1DC),
+            ) {
                 onAdd(AppRoute.AddNote(lat, lon))
             }
         }

@@ -32,6 +32,34 @@ internal fun SavedRoute(
     onShowAuth: () -> Unit,
     onOpen: (AppRoute) -> Unit,
 ) {
+    SavedScreen(
+        labels = labels,
+        signedIn = signedIn,
+        areas = areas,
+        onSelectAreas = onSelectAreas,
+        onBack = onBack,
+        onShowAuth = onShowAuth,
+        load = { if (areas) services.db.loadSavedAreas() else services.db.loadSavedPlaces() },
+        delete = {
+            if (areas) SavedItems.removeArea(services.api, services.db, it.id)
+            else SavedItems.removePlace(services.api, services.db, it.id)
+        },
+        onOpen = onOpen,
+    )
+}
+
+@Composable
+internal fun SavedScreen(
+    labels: AppLabels,
+    signedIn: Boolean,
+    areas: Boolean,
+    onSelectAreas: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onShowAuth: () -> Unit,
+    load: suspend () -> List<SavedItemUi>,
+    delete: suspend (SavedItemUi) -> Unit,
+    onOpen: (AppRoute) -> Unit,
+) {
     ScreenPage(title = labels.feedSavedTab, onBack = onBack, backContentDescription = labels.back) {
         Column(Modifier.fillMaxSize()) {
             PrimaryTabRow(selectedTabIndex = if (areas) 1 else 0) {
@@ -53,21 +81,14 @@ internal fun SavedRoute(
                 }
             } else {
                 key(areas) {
-                    if (areas) {
-                        SavedItemsScreen(
-                            labels = labels.savedAreas,
-                            load = { services.db.loadSavedAreas() },
-                            delete = { SavedItems.removeArea(services.api, services.db, it.id) },
-                            onOpen = { onOpen(AppRoute.Area(it.id, it.name)) },
-                        )
-                    } else {
-                        SavedItemsScreen(
-                            labels = labels.savedPlaces,
-                            load = { services.db.loadSavedPlaces() },
-                            delete = { SavedItems.removePlace(services.api, services.db, it.id) },
-                            onOpen = { onOpen(AppRoute.Place(it.id, it.name)) },
-                        )
-                    }
+                    SavedItemsScreen(
+                        labels = if (areas) labels.savedAreas else labels.savedPlaces,
+                        load = load,
+                        delete = delete,
+                        onOpen = { item ->
+                            onOpen(if (areas) AppRoute.Area(item.id, item.name) else AppRoute.Place(item.id, item.name))
+                        },
+                    )
                 }
             }
         }

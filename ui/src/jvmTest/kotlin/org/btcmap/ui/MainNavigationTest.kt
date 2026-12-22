@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -60,7 +61,7 @@ class MainNavigationTest {
                 )
             }
         }
-        onNodeWithText(labels.mapMenu.filters).performClick()
+        onNodeWithText(labels.mapMenu.filters).assertHeightIsAtLeast(48.dp).performClick()
         onNodeWithTag(MARKER_FILTER_MERCHANTS_TAG).assertIsOn()
         onNodeWithTag(MARKER_FILTER_EVENTS_TAG).assertIsOn().performClick()
         onNodeWithTag(MARKER_FILTER_EXCHANGES_TAG).assertIsOff().performClick()
@@ -74,8 +75,54 @@ class MainNavigationTest {
     }
 
     @Test
+    fun savedRequiresSignInAndOpensTheRightKindOfItemAfterTabChanges() = runComposeUiTest {
+        var areas by mutableStateOf(false)
+        var signedIn by mutableStateOf(false)
+        val opened = mutableListOf<AppRoute>()
+        setContent {
+            AppTheme {
+                SavedScreen(
+                    labels = labels,
+                    signedIn = signedIn,
+                    areas = areas,
+                    onSelectAreas = { areas = it },
+                    onBack = {},
+                    onShowAuth = { signedIn = true },
+                    load = {
+                        check(signedIn)
+                        listOf(if (areas) SavedItemUi(1, "Cambridge") else SavedItemUi(2, "Cafe"))
+                    },
+                    delete = { error("Unexpected delete") },
+                    onOpen = { opened += it },
+                )
+            }
+        }
+        onNodeWithText(labels.savedAreasTitle).performClick()
+        onNodeWithText("Cambridge").assertDoesNotExist()
+        onNodeWithText(labels.settings.logIn).performClick()
+        onNodeWithText("Cambridge").performClick()
+        onNodeWithText(labels.savedPlacesTitle).performClick()
+        onNodeWithText("Cambridge").assertDoesNotExist()
+        onNodeWithText("Cafe").performClick()
+        assertEquals(listOf(AppRoute.Area(1, "Cambridge"), AppRoute.Place(2, "Cafe")), opened)
+    }
+
+    @Test
+    fun noteSubmissionReturnsToMapOrExitsAStandaloneEditor() {
+        val note = AppRoute.AddNote(52.1, 0.1)
+        val nav = NavController<AppRoute>(AppRoute.Map)
+        nav.push(AppRoute.Settings)
+        nav.push(note)
+        nav.returnFromSubmittedNote { error("Unexpected exit") }
+        assertEquals(listOf(AppRoute.Map), nav.routes.toList())
+        var exited = false
+        NavController<AppRoute>(note).returnFromSubmittedNote { exited = true }
+        assertTrue(exited)
+    }
+
+    @Test
     fun standaloneFeedHasNoMapNavigation() = runComposeUiTest {
-        val map = MapNavigationState(labels.mapMenu)
+        val map = MapNavigationState()
         val nav = NavController<AppRoute>(map.feed())
         setContent {
             AppTheme {
@@ -96,7 +143,7 @@ class MainNavigationTest {
     @Test
     fun switchesTabsWithoutStackingAndUsesTheCurrentMapAreas() = runComposeUiTest {
         val nav = NavController<AppRoute>(AppRoute.Map)
-        val map = MapNavigationState(labels.mapMenu)
+        val map = MapNavigationState()
         setContent {
             AppTheme {
                 MainNavigation(
@@ -131,7 +178,7 @@ class MainNavigationTest {
 
     @Test
     fun addUsesTheCenterAtTapAndKeepsTheSelectedTab() = runComposeUiTest {
-        val map = MapNavigationState(labels.mapMenu)
+        val map = MapNavigationState()
         map.center = { 52.1 to 0.1 }
         val added = mutableListOf<AppRoute>()
         val nav = NavController<AppRoute>(AppRoute.Map)
