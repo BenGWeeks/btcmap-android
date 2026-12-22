@@ -684,7 +684,9 @@ private fun AreaActivityCard(
 private val ACTIVITY_UPDATED_WORD = Regex("""\bupdated\b""", RegexOption.IGNORE_CASE)
 private val ACTIVITY_ADDED_WORD = Regex("""\badded\b""", RegexOption.IGNORE_CASE)
 
-internal fun AreaActivityItem.activityGlyph(): String {
+internal fun AreaActivityItem.activityGlyph(): String = activityGlyph(summary, changes)
+
+internal fun activityGlyph(summary: String, changes: List<AreaActivityChange>): String {
     if (changes.any { it.type == AreaActivityChange.TYPE_DELETED }) return "delete"
     if (changes.any { it.type == AreaActivityChange.TYPE_RESTORED }) return "restore"
     if (changes.any { it.type == AreaActivityChange.TYPE_MOVED }) return "location_on"

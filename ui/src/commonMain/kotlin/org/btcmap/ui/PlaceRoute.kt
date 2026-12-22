@@ -4,7 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,16 +14,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,11 +37,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.btcmap.api.PlaceHistoryItem
 import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deletePlaceImage
+import org.btcmap.api.getPlaceHistory
 import org.btcmap.api.getPlaceImages
 import org.btcmap.api.getPublicUser
 import org.btcmap.api.preferredName
@@ -59,11 +70,24 @@ import org.btcmap.util.rethrowIfCancellation
 /** Test tag on the place screen's overflow action menu. */
 const val PLACE_MENU_TAG = "place-menu"
 
+/** Test tags on the comments/activity panel below the map. */
+const val PLACE_TABS_TAG = "place-tabs"
+const val PLACE_COMMENTS_TAB_TAG = "place-comments-tab"
+const val PLACE_ACTIVITY_TAB_TAG = "place-activity-tab"
+const val PLACE_ACTIVITY_RETRY_TAG = "place-activity-retry"
+
 /** The map's height in the single-column body of a phone-width window. */
 private val PLACE_MAP_HEIGHT = 240.dp
 
 /** How tall the map may get in a wider single-column body. */
 private val PLACE_MAP_MAX_HEIGHT = 360.dp
+
+/** The map's height at the top of the wide place layout. */
+private val PLACE_WIDE_MAP_HEIGHT = 300.dp
+
+/** How far back and how many merged events the place activity tab asks for. */
+private const val PLACE_HISTORY_DAYS = 3650
+private const val PLACE_HISTORY_LIMIT = 1000
 
 /** The width at which the body splits into a map pane and a details pane. */
 private val PLACE_WIDE_LAYOUT_WIDTH = 1024.dp
@@ -71,9 +95,6 @@ private val PLACE_WIDE_LAYOUT_WIDTH = 1024.dp
 /** The details pane's width on a wide window: two fifths, within these bounds. */
 private val PLACE_DETAILS_MIN_WIDTH = 360.dp
 private val PLACE_DETAILS_MAX_WIDTH = 520.dp
-
-/** The inset around the map pane on a wide window. */
-private val PLACE_WIDE_PANE_INSET = 24.dp
 
 /**
  * The standalone place screen route: the shared [PlaceDetails] body under the
@@ -97,6 +118,10 @@ internal fun PlaceRoute(
     var place by remember { mutableStateOf<Place?>(null) }
     var comments by remember { mutableStateOf(emptyList<CommentsAdapterItem>()) }
     var photos by remember { mutableStateOf(emptyList<PlacePhoto>()) }
+    var history by remember { mutableStateOf<List<PlaceHistoryItem>?>(null) }
+    var historyUserNames by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var historyFailed by remember { mutableStateOf(false) }
+    var historyRetryKey by remember { mutableIntStateOf(0) }
     var bookmarked by remember { mutableStateOf(false) }
     var addingPhoto by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
@@ -123,6 +148,30 @@ internal fun PlaceRoute(
         }
         photos = loadPhotos(services, loaded.id)
         bookmarked = SavedItems.isPlaceSaved(services.db, loaded.id)
+    }
+
+    LaunchedEffect(route.placeId, historyRetryKey) {
+        history = null
+        historyUserNames = emptyMap()
+        historyFailed = false
+        try {
+            val loadedHistory = services.api.getPlaceHistory(
+                placeId = route.placeId.toString(),
+                days = PLACE_HISTORY_DAYS,
+                limit = PLACE_HISTORY_LIMIT,
+            )
+            history = loadedHistory
+            launch {
+                loadedHistory.mapNotNull { it.userId }.resolveAuthorNames(
+                    loadAuthorName = { id -> services.api.getPublicUser(id).preferredName },
+                ) { id, name ->
+                    historyUserNames = historyUserNames + (id to name)
+                }
+            }
+        } catch (t: Throwable) {
+            t.rethrowIfCancellation()
+            historyFailed = true
+        }
     }
 
     // A background sync can rewrite the cached place or comments this screen is
@@ -374,9 +423,24 @@ internal fun PlaceRoute(
                     }
                 },
                 showHeader = false,
+                showComments = false,
                 addingPhoto = addingPhoto,
                 scrollable = scrollable,
                 modifier = detailsModifier,
+            )
+        }
+        val tabsPanel: @Composable (Modifier, Boolean) -> Unit = { panelModifier, scrollable ->
+            PlaceTabsPanel(
+                comments = comments,
+                history = history,
+                historyUserNames = historyUserNames,
+                historyFailed = historyFailed,
+                onRetryHistory = { historyRetryKey++ },
+                strings = labels.placeStrings,
+                onOpenUrl = platform::openUrl,
+                userAvatarUrl = { id -> services.api.commentAuthorAvatarUrl(id) },
+                scrollable = scrollable,
+                modifier = panelModifier,
             )
         }
 
@@ -384,13 +448,22 @@ internal fun PlaceRoute(
             val availableWidth = maxWidth
             if (availableWidth >= PLACE_WIDE_LAYOUT_WIDTH) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight()
-                            .padding(bottom = PLACE_WIDE_PANE_INSET),
+                            .fillMaxHeight(),
                     ) {
-                        previewMap(Modifier.fillMaxSize())
+                        previewMap(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(PLACE_WIDE_MAP_HEIGHT),
+                        )
+                        tabsPanel(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            true,
+                        )
                     }
                     Box(
                         modifier = Modifier
@@ -429,8 +502,248 @@ internal fun PlaceRoute(
                             .fillMaxWidth(),
                         false,
                     )
+                    tabsPanel(
+                        Modifier
+                            .widthIn(max = CONTENT_MAX_WIDTH)
+                            .fillMaxWidth(),
+                        false,
+                    )
                 }
             }
+        }
+    }
+}
+
+/**
+ * The panel under the map: the place's comments and its merged activity history
+ * (OSM edits, comments and boosts) as two tabs.
+ */
+@Composable
+fun PlaceTabsPanel(
+    comments: List<CommentsAdapterItem>,
+    history: List<PlaceHistoryItem>?,
+    historyFailed: Boolean,
+    onRetryHistory: () -> Unit,
+    strings: PlaceSheetStrings,
+    onOpenUrl: (String) -> Unit,
+    scrollable: Boolean,
+    historyUserNames: Map<Long, String> = emptyMap(),
+    userAvatarUrl: (Long) -> String? = { null },
+    modifier: Modifier = Modifier,
+) {
+    var tab by remember { mutableStateOf(0) }
+
+    Column(
+        modifier = modifier.testTag(PLACE_TABS_TAG),
+    ) {
+        PrimaryTabRow(selectedTabIndex = tab) {
+            Tab(
+                selected = tab == 0,
+                onClick = { tab = 0 },
+                text = { Text(strings.commentsTitle(comments.size.toLong())) },
+                modifier = Modifier.testTag(PLACE_COMMENTS_TAB_TAG),
+            )
+            Tab(
+                selected = tab == 1,
+                onClick = { tab = 1 },
+                text = {
+                    Text(
+                        history?.let { strings.activityTitle(it.size.toLong()) }
+                            ?: strings.activityTab,
+                    )
+                },
+                modifier = Modifier.testTag(PLACE_ACTIVITY_TAB_TAG),
+            )
+        }
+
+        val contentModifier = if (scrollable) {
+            Modifier.fillMaxWidth().weight(1f)
+        } else {
+            Modifier.fillMaxWidth()
+        }
+        if (tab == 0) {
+            CommentsTabContent(
+                comments = comments,
+                strings = strings,
+                lazy = scrollable,
+                modifier = contentModifier,
+            )
+        } else {
+            ActivityTabContent(
+                history = history,
+                historyUserNames = historyUserNames,
+                failed = historyFailed,
+                onRetry = onRetryHistory,
+                strings = strings,
+                onOpenUrl = onOpenUrl,
+                userAvatarUrl = userAvatarUrl,
+                lazy = scrollable,
+                modifier = contentModifier,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CommentsTabContent(
+    comments: List<CommentsAdapterItem>,
+    strings: PlaceSheetStrings,
+    lazy: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (comments.isEmpty()) {
+        EmptyTabMessage(text = strings.commentsEmpty, modifier = modifier)
+        return
+    }
+    if (lazy) {
+        LazyColumn(
+            modifier = modifier,
+            contentPadding = PaddingValues(top = 8.dp),
+        ) {
+            items(comments, key = { it.id }) { item ->
+                CommentRow(item = item)
+            }
+        }
+    } else {
+        Column(modifier = modifier.padding(top = 8.dp)) {
+            comments.forEach { item ->
+                CommentRow(item = item)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityTabContent(
+    history: List<PlaceHistoryItem>?,
+    historyUserNames: Map<Long, String>,
+    failed: Boolean,
+    onRetry: () -> Unit,
+    strings: PlaceSheetStrings,
+    onOpenUrl: (String) -> Unit,
+    userAvatarUrl: (Long) -> String?,
+    lazy: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    when {
+        failed -> Box(
+            modifier = modifier.fillMaxWidth().padding(32.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = strings.activityError,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .clickable(onClick = onRetry)
+                    .testTag(PLACE_ACTIVITY_RETRY_TAG),
+            )
+        }
+
+        history == null -> Box(
+            modifier = modifier.fillMaxWidth().padding(32.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator()
+        }
+
+        history.isEmpty() -> EmptyTabMessage(text = strings.activityEmpty, modifier = modifier)
+
+        lazy -> LazyColumn(
+            modifier = modifier,
+            contentPadding = PaddingValues(top = 8.dp),
+        ) {
+            items(history) { item ->
+                PlaceHistoryRow(
+                    item = item,
+                    strings = strings,
+                    historyUserNames = historyUserNames,
+                    userAvatarUrl = userAvatarUrl,
+                    onOpenUrl = onOpenUrl,
+                )
+            }
+        }
+
+        else -> Column(modifier = modifier.padding(top = 8.dp)) {
+            history.forEach { item ->
+                PlaceHistoryRow(
+                    item = item,
+                    strings = strings,
+                    historyUserNames = historyUserNames,
+                    userAvatarUrl = userAvatarUrl,
+                    onOpenUrl = onOpenUrl,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyTabMessage(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxWidth().padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun PlaceHistoryRow(
+    item: PlaceHistoryItem,
+    strings: PlaceSheetStrings,
+    historyUserNames: Map<Long, String>,
+    userAvatarUrl: (Long) -> String?,
+    onOpenUrl: (String) -> Unit,
+) {
+    val text = when (item.type) {
+        PlaceHistoryItem.TYPE_COMMENT -> item.comment.orEmpty()
+        PlaceHistoryItem.TYPE_BOOST -> item.durationDays
+            ?.let { strings.boostLabel(it) }
+            .orEmpty()
+
+        else -> item.summary.orEmpty()
+    }
+    val url = item.osmUrl.takeIf { item.type == PlaceHistoryItem.TYPE_OSM }
+    val userId = item.userId
+    Row(
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (url != null) Modifier.clickable { onOpenUrl(url) } else Modifier)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        if (userId != null) {
+            UserAvatar(
+                name = historyUserNames[userId] ?: item.osmUserName.orEmpty(),
+                imageUrl = userAvatarUrl(userId),
+                textStyle = MaterialTheme.typography.titleSmall,
+                size = 40.dp,
+            )
+        } else {
+            AnonymousAvatar()
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 16.dp),
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = strings.activityTime(item.date),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

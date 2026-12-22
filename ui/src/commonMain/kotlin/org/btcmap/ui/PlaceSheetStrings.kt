@@ -29,4 +29,14 @@ data class PlaceSheetStrings(
     val deletePhoto: String,
     val openingHoursClosed: String,
     val openingHoursOpen24_7: String,
+    /** The standalone place screen's comments tab. */
+    val commentsTab: String,
+    /** The standalone place screen's activity tab. */
+    val activityTab: String,
+    val activityTitle: (Long) -> String,
+    val commentsEmpty: String,
+    val activityEmpty: String,
+    val activityError: String,
+    val activityTime: (date: String) -> String,
+    val boostLabel: (days: Long) -> String,
 )

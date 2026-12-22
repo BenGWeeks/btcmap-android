@@ -71,7 +71,9 @@ import org.btcmap.account.isAdmin
 import org.btcmap.account.isRoot
 import org.btcmap.api.ActivityFeedItem
 import org.btcmap.api.AreaActivityItem
+import org.btcmap.api.PlaceHistoryItem
 import org.btcmap.api.getActivity
+import org.btcmap.api.getPlaceHistory
 import org.btcmap.api.getDashboard
 import org.btcmap.api.getPendingEvents
 import org.btcmap.api.revokeEvent
@@ -134,6 +136,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -158,6 +161,7 @@ import org.btcmap.ui.loadPendingEventUi
 import org.btcmap.ui.changedFieldsFrom
 import org.btcmap.ui.PlaceDetails
 import org.btcmap.ui.PlacePhoto
+import org.btcmap.ui.PlaceTabsPanel
 import org.btcmap.ui.toPlacePhoto
 import org.btcmap.api.apiHttpClient
 import org.btcmap.saved.SavedItems
@@ -2262,6 +2266,10 @@ private fun DesktopPlaceScreen(
     var place by remember(placeId) { mutableStateOf<Place?>(null) }
     var comments by remember(placeId) { mutableStateOf<List<org.btcmap.comment.CommentsAdapterItem>>(emptyList()) }
     var photos by remember(placeId) { mutableStateOf<List<PlacePhoto>>(emptyList()) }
+    var history by remember(placeId) { mutableStateOf<List<PlaceHistoryItem>?>(null) }
+    var historyUserNames by remember(placeId) { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var historyFailed by remember(placeId) { mutableStateOf(false) }
+    var historyRetryKey by remember(placeId) { mutableIntStateOf(0) }
     var bookmarked by remember(placeId) { mutableStateOf(false) }
     var addingPhoto by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
@@ -2305,6 +2313,26 @@ private fun DesktopPlaceScreen(
         }
         photos = loadPhotos()
         bookmarked = SavedItems.isPlaceSaved(db, loaded.id)
+    }
+
+    LaunchedEffect(placeId, historyRetryKey) {
+        history = null
+        historyUserNames = emptyMap()
+        historyFailed = false
+        try {
+            val loadedHistory = api.getPlaceHistory(placeId.toString(), days = 3650, limit = 1000)
+            history = loadedHistory
+            launch {
+                loadedHistory.mapNotNull { it.userId }.resolveAuthorNames(
+                    loadAuthorName = { id -> api.getPublicUser(id).preferredName },
+                ) { id, name ->
+                    historyUserNames = historyUserNames + (id to name)
+                }
+            }
+        } catch (t: Throwable) {
+            t.rethrowIfCancellation()
+            historyFailed = true
+        }
     }
 
     LaunchedEffect(placeId) {
@@ -2416,9 +2444,24 @@ private fun DesktopPlaceScreen(
                 }
             },
             showHeader = false,
+            showComments = false,
             addingPhoto = addingPhoto,
             scrollable = scrollable,
             modifier = detailsModifier,
+        )
+    }
+    val tabsPanel: @Composable (Modifier, Boolean) -> Unit = { panelModifier, scrollable ->
+        PlaceTabsPanel(
+            comments = comments,
+            history = history,
+            historyUserNames = historyUserNames,
+            historyFailed = historyFailed,
+            onRetryHistory = { historyRetryKey++ },
+            strings = PLACE_SHEET_STRINGS,
+            onOpenUrl = { url -> openUrl(url) },
+            userAvatarUrl = { id -> api.commentAuthorAvatarUrl(id) },
+            scrollable = scrollable,
+            modifier = panelModifier,
         )
     }
 
@@ -2535,13 +2578,22 @@ private fun DesktopPlaceScreen(
             val availableWidth = maxWidth
             if (availableWidth >= 1024.dp) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight()
-                            .padding(bottom = 24.dp),
+                            .fillMaxHeight(),
                     ) {
-                        previewMap(Modifier.fillMaxSize())
+                        previewMap(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(300.dp),
+                        )
+                        tabsPanel(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            true,
+                        )
                     }
                     Box(
                         modifier = Modifier
@@ -2575,6 +2627,12 @@ private fun DesktopPlaceScreen(
                 ) {
                     previewMap(Modifier.fillMaxWidth().height(mapHeight))
                     details(
+                        Modifier
+                            .widthIn(max = CONTENT_MAX_WIDTH)
+                            .fillMaxWidth(),
+                        false,
+                    )
+                    tabsPanel(
                         Modifier
                             .widthIn(max = CONTENT_MAX_WIDTH)
                             .fillMaxWidth(),

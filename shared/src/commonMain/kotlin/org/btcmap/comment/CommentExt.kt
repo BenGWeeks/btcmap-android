@@ -66,8 +66,21 @@ fun List<Comment>.toAdapterItems(
 suspend fun List<Comment>.resolveAuthorNames(
     loadAuthorName: suspend (Long) -> String?,
     onResolved: suspend (authorId: Long, name: String) -> Unit,
+): Unit = mapNotNull { it.authorId }.resolveAuthorNames(loadAuthorName, onResolved)
+
+/**
+ * Resolves the public usernames for each distinct id in this collection and
+ * reports every resolved name through [onResolved] as soon as it arrives.
+ *
+ * Lookups run concurrently so one slow author does not hold up the others.
+ * Failures are ignored so the item still renders, while coroutine cancellation
+ * propagates.
+ */
+suspend fun Collection<Long>.resolveAuthorNames(
+    loadAuthorName: suspend (Long) -> String?,
+    onResolved: suspend (authorId: Long, name: String) -> Unit,
 ): Unit = coroutineScope {
-    val authorIds = mapNotNull { it.authorId }.distinct()
+    val authorIds = distinct()
     if (authorIds.isEmpty()) return@coroutineScope
 
     val resolved = Channel<Pair<Long, String>>(Channel.UNLIMITED)

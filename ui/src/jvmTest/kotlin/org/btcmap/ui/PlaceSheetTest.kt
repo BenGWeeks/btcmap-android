@@ -223,6 +223,107 @@ class PlaceSheetTest {
     }
 
     @Test
+    fun tabsPanel_switchesBetweenCommentsAndActivity() {
+        val openedUrls = mutableListOf<String>()
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    PlaceTabsPanel(
+                        comments = listOf(
+                            org.btcmap.comment.CommentsAdapterItem(
+                                id = 1L,
+                                comment = "Named comment",
+                                localizedDate = "Jan 1, 2026",
+                                authorName = "satoshi",
+                            ),
+                        ),
+                        history = listOf(
+                            org.btcmap.api.PlaceHistoryItem(
+                                type = org.btcmap.api.PlaceHistoryItem.TYPE_OSM,
+                                placeId = PLACE_ID,
+                                placeName = "Kart Cafe",
+                                osmType = "node",
+                                osmId = 123L,
+                                version = 2L,
+                                changesetId = null,
+                                userId = null,
+                                osmUserId = 12345L,
+                                osmUserName = "alice",
+                                osmUrl = "https://www.openstreetmap.org/node/123",
+                                summary = "alice added website",
+                                changes = emptyList(),
+                                commentId = null,
+                                comment = null,
+                                anonymous = null,
+                                durationDays = null,
+                                date = "2026-04-20T12:00:00Z",
+                            ),
+                            org.btcmap.api.PlaceHistoryItem(
+                                type = org.btcmap.api.PlaceHistoryItem.TYPE_COMMENT,
+                                placeId = PLACE_ID,
+                                placeName = "Kart Cafe",
+                                osmType = null,
+                                osmId = null,
+                                version = null,
+                                changesetId = null,
+                                userId = 42L,
+                                osmUserId = null,
+                                osmUserName = null,
+                                osmUrl = null,
+                                summary = null,
+                                changes = emptyList(),
+                                commentId = 7L,
+                                comment = "Great coffee",
+                                anonymous = false,
+                                durationDays = null,
+                                date = "2026-04-19T12:00:00Z",
+                            ),
+                            org.btcmap.api.PlaceHistoryItem(
+                                type = org.btcmap.api.PlaceHistoryItem.TYPE_BOOST,
+                                placeId = PLACE_ID,
+                                placeName = "Kart Cafe",
+                                osmType = null,
+                                osmId = null,
+                                version = null,
+                                changesetId = null,
+                                userId = null,
+                                osmUserId = null,
+                                osmUserName = null,
+                                osmUrl = null,
+                                summary = null,
+                                changes = emptyList(),
+                                commentId = null,
+                                comment = null,
+                                anonymous = null,
+                                durationDays = 30L,
+                                date = "2026-04-18T12:00:00Z",
+                            ),
+                        ),
+                        historyFailed = false,
+                        onRetryHistory = {},
+                        strings = strings(),
+                        onOpenUrl = { openedUrls += it },
+                        scrollable = false,
+                    )
+                }
+            }
+            onNodeWithText("Comments (1)").assertExists()
+            onNodeWithText("Activity (3)").assertExists()
+            onNodeWithText("Named comment").assertExists()
+            onNodeWithText("Great coffee").assertDoesNotExist()
+
+            onNodeWithTag(PLACE_ACTIVITY_TAB_TAG).performClick()
+            onNodeWithText("alice added website").assertExists()
+            onNodeWithText("Great coffee").assertExists()
+            onNodeWithText("Boosted for 30 days").assertExists()
+            onNodeWithText("Named comment").assertDoesNotExist()
+
+            onNodeWithText("alice added website").performClick()
+            assertEquals(listOf("https://www.openstreetmap.org/node/123"), openedUrls)
+        }
+    }
+
+    @Test
     fun inlineOverflow_revealsTheItemsUnderTheHeader() {
         runComposeUiTest {
             setContent {
@@ -323,6 +424,14 @@ class PlaceSheetTest {
         deletePhoto = "Delete photo",
         openingHoursClosed = "Closed",
         openingHoursOpen24_7 = "24/7",
+        commentsTab = "Comments",
+        activityTab = "Activity",
+        activityTitle = { "Activity ($it)" },
+        commentsEmpty = "No comments yet",
+        activityEmpty = "No activity yet",
+        activityError = "Couldn't load. Tap to retry.",
+        activityTime = { it },
+        boostLabel = { "Boosted for $it days" },
     )
 
     private companion object {

@@ -114,7 +114,10 @@ private const val INVALID_TAG_VALUE_PREFIX = "invalid_tag_value:"
 private const val MISSPELLED_TAG_NAME_PREFIX = "misspelled_tag_name:"
 
 /** The shared strings for the place sheet and standalone place body. */
-fun placeSheetStrings(strings: Strings): PlaceSheetStrings = PlaceSheetStrings(
+fun placeSheetStrings(
+    strings: Strings,
+    formatDate: (String) -> String = { it },
+): PlaceSheetStrings = PlaceSheetStrings(
     directions = strings["directions"],
     openFullScreen = strings["event_open_full_screen"],
     share = strings["share"],
@@ -139,6 +142,18 @@ fun placeSheetStrings(strings: Strings): PlaceSheetStrings = PlaceSheetStrings(
     deletePhoto = strings["delete_photo"],
     openingHoursClosed = strings["opening_hours_closed"],
     openingHoursOpen24_7 = strings["opening_hours_open_24_7"],
+    commentsTab = strings["comments"],
+    activityTab = strings["activity_feed_title"],
+    activityTitle = { count -> strings.format("activity_d", count) },
+    commentsEmpty = strings["no_comments_yet"],
+    activityEmpty = strings["no_activity_yet"],
+    activityError = strings.format(
+        "failed_to_load_tap_to_retry",
+        strings["failed_to_load"],
+        strings["tap_to_retry"],
+    ),
+    activityTime = { date -> relativeTime(strings, date, formatDate) },
+    boostLabel = { days -> strings.plural("activity_boosted_for_days", days.toInt()) },
 )
 
 /**

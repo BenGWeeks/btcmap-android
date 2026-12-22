@@ -120,6 +120,29 @@ internal fun UserAvatar(
     }
 }
 
+/** The anonymous-person avatar shown when a comment or activity has no public author. */
+@Composable
+internal fun AnonymousAvatar(
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = modifier
+            .size(size)
+            .clearAndSetSemantics {},
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            MaterialSymbol(
+                glyph = "person",
+                contentDescription = null,
+            )
+        }
+    }
+}
+
 /** A tonal circular avatar showing [name]'s initials, with no profile picture. */
 @Composable
 internal fun InitialsAvatar(

@@ -176,7 +176,133 @@ class ActivityApiTest : ApiTestBase() {
         Assert.assertNull(change.newValue)
     }
 
+    @Test
+    fun getPlaceHistory_sendsPathAndWindowAndParsesAllTypes() = runTest {
+        enqueueJson(PLACE_HISTORY)
+
+        val items = api().getPlaceHistory(placeId = "5005", days = 7, limit = 50)
+
+        val request = takeRequest()
+        Assert.assertEquals("GET", request.method)
+        Assert.assertEquals("/v4/places/5005/history", request.url.encodedPath)
+        Assert.assertEquals("7", request.url.queryParameter("days"))
+        Assert.assertEquals("50", request.url.queryParameter("limit"))
+
+        Assert.assertEquals(3, items.size)
+
+        val osm = items[0]
+        Assert.assertEquals("osm", osm.type)
+        Assert.assertEquals(5005L, osm.placeId)
+        Assert.assertEquals("Casanova", osm.placeName)
+        Assert.assertEquals("node", osm.osmType)
+        Assert.assertEquals(123456789L, osm.osmId)
+        Assert.assertEquals(3L, osm.version)
+        Assert.assertEquals(987654L, osm.changesetId)
+        Assert.assertEquals(42L, osm.userId)
+        Assert.assertEquals(12345L, osm.osmUserId)
+        Assert.assertEquals("alice", osm.osmUserName)
+        Assert.assertEquals("https://www.openstreetmap.org/node/123456789", osm.osmUrl)
+        Assert.assertEquals("alice changed website from old to new for Casanova", osm.summary)
+        Assert.assertEquals("2026-04-20T12:00:00Z", osm.date)
+        val change = osm.changes.single()
+        Assert.assertEquals("tag_changed", change.type)
+        Assert.assertEquals("website", change.key)
+        Assert.assertEquals("https://old.example", change.oldValue)
+        Assert.assertEquals("https://new.example", change.newValue)
+        Assert.assertEquals("Changed website", change.description)
+
+        val comment = items[1]
+        Assert.assertEquals("comment", comment.type)
+        Assert.assertEquals(1044L, comment.commentId)
+        Assert.assertEquals("Great coffee", comment.comment)
+        Assert.assertEquals(false, comment.anonymous)
+        Assert.assertEquals(42L, comment.userId)
+        Assert.assertEquals("2026-04-19T09:30:00Z", comment.date)
+
+        val boost = items[2]
+        Assert.assertEquals("boost", boost.type)
+        Assert.assertEquals(30L, boost.durationDays)
+        Assert.assertEquals("2026-04-18T08:00:00Z", boost.date)
+    }
+
+    @Test
+    fun getPlaceHistory_parsesNullAndBlankOptionalFields() = runTest {
+        enqueueJson(
+            """
+            [
+                {
+                    "type": "comment",
+                    "place_id": 1,
+                    "place_name": "  ",
+                    "comment_id": 2,
+                    "comment": "Hi",
+                    "anonymous": true,
+                    "user_id": null,
+                    "date": "2026-04-19T09:30:00Z"
+                }
+            ]
+            """.trimIndent(),
+        )
+
+        val item = api().getPlaceHistory("1").single()
+
+        Assert.assertNull(item.placeName)
+        Assert.assertNull(item.userId)
+        Assert.assertNull(item.osmType)
+        Assert.assertNull(item.osmId)
+        Assert.assertNull(item.osmUrl)
+        Assert.assertNull(item.summary)
+        Assert.assertTrue(item.changes.isEmpty())
+        Assert.assertEquals(true, item.anonymous)
+    }
+
     private companion object {
+        const val PLACE_HISTORY = """
+            [
+                {
+                    "type": "osm",
+                    "place_id": 5005,
+                    "place_name": "Casanova",
+                    "osm_type": "node",
+                    "osm_id": 123456789,
+                    "version": 3,
+                    "changeset_id": 987654,
+                    "user_id": 42,
+                    "osm_user_id": 12345,
+                    "osm_user_name": "alice",
+                    "osm_url": "https://www.openstreetmap.org/node/123456789",
+                    "summary": "alice changed website from old to new for Casanova",
+                    "changes": [
+                        {
+                            "type": "tag_changed",
+                            "key": "website",
+                            "old_value": "https://old.example",
+                            "new_value": "https://new.example",
+                            "description": "Changed website"
+                        }
+                    ],
+                    "date": "2026-04-20T12:00:00Z"
+                },
+                {
+                    "type": "comment",
+                    "place_id": 5005,
+                    "place_name": "Casanova",
+                    "comment_id": 1044,
+                    "comment": "Great coffee",
+                    "anonymous": false,
+                    "user_id": 42,
+                    "date": "2026-04-19T09:30:00Z"
+                },
+                {
+                    "type": "boost",
+                    "place_id": 5005,
+                    "place_name": "Casanova",
+                    "duration_days": 30,
+                    "date": "2026-04-18T08:00:00Z"
+                }
+            ]
+        """
+
         const val ACTIVITY = """
             [
                 {

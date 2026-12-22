@@ -181,6 +181,8 @@ fun PlaceDetails(
     overflowInline: Boolean = false,
     /** Whether the body scrolls itself; the standalone screen supplies its own scroll in compact layouts. */
     scrollable: Boolean = true,
+    /** Whether the comments section is drawn here; the standalone screen renders them in its own tab. */
+    showComments: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var overflowExpanded by remember { mutableStateOf(false) }
@@ -504,7 +506,7 @@ fun PlaceDetails(
             OpeningHoursRow(hours = it, strings = strings)
         }
 
-        if (comments.isNotEmpty()) {
+        if (showComments && comments.isNotEmpty()) {
             InfoRow(glyph = "comment", text = strings.commentsTitle(comments.size.toLong()))
             comments.forEach { CommentRow(item = it) }
         }

@@ -60,6 +60,37 @@ data class AreaActivityItem(
 )
 
 /**
+ * One item of a place's merged history (`GET /v4/places/{id}/history`), which
+ * combines OpenStreetMap edits, public comments and paid boosts, newest first.
+ */
+data class PlaceHistoryItem(
+    val type: String,
+    val placeId: Long,
+    val placeName: String?,
+    val osmType: String?,
+    val osmId: Long?,
+    val version: Long?,
+    val changesetId: Long?,
+    val userId: Long?,
+    val osmUserId: Long?,
+    val osmUserName: String?,
+    val osmUrl: String?,
+    val summary: String?,
+    val changes: List<AreaActivityChange>,
+    val commentId: Long?,
+    val comment: String?,
+    val anonymous: Boolean?,
+    val durationDays: Long?,
+    val date: String,
+) {
+    companion object {
+        const val TYPE_OSM = "osm"
+        const val TYPE_COMMENT = "comment"
+        const val TYPE_BOOST = "boost"
+    }
+}
+
+/**
  * Fetches the merged activity feed. [areaIds] accepts numeric area ids or url
  * aliases; [placeIds] are integer place ids. When both are given the endpoint
  * returns the union, deduplicated server-side.
@@ -104,6 +135,24 @@ suspend fun Api.getAreaActivity(
     return call(HttpMethod.Get, url) { it.toAreaActivityItems() }
 }
 
+/**
+ * Fetches a place's merged history (`GET /v4/places/{id}/history`): OSM edits,
+ * public comments and paid boosts, newest first. [placeId] accepts a BTC Map
+ * numeric id or an OSM id (`element_type:id`).
+ */
+suspend fun Api.getPlaceHistory(
+    placeId: String,
+    days: Int = 30,
+    limit: Int = 100,
+): List<PlaceHistoryItem> {
+    val url = buildUrl("v4", "places", placeId, "history") {
+        parameters.append("days", "$days")
+        parameters.append("limit", "$limit")
+    }
+
+    return call(HttpMethod.Get, url) { it.toPlaceHistoryItems() }
+}
+
 private fun String.toActivityFeedItems(): List<ActivityFeedItem> {
     return toJsonArray().map {
         ActivityFeedItem(
@@ -135,19 +184,48 @@ private fun String.toAreaActivityItems(): List<AreaActivityItem> {
             osmUserName = item.nonBlankStringOrNull("osm_user_name"),
             osmUrl = item.string("osm_url"),
             summary = item.string("summary"),
-            changes = item.arrayOrNull("changes")
-                ?.map { changeElement ->
-                    val change = changeElement.jsonObject
-                    AreaActivityChange(
-                        type = change.string("type"),
-                        key = change.nonBlankStringOrNull("key"),
-                        oldValue = change.stringOrNull("old_value"),
-                        newValue = change.stringOrNull("new_value"),
-                        description = change.string("description"),
-                    )
-                }
-                .orEmpty(),
+            changes = item.toActivityChanges(),
             date = item.string("date"),
         )
     }
 }
+
+private fun String.toPlaceHistoryItems(): List<PlaceHistoryItem> {
+    return toJsonArray().map { element ->
+        val item = element.jsonObject
+        PlaceHistoryItem(
+            type = item.string("type"),
+            placeId = item.long("place_id"),
+            placeName = item.nonBlankStringOrNull("place_name"),
+            osmType = item.nonBlankStringOrNull("osm_type"),
+            osmId = item.longOrNull("osm_id"),
+            version = item.longOrNull("version"),
+            changesetId = item.longOrNull("changeset_id"),
+            userId = item.longOrNull("user_id"),
+            osmUserId = item.longOrNull("osm_user_id"),
+            osmUserName = item.nonBlankStringOrNull("osm_user_name"),
+            osmUrl = item.nonBlankStringOrNull("osm_url"),
+            summary = item.nonBlankStringOrNull("summary"),
+            changes = item.toActivityChanges(),
+            commentId = item.longOrNull("comment_id"),
+            comment = item.nonBlankStringOrNull("comment"),
+            anonymous = item.booleanOrNull("anonymous"),
+            durationDays = item.longOrNull("duration_days"),
+            date = item.string("date"),
+        )
+    }
+}
+
+private fun kotlinx.serialization.json.JsonObject.toActivityChanges(): List<AreaActivityChange> =
+    arrayOrNull("changes")
+        ?.map { changeElement ->
+            val change = changeElement.jsonObject
+            AreaActivityChange(
+                type = change.string("type"),
+                key = change.nonBlankStringOrNull("key"),
+                oldValue = change.stringOrNull("old_value"),
+                newValue = change.stringOrNull("new_value"),
+                description = change.string("description"),
+            )
+        }
+        .orEmpty()

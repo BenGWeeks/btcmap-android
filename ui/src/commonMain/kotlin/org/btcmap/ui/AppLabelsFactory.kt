@@ -539,7 +539,7 @@ fun appLabels(
         networkError = strings["could_not_reach_server"],
         signInWithOsm = strings["sign_in_with_osm"],
     ),
-    placeStrings = placeSheetStrings(strings),
+    placeStrings = placeSheetStrings(strings, formatFeedDate),
     addLocation = AddLocationLabels(
         addPlace = strings["add_place_title"],
         addEvent = strings["add_event"],
