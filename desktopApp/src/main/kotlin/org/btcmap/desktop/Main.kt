@@ -154,7 +154,7 @@ import org.btcmap.api.verifyArea
 import org.btcmap.ui.PlaceAction
 import org.btcmap.ui.PLACE_PHOTO_FULL_SIZE
 import org.btcmap.ui.PLACE_PHOTO_THUMBNAIL_SIZE
-import org.btcmap.ui.PendingEventUi
+import org.btcmap.ui.loadPendingEventUi
 import org.btcmap.ui.changedFieldsFrom
 import org.btcmap.ui.PlaceDetails
 import org.btcmap.ui.PlacePhoto
@@ -274,6 +274,7 @@ import org.btcmap.ui.styleNameKey
 import org.btcmap.ui.AreaStrings
 import org.btcmap.ui.EventScreen
 import org.btcmap.ui.EventScreenLabels
+import org.btcmap.ui.rememberEventSubmitterName
 import org.btcmap.ui.EventDeleteAction
 import org.btcmap.ui.EventDeleteMenuItem
 import org.btcmap.ui.EventEditAction
@@ -303,7 +304,6 @@ import org.btcmap.db.table.area.Area
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.db.table.user.preferredName
-import org.btcmap.event.withoutEventWebsitePlaceholder
 import org.btcmap.db.table.place.Place
 import org.btcmap.db.table.place.toMarker
 import org.btcmap.i18n.getLocalizedDescription
@@ -1346,21 +1346,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
 
                         Route.EventReview -> EventReviewScreen(
                             labels = EVENT_REVIEW_LABELS,
-                            load = {
-                                api.getPendingEvents().map { event ->
-                                    PendingEventUi(
-                                        id = event.id,
-                                        lat = event.lat,
-                                        lon = event.lon,
-                                        name = event.name,
-                                        website = event.website.withoutEventWebsitePlaceholder()?.toString().orEmpty(),
-                                        startsAt = event.startsAt,
-                                        endsAt = event.endsAt,
-                                        description = event.description.orEmpty(),
-                                        type = event.type,
-                                    )
-                                }
-                            },
+                            load = { loadPendingEventUi(api) },
                             approve = { api.setEventStatus(it.id, "live") },
                             reject = { api.setEventStatus(it.id, "rejected") },
                             onOpenUrl = { openUrl(it) },
@@ -2055,6 +2041,15 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                         iconFont = iconFont,
                                         usingOpenFreeMap = true,
                                         labels = EVENT_SCREEN_LABELS,
+                                        submitterName = rememberEventSubmitterName(
+                                            api,
+                                            event.submittedBy,
+                                        ),
+                                        submitterAvatarUrl = remember(event.submittedBy?.id) {
+                                            event.submittedBy?.let {
+                                                api.avatarThumbnailUrl(it.id)
+                                            }
+                                        },
                                         onOpenUrl = { openUrl(it) },
                                         onDirections = {
                                             openUrl(
@@ -2099,6 +2094,13 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 usingOpenFreeMap = true,
                                 labels = EVENT_SCREEN_LABELS,
                                 onDismiss = { mapSheetEvent = null },
+                                submitterName = rememberEventSubmitterName(
+                                    api,
+                                    event.submittedBy,
+                                ),
+                                submitterAvatarUrl = remember(event.submittedBy?.id) {
+                                    event.submittedBy?.let { api.avatarThumbnailUrl(it.id) }
+                                },
                                 onOpenUrl = { openUrl(it) },
                                 onOpenFullScreen = {
                                     selectedEvent = event

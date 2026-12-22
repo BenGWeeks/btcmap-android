@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import org.btcmap.db.table.event.EventAuthor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -169,6 +170,60 @@ class EventReviewScreenTest {
             onNodeWithTag(EVENT_REVIEW_WEBSITE_TAG_PREFIX + pending.id).performClick()
         }
         assertEquals(listOf("https://example.com/pending"), opened)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun submitter_isShownOnTheCard() {
+        val submitted = pending.copy(submittedBy = EventAuthor(7L, "satoshi"))
+        runComposeUiTest {
+            setContent {
+                EventReviewScreen(
+                    labels = TEST_EVENT_REVIEW_LABELS,
+                    load = { listOf(submitted) },
+                    approve = {},
+                    reject = {},
+                    onBack = {},
+                    title = "Review events",
+                    onOpenUrl = {},
+                )
+            }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithTag(EVENT_REVIEW_SUBMITTER_TAG_PREFIX + submitted.id)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            onNodeWithText("Created by satoshi").assertIsDisplayed()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun resolvedSubmitterName_isShownOnTheCard() {
+        val submitted = pending.copy(
+            submittedBy = EventAuthor(7L, "satoshi"),
+            submitterName = "Satoshi Nakamoto",
+        )
+        runComposeUiTest {
+            setContent {
+                EventReviewScreen(
+                    labels = TEST_EVENT_REVIEW_LABELS,
+                    load = { listOf(submitted) },
+                    approve = {},
+                    reject = {},
+                    onBack = {},
+                    title = "Review events",
+                    onOpenUrl = {},
+                )
+            }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithTag(EVENT_REVIEW_SUBMITTER_TAG_PREFIX + submitted.id)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            onNodeWithText("Created by Satoshi Nakamoto").assertIsDisplayed()
+            onNodeWithText("Created by satoshi").assertDoesNotExist()
+        }
     }
 
     @OptIn(ExperimentalTestApi::class)

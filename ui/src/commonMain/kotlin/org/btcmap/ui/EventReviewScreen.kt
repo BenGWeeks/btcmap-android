@@ -47,8 +47,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.time.Instant
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import org.btcmap.api.Api
+import org.btcmap.api.getPendingEvents
+import org.btcmap.api.preferredPublicUserName
 import org.btcmap.db.table.event.DEFAULT_TYPE
+import org.btcmap.db.table.event.EventAuthor
+import org.btcmap.event.withoutEventWebsitePlaceholder
+import org.btcmap.map.eventPinGlyph
 import org.btcmap.util.rethrowIfCancellation
 
 /** Test tag so a test can retry a failed load. */
@@ -69,6 +78,9 @@ const val EVENT_REVIEW_DESCRIPTION_TAG_PREFIX = "event-review-description-"
 /** Test tag prefix for a card's type, keyed by the event id. */
 const val EVENT_REVIEW_TYPE_TAG_PREFIX = "event-review-type-"
 
+/** Test tag prefix for a card's submitter, keyed by the event id. */
+const val EVENT_REVIEW_SUBMITTER_TAG_PREFIX = "event-review-submitter-"
+
 /** The height of the map banner at the top of each review card. */
 private val REVIEW_CARD_MAP_HEIGHT = 140.dp
 
@@ -85,7 +97,44 @@ data class PendingEventUi(
     val description: String = "",
     /** The event's free-form category, defaulting to `other`. */
     val type: String = DEFAULT_TYPE,
+    /** The event's submitter when the API attributes one. */
+    val submittedBy: EventAuthor? = null,
+    /** The resolved public name of the submitter; null falls back to the event's. */
+    val submitterName: String? = null,
+    /** The submitter's avatar URL; null or a failed load shows their initials. */
+    val submitterAvatarUrl: String? = null,
 )
+
+/**
+ * Loads the moderator queue with each submitter's preferred public name and
+ * avatar. The names are fetched concurrently for the distinct submitters and
+ * fall back to the event payload's username; the cached queue still renders if
+ * a lookup fails.
+ */
+suspend fun loadPendingEventUi(api: Api): List<PendingEventUi> = coroutineScope {
+    val events = api.getPendingEvents()
+    val authors = events.mapNotNull { it.submittedBy }.associateBy { it.id }
+    val names = authors.map { (id, author) ->
+        async { id to api.preferredPublicUserName(id, author.name) }
+    }.awaitAll().toMap()
+    events.map { event ->
+        val author = event.submittedBy
+        PendingEventUi(
+            id = event.id,
+            lat = event.lat,
+            lon = event.lon,
+            name = event.name,
+            website = event.website.withoutEventWebsitePlaceholder()?.toString().orEmpty(),
+            startsAt = event.startsAt,
+            endsAt = event.endsAt,
+            description = event.description.orEmpty(),
+            type = event.type,
+            submittedBy = author,
+            submitterName = author?.let { names[it.id] ?: it.name },
+            submitterAvatarUrl = author?.let { api.avatarThumbnailUrl(it.id) },
+        )
+    }
+}
 
 /** The event review screen's strings, so it stays resource-free. */
 data class EventReviewLabels(
@@ -98,6 +147,10 @@ data class EventReviewLabels(
     val actionFailed: String,
     /** Formats a same-day event's date and its start and end times. */
     val dateRange: (date: String, start: String, end: String) -> String,
+    /** Formats a card's submitter line from the submitter's name. */
+    val submittedBy: (name: String) -> String,
+    /** Names an event category for display, translating the known types. */
+    val typeName: (type: String) -> String,
 )
 
 /**
@@ -271,17 +324,48 @@ private fun PendingEventCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
-                event.type.trim().takeIf {
-                    it.isNotEmpty() && !it.equals(DEFAULT_TYPE, ignoreCase = true)
-                }?.let { type ->
-                    Text(
-                        text = displayEventType(type),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
+                if (showEventType(event.type)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .padding(top = 8.dp)
                             .testTag(EVENT_REVIEW_TYPE_TAG_PREFIX + event.id),
-                    )
+                    ) {
+                        MaterialSymbol(
+                            glyph = eventPinGlyph(event.type),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                        Text(
+                            text = labels.typeName(event.type),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
+                val submitter = event.submitterName?.takeIf { it.isNotBlank() }
+                    ?: event.submittedBy?.name?.takeIf { it.isNotBlank() }
+                submitter?.let { name ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .testTag(EVENT_REVIEW_SUBMITTER_TAG_PREFIX + event.id),
+                    ) {
+                        UserAvatar(
+                            name = name,
+                            imageUrl = event.submitterAvatarUrl,
+                            textStyle = MaterialTheme.typography.labelMedium,
+                            size = 24.dp,
+                        )
+                        Text(
+                            text = labels.submittedBy(name),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
                 }
                 // The description is what the submitter wrote for visitors, so a
                 // reviewer sees it before approving the event. Its markdown

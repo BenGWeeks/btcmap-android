@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Show an event's creator ("Created by") on its details screen and sheet and on the event review queue card, resolving the API's `submitted_by` attribution when present, with the submitter's avatar and letter initials as the fallback when no picture is set or it fails to load and preferring the account's public display name over the cached username
+
 - Show the current event owner (`submitted_by`) while editing an event and let root users reassign or clear it through the API, with a user search picker and cached owner backfill
 
 - Remove the post-submit confirmation screen from the add and edit event flows: saving now returns directly to the previous screen, and editing or duplicating an event from My events lands back on My events instead of the profile home
@@ -15,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Let a signed-in account link an existing OpenStreetMap account from the profile screen: the account card shows "Link OpenStreetMap" while unlinked and starts the OAuth link flow, then shows the linked OSM display name; the cached user now carries `osm_id`/`osm_username`, the callback confirms the link with a message, and a failed link reports a link-specific error
 
 - Add the OpenStreetMap OAuth callback route at `https://app.btcmap.org/osm/callback`: Caddy serves the app shell for the callback, Android intercepts the same URL as an App Link backed by `/.well-known/assetlinks.json`, and the shared auth layer exchanges the code for a BTC Map session or links the OSM account; the sign-in dialog offers "Sign in with OpenStreetMap"
+
+- Translate "Add to calendar", the event creator row and the event type names (meetup, conference, other) into every bundled language, and show a meetup's and conference's marker glyphs on the event type row and review card
 
 - Translate the map context menu's "Copy coordinates" action into every bundled language
 

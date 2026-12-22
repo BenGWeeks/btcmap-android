@@ -1,6 +1,9 @@
 package org.btcmap.ui
 
 import org.btcmap.boost.BoostPlan
+import org.btcmap.db.table.event.DEFAULT_TYPE
+import org.btcmap.db.table.event.TYPE_CONFERENCE
+import org.btcmap.db.table.event.TYPE_MEETUP
 import org.btcmap.dbstats.DbStatsLabels
 import org.btcmap.i18n.Strings
 import org.btcmap.imagestats.ImageStatsLabels
@@ -38,6 +41,8 @@ fun appLabels(
         dateRange = { date, start, end ->
             strings.format("event_date_time_range", date, start, end)
         },
+        submittedBy = { name -> strings.format("event_submitted_by", name) },
+        typeName = { type -> eventTypeName(strings, type) },
     ),
     infraTitle = strings["infra_dashboard"],
     refresh = strings["refresh"],
@@ -88,6 +93,8 @@ fun appLabels(
         directions = strings["directions"],
         edit = strings["edit_event"],
         openFullScreen = strings["event_open_full_screen"],
+        submittedBy = { name -> strings.format("event_submitted_by", name) },
+        typeName = { type -> eventTypeName(strings, type) },
         addToCalendar = strings["event_add_to_calendar"],
         delete = strings["delete"],
         deleteConfirmTitle = strings["event_delete_confirm_title"],
@@ -623,6 +630,20 @@ private fun addEventLabels(strings: Strings): AddEventLabels =
         ownerNoMatches = strings["event_owner_search_no_matches"],
         ownerSearchFailed = strings["event_owner_search_failed"],
     )
+
+/**
+ * The display name for an event category: the known types use the translated
+ * catalog entry, while any free-form custom category is capitalized as sent.
+ */
+private fun eventTypeName(strings: Strings, type: String): String {
+    val trimmed = type.trim()
+    return when (trimmed.lowercase()) {
+        TYPE_MEETUP -> strings["event_type_meetup"]
+        TYPE_CONFERENCE -> strings["event_type_conference"]
+        DEFAULT_TYPE -> strings["event_type_other"]
+        else -> trimmed.replaceFirstChar { it.uppercase() }
+    }
+}
 
 /** The string key for each user role, falling back to the id itself. */
 private fun roleNameKey(role: String): String = when (role) {

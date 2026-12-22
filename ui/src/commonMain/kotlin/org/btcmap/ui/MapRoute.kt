@@ -478,6 +478,10 @@ internal fun MapRoute(
             usingOpenFreeMap = services.usingOpenFreeMap,
             labels = labels.eventScreen,
             onDismiss = { sheetEvent = null },
+            submitterName = rememberEventSubmitterName(services.api, event.submittedBy),
+            submitterAvatarUrl = remember(event.submittedBy?.id) {
+                event.submittedBy?.let { services.api.avatarThumbnailUrl(it.id) }
+            },
             onOpenUrl = { platform.openUrl(it) },
             onOpenFullScreen = { onNavigate(AppRoute.EventDetails(event)) },
             onDirections = { platform.openDirections(event.lat, event.lon) },

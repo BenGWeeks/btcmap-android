@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,9 +37,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.btcmap.api.Api
+import org.btcmap.api.preferredPublicUserName
 import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.event.EventAuthor
+import org.btcmap.db.table.event.TYPE_CONFERENCE
+import org.btcmap.db.table.event.TYPE_MEETUP
 import org.btcmap.event.displayWebsite
+import org.btcmap.map.eventPinGlyph
+import org.btcmap.map.eventPinType
 import org.btcmap.ui.map.EventPreviewMap
 import org.btcmap.ui.map.MarkerPalette
 import org.maplibre.compose.map.MapState
@@ -50,13 +58,39 @@ const val EVENT_ZOOM_OUT_TAG = "event-zoom-out"
 const val EVENT_DATE_TAG = "event-date"
 const val EVENT_TYPE_TAG = "event-type"
 const val EVENT_WEBSITE_TAG = "event-website"
+const val EVENT_SUBMITTER_TAG = "event-submitter"
 const val EVENT_DESCRIPTION_TAG = "event-description"
 const val EVENT_DIRECTIONS_TAG = "event-directions"
 const val EVENT_CALENDAR_TAG = "event-calendar"
 
-/** Capitalizes an event category for display without touching how it is stored. */
-internal fun displayEventType(type: String): String =
-    type.trim().replaceFirstChar { it.uppercase() }
+/**
+ * Whether an event's category deserves a row in the event UI. Meetups and
+ * conferences always show, as does any custom category; only the API's blank
+ * or default `other` category is omitted so legacy events are not all labelled
+ * with the same word.
+ */
+internal fun showEventType(type: String): Boolean {
+    val normalized = eventPinType(type)
+    if (normalized == TYPE_MEETUP || normalized == TYPE_CONFERENCE) return true
+    val trimmed = type.trim()
+    return trimmed.isNotEmpty() && !trimmed.equals(DEFAULT_TYPE, ignoreCase = true)
+}
+
+/**
+ * The name to show for an event's submitter: the account's public display name
+ * when it has one, falling back to the username the event payload carried. The
+ * cached username is shown immediately and replaced when the lookup lands; a
+ * failed lookup keeps the fallback.
+ */
+@Composable
+fun rememberEventSubmitterName(api: Api, author: EventAuthor?): String? {
+    var name by remember(author?.id, author?.name) { mutableStateOf(author?.name) }
+    LaunchedEffect(author?.id, author?.name) {
+        val current = author ?: return@LaunchedEffect
+        name = api.preferredPublicUserName(current.id, current.name)
+    }
+    return name
+}
 
 /** The map's height in the single-column body of a phone-width window. */
 private val EVENT_MAP_HEIGHT = 240.dp
@@ -101,6 +135,10 @@ data class EventScreenLabels(
     val edit: String,
     /** The event sheet's action that opens the event as its own screen. */
     val openFullScreen: String,
+    /** Formats the event's submitter row from the submitter's name. */
+    val submittedBy: (name: String) -> String,
+    /** Names an event category for display, translating the known types. */
+    val typeName: (type: String) -> String,
     /** The body's action that hands the event to the user's calendar. */
     val addToCalendar: String,
     /** The delete action and the confirm button's label. */
@@ -151,6 +189,10 @@ fun EventScreen(
     iconFont: FontFamily?,
     usingOpenFreeMap: Boolean,
     labels: EventScreenLabels,
+    /** The resolved public name of the submitter; null falls back to the event's. */
+    submitterName: String? = null,
+    /** The submitter's avatar URL; null or a failed load shows their initials. */
+    submitterAvatarUrl: String? = null,
     /** Opens a link from the website row or the description; null shows text. */
     onOpenUrl: ((String) -> Unit)? = null,
     /** The labelled directions action under the date; null draws none. */
@@ -236,6 +278,8 @@ fun EventScreen(
             EventDetails(
                 event = event,
                 labels = labels,
+                submitterName = submitterName,
+                submitterAvatarUrl = submitterAvatarUrl,
                 onOpenUrl = onOpenUrl,
                 onDirections = null,
                 onAddToCalendar = null,
@@ -252,6 +296,8 @@ fun EventScreen(
             EventWideBody(
                 event = event,
                 labels = labels,
+                submitterName = submitterName,
+                submitterAvatarUrl = submitterAvatarUrl,
                 onOpenUrl = onOpenUrl,
                 onDirections = onDirections,
                 onAddToCalendar = onAddToCalendar,
@@ -290,6 +336,8 @@ fun EventScreen(
                     EventDetails(
                         event = event,
                         labels = labels,
+                        submitterName = submitterName,
+                        submitterAvatarUrl = submitterAvatarUrl,
                         onOpenUrl = onOpenUrl,
                         onDirections = onDirections,
                         onAddToCalendar = onAddToCalendar,
@@ -313,6 +361,8 @@ fun EventScreen(
 private fun EventWideBody(
     event: Event,
     labels: EventScreenLabels,
+    submitterName: String?,
+    submitterAvatarUrl: String?,
     onOpenUrl: ((String) -> Unit)?,
     onDirections: (() -> Unit)?,
     onAddToCalendar: (() -> Unit)?,
@@ -354,6 +404,8 @@ private fun EventWideBody(
                 EventDetails(
                     event = event,
                     labels = labels,
+                    submitterName = submitterName,
+                    submitterAvatarUrl = submitterAvatarUrl,
                     onOpenUrl = onOpenUrl,
                     onDirections = onDirections,
                     onAddToCalendar = onAddToCalendar,
@@ -377,6 +429,8 @@ private fun EventWideBody(
 private fun EventDetails(
     event: Event,
     labels: EventScreenLabels,
+    submitterName: String?,
+    submitterAvatarUrl: String?,
     onOpenUrl: ((String) -> Unit)?,
     onDirections: (() -> Unit)?,
     onAddToCalendar: (() -> Unit)?,
@@ -421,9 +475,9 @@ private fun EventDetails(
 
         // A custom category is useful context; the API's default `other` is
         // omitted so legacy events are not all labelled with the same word.
-        event.type.trim().takeIf {
-            it.isNotEmpty() && !it.equals(DEFAULT_TYPE, ignoreCase = true)
-        }?.let { type ->
+        // The glyph matches the event's map marker, so a meetup and a
+        // conference are told apart at a glance.
+        if (showEventType(event.type)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -431,12 +485,12 @@ private fun EventDetails(
                     .testTag(EVENT_TYPE_TAG),
             ) {
                 MaterialSymbol(
-                    glyph = "category",
+                    glyph = eventPinGlyph(event.type),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.secondary,
                 )
                 Text(
-                    text = displayEventType(type),
+                    text = labels.typeName(event.type),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(start = 16.dp),
                 )
@@ -453,6 +507,31 @@ private fun EventDetails(
                     .padding(top = 16.dp)
                     .testTag(EVENT_WEBSITE_TAG),
             )
+        }
+
+        // Events from the submission flow name the account that owns them;
+        // older and RPC-created events have no attribution and omit the row.
+        val submitter = submitterName?.takeIf { it.isNotBlank() }
+            ?: event.submittedBy?.name?.takeIf { it.isNotBlank() }
+        submitter?.let { name ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .testTag(EVENT_SUBMITTER_TAG),
+            ) {
+                UserAvatar(
+                    name = name,
+                    imageUrl = submitterAvatarUrl,
+                    textStyle = MaterialTheme.typography.titleSmall,
+                    size = 32.dp,
+                )
+                Text(
+                    text = labels.submittedBy(name),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
         }
 
         if (onDirections != null || onAddToCalendar != null) {

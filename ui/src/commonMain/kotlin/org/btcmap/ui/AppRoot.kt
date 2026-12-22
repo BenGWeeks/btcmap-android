@@ -30,7 +30,6 @@ import org.btcmap.api.editEvent
 import org.btcmap.api.getDashboard
 import org.btcmap.api.getEvent
 import org.btcmap.api.createNote
-import org.btcmap.api.getPendingEvents
 import org.btcmap.api.getRecentPlaceImages
 import org.btcmap.api.restoreComment
 import org.btcmap.api.searchComments
@@ -52,7 +51,6 @@ import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.db.table.place.toMarker
 import org.btcmap.auth.OsmAuth
-import org.btcmap.event.withoutEventWebsitePlaceholder
 import org.btcmap.i18n.getLocalizedName
 import org.btcmap.map.toEventGeoJson
 import org.btcmap.place.submitReport
@@ -240,21 +238,7 @@ fun AppRoot(
 
             AppRoute.EventReview -> EventReviewScreen(
                 labels = labels.eventReview,
-                load = {
-                    services.api.getPendingEvents().map { event ->
-                        PendingEventUi(
-                            id = event.id,
-                            lat = event.lat,
-                            lon = event.lon,
-                            name = event.name,
-                            website = event.website.withoutEventWebsitePlaceholder()?.toString().orEmpty(),
-                            startsAt = event.startsAt,
-                            endsAt = event.endsAt,
-                            description = event.description.orEmpty(),
-                            type = event.type,
-                        )
-                    }
-                },
+                load = { loadPendingEventUi(services.api) },
                 approve = { services.api.setEventStatus(it.id, "live") },
                 reject = { services.api.setEventStatus(it.id, "rejected") },
                 onOpenUrl = platform::openUrl,
@@ -851,6 +835,10 @@ private fun EventDetailsRoute(
             iconFont = services.iconFont,
             usingOpenFreeMap = services.usingOpenFreeMap,
             labels = labels.eventScreen,
+            submitterName = rememberEventSubmitterName(services.api, event.submittedBy),
+            submitterAvatarUrl = remember(event.submittedBy?.id) {
+                event.submittedBy?.let { services.api.avatarThumbnailUrl(it.id) }
+            },
             onOpenUrl = { platform.openUrl(it) },
             onDirections = { platform.openDirections(event.lat, event.lon) },
             onAddToCalendar = { platform.addEventToCalendar(event) },

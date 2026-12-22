@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import org.btcmap.db.table.event.Event
+import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.ui.map.MarkerPalette
 import org.btcmap.util.toUrl
 import kotlin.test.Test
@@ -183,6 +184,30 @@ class EventScreenTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun meetupType_isShownWithItsTranslatedName() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    EventScreen(
+                        event = event.copy(type = " meetup "),
+                        geoJson = "",
+                        styleUrl = "",
+                        styleJson = null,
+                        palette = palette,
+                        iconFont = null,
+                        usingOpenFreeMap = true,
+                        labels = TEST_EVENT_SCREEN_LABELS.copy(typeName = { "Встреча" }),
+                        map = { modifier, _ -> Box(modifier) },
+                    )
+                }
+            }
+            onNodeWithTag(EVENT_TYPE_TAG).assertIsDisplayed()
+            onNodeWithText("Встреча").assertIsDisplayed()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun defaultType_isHidden() {
         runComposeUiTest {
             setContent {
@@ -201,6 +226,78 @@ class EventScreenTest {
                 }
             }
             onNodeWithTag(EVENT_TYPE_TAG).assertDoesNotExist()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun submitter_isShown() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    EventScreen(
+                        event = event.copy(submittedBy = EventAuthor(7L, "satoshi")),
+                        geoJson = "",
+                        styleUrl = "",
+                        styleJson = null,
+                        palette = palette,
+                        iconFont = null,
+                        usingOpenFreeMap = true,
+                        labels = TEST_EVENT_SCREEN_LABELS,
+                        map = { modifier, _ -> Box(modifier) },
+                    )
+                }
+            }
+            onNodeWithTag(EVENT_SUBMITTER_TAG).assertIsDisplayed()
+            onNodeWithText("Created by satoshi").assertIsDisplayed()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun resolvedSubmitterName_isShownInsteadOfTheUsername() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    EventScreen(
+                        event = event.copy(submittedBy = EventAuthor(7L, "satoshi")),
+                        geoJson = "",
+                        styleUrl = "",
+                        styleJson = null,
+                        palette = palette,
+                        iconFont = null,
+                        usingOpenFreeMap = true,
+                        labels = TEST_EVENT_SCREEN_LABELS,
+                        submitterName = "Satoshi Nakamoto",
+                        map = { modifier, _ -> Box(modifier) },
+                    )
+                }
+            }
+            onNodeWithText("Created by Satoshi Nakamoto").assertIsDisplayed()
+            onNodeWithText("Created by satoshi").assertDoesNotExist()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun withoutSubmitter_theRowIsHidden() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    EventScreen(
+                        event = event,
+                        geoJson = "",
+                        styleUrl = "",
+                        styleJson = null,
+                        palette = palette,
+                        iconFont = null,
+                        usingOpenFreeMap = true,
+                        labels = TEST_EVENT_SCREEN_LABELS,
+                        map = { modifier, _ -> Box(modifier) },
+                    )
+                }
+            }
+            onNodeWithTag(EVENT_SUBMITTER_TAG).assertDoesNotExist()
         }
     }
 

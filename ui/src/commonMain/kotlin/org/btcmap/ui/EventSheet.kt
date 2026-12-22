@@ -53,6 +53,10 @@ fun EventSheet(
     usingOpenFreeMap: Boolean,
     labels: EventScreenLabels,
     onDismiss: () -> Unit,
+    /** The resolved public name of the submitter; null falls back to the event's. */
+    submitterName: String? = null,
+    /** The submitter's avatar URL; null or a failed load shows their initials. */
+    submitterAvatarUrl: String? = null,
     /** Opens a link from the body's website row or description; null shows text. */
     onOpenUrl: ((String) -> Unit)? = null,
     /** Opens the event as its own full screen; null draws no action. */
@@ -142,6 +146,8 @@ fun EventSheet(
                         iconFont = iconFont,
                         usingOpenFreeMap = usingOpenFreeMap,
                         labels = labels,
+                        submitterName = submitterName,
+                        submitterAvatarUrl = submitterAvatarUrl,
                         onOpenUrl = onOpenUrl,
                         // A flat 16dp inset lines the body up with the header
                         // above it, instead of the standalone screen's wider

@@ -248,6 +248,15 @@ internal val TEST_EVENT_REVIEW_LABELS = EventReviewLabels(
     reject = "Reject",
     actionFailed = "Couldn't update the event",
     dateRange = { date, start, end -> "$date, $start - $end" },
+    submittedBy = { name -> "Created by $name" },
+    typeName = { type ->
+        when (type.trim().lowercase()) {
+            "meetup" -> "Meetup"
+            "conference" -> "Conference"
+            "other" -> "Other"
+            else -> type.trim().replaceFirstChar { it.uppercase() }
+        }
+    },
 )
 
 internal val TEST_EVENT_SCREEN_LABELS = EventScreenLabels(
@@ -257,6 +266,15 @@ internal val TEST_EVENT_SCREEN_LABELS = EventScreenLabels(
     directions = "Directions",
     edit = "Edit event",
     openFullScreen = "Open full screen",
+    submittedBy = { name -> "Created by $name" },
+    typeName = { type ->
+        when (type.trim().lowercase()) {
+            "meetup" -> "Meetup"
+            "conference" -> "Conference"
+            "other" -> "Other"
+            else -> type.trim().replaceFirstChar { it.uppercase() }
+        }
+    },
     addToCalendar = "Add to calendar",
     delete = "Delete event",
     deleteConfirmTitle = "Delete this event?",

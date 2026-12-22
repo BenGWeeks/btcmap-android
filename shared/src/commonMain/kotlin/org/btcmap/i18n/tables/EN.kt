@@ -232,6 +232,7 @@ internal val EN: Map<String, String> = mapOf(
         "event_status_pending" to "Pending review",
         "event_status_rejected" to "Rejected",
         "event_submitted" to "Event submitted",
+        "event_submitted_by" to "Created by %1\$s",
         "event_type" to "Event type",
         "event_type_conference" to "Conference",
         "event_type_meetup" to "Meetup",
