@@ -25,7 +25,8 @@ concurrency:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    # Includes Android platform 37.2 and build tools 37.0.0.
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       MAESTRO_CLI_NO_ANALYTICS: "1"
@@ -41,9 +42,7 @@ jobs:
           java-version: "17"
 
       - name: Build debug APK
-        run: |
-          sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
-          ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug --stacktrace
 
       - name: Install Maestro
         working-directory: ${{ runner.temp }}
