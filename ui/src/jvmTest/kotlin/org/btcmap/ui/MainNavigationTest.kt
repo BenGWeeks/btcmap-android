@@ -51,6 +51,7 @@ class MainNavigationTest {
         setContent {
             AppTheme {
                 SearchOverlay(
+                    controlLabels = labels.mapControls,
                     query = if (searching) "Cambridge" else "",
                     onQueryChange = {},
                     results = emptyList(),

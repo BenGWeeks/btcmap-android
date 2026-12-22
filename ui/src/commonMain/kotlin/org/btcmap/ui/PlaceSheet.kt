@@ -261,7 +261,7 @@ fun PlaceDetails(
                     ) {
                         MaterialSymbol(
                             glyph = if (overflowExpanded) "expand_less" else "more_vert",
-                            contentDescription = null,
+                            contentDescription = if (overflowExpanded) strings.collapse else strings.moreActions,
                         )
                     }
                 } else {
@@ -526,7 +526,7 @@ private fun PlaceOverflowMenu(
         onClick = { expanded = true },
         modifier = Modifier.testTag(PLACE_OVERFLOW_TAG),
     ) {
-        MaterialSymbol(glyph = "more_vert", contentDescription = null)
+        MaterialSymbol(glyph = "more_vert", contentDescription = strings.moreActions)
     }
 
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

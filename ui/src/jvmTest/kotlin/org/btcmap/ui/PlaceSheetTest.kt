@@ -340,7 +340,8 @@ class PlaceSheetTest {
                 }
             }
             onNodeWithText("View on BTC Map").assertDoesNotExist()
-            onNodeWithTag(PLACE_OVERFLOW_TAG).performClick()
+            onNodeWithContentDescription("More actions").performClick()
+            onNodeWithContentDescription("Collapse").assertIsDisplayed()
             onNodeWithText("View on BTC Map").assertIsDisplayed()
         }
     }
@@ -401,6 +402,8 @@ class PlaceSheetTest {
 
     private fun strings() = PlaceSheetStrings(
         directions = "Directions",
+        moreActions = "More actions",
+        collapse = "Collapse",
         openFullScreen = "Open full screen",
         share = "Share",
         viewOnBtcmap = "View on BTC Map",
