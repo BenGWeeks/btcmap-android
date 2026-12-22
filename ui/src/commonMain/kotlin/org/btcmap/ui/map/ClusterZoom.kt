@@ -26,27 +26,21 @@ private const val MAX_FIT_ZOOM = 17.0
 internal suspend fun MapState.zoomToCluster(
     source: GeoJsonSource,
     cluster: Feature<Geometry, JsonObject?>,
+    isCurrent: () -> Boolean,
 ) {
     val handle = style.sources[source] ?: return
-    val point = cluster.geometry as? Point ?: return
-    val count = (cluster.properties?.get("point_count") as? JsonPrimitive)?.intOrNull ?: return
     val camera = cameraPosition
-    val update = try {
-        clusterCameraUpdate(
-            currentZoom = camera.zoom,
-            center = point.coordinates,
-            count = count,
-            fit = {
-                val points = handle.getClusterLeaves(cluster, limit = count, offset = 0)
-                    ?.features?.mapNotNull { (it.geometry as? Point)?.coordinates }
-                if (points?.size == count) fitCluster(points, camera) else null
-            },
-            expansionZoom = { handle.getClusterExpansionZoom(cluster) },
-        )
-    } catch (_: StyleHandleException) {
-        // The source may have changed while querying the tapped cluster.
-        return
-    }
+    val update = clusterCameraUpdate(
+        cluster = cluster,
+        currentZoom = camera.zoom,
+        expansionZoom = { handle.getClusterExpansionZoom(cluster) },
+        leaves = { limit ->
+            handle.getClusterLeaves(cluster, limit = limit, offset = 0)
+                ?.features?.mapNotNull { (it.geometry as? Point)?.coordinates }
+        },
+        fit = { points -> fitCluster(points, camera) },
+        isCurrent = isCurrent,
+    )
     val targetZoom = update?.zoom ?: return
     animateCamera(update, clusterAnimation(targetZoom - camera.zoom))
 }
@@ -73,19 +67,36 @@ private suspend fun MapState.fitCluster(points: List<Position>, camera: CameraPo
 }
 
 internal suspend fun clusterCameraUpdate(
+    cluster: Feature<Geometry, JsonObject?>,
     currentZoom: Double,
-    center: Position,
-    count: Int,
-    fit: suspend () -> CameraPosition?,
     expansionZoom: suspend () -> Double?,
+    leaves: suspend (Int) -> List<Position>?,
+    fit: suspend (List<Position>) -> CameraPosition?,
+    isCurrent: () -> Boolean,
 ): CameraUpdate? {
-    if (count in 2..MAX_FIT_POINTS) {
-        val camera = fit()
-        if (camera != null && camera.zoom > currentZoom) {
-            return CameraUpdate(center = camera.center, zoom = camera.zoom.coerceAtMost(MAX_FIT_ZOOM))
-        }
+    val point = cluster.geometry as? Point ?: return null
+    val count = (cluster.properties?.get("point_count") as? JsonPrimitive)?.intOrNull ?: return null
+    if (count < 2 || currentZoom >= MAX_FIT_ZOOM) return null
+
+    // A fit alone can stop just short of the zoom that actually splits the bubble.
+    val split: Double
+    val camera: CameraPosition?
+    try {
+        split = expansionZoom() ?: return null
+        if (!split.isFinite() || split <= currentZoom) return null
+        camera = if (count <= MAX_FIT_POINTS) {
+            // Asking for one extra leaf also catches an ID reused for a larger group.
+            val points = leaves(count + 1) ?: return null
+            if (points.size != count) return null
+            fit(points)
+        } else null
+    } catch (_: StyleHandleException) {
+        return null
     }
-    val zoom = expansionZoom() ?: return null
-    if (zoom <= currentZoom) return null
-    return CameraUpdate(center = center, zoom = zoom)
+
+    // A viewport refresh can replace the source data while the queries are suspended.
+    if (!isCurrent()) return null
+    val fitted = camera?.takeIf { it.zoom > currentZoom }
+    val zoom = maxOf(split, fitted?.zoom ?: currentZoom).coerceAtMost(MAX_FIT_ZOOM)
+    return CameraUpdate(center = fitted?.center ?: point.coordinates, zoom = zoom)
 }

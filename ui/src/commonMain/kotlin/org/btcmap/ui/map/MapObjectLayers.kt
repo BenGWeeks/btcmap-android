@@ -2,6 +2,7 @@ package org.btcmap.ui.map
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -63,9 +64,13 @@ fun MapObjectLayers(
 
     val map = checkNotNull(LocalMapState.current)
     val scope = rememberCoroutineScope()
+    // MapLibre keeps the source ID across data updates but replaces its description.
+    val latestSource = rememberUpdatedState(source)
     val onClusterClick = FeatureClickHandler { event ->
         val cluster = event.hits.first().feature
-        scope.launch { map.zoomToCluster(source, cluster) }
+        scope.launch {
+            map.zoomToCluster(source, cluster) { latestSource.value === source }
+        }
         ClickResult.Consume
     }
 
