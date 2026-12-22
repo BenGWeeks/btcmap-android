@@ -570,6 +570,17 @@ fun appLabels(
         other = { detail -> strings.format("map_location_error_other", detail) },
     ),
     searchHint = strings["search_hint"],
+    mapControls = MapControlLabels(
+        showLocation = strings["map_show_location"],
+        clearSearch = strings["map_clear_search"],
+        cancelSearch = strings["map_cancel_search"],
+        upcomingEvents = { strings.plural("map_upcoming_events", it) },
+        activity = strings["activity_feed_title"],
+        settings = strings["settings"],
+        add = strings["map_add_heading"],
+        update = strings["update_available"],
+        syncing = strings["db_stats_sync_state_syncing_data"],
+    ),
     searchOpenStreetMap = strings["search_openstreetmap"],
     osmAttribution = strings["osm_attribution"],
     formatDistance = { meters ->

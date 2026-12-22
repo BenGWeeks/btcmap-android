@@ -16,6 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -31,6 +36,7 @@ import org.btcmap.ui.MaterialSymbol
 @Composable
 fun AreaChips(
     areas: List<MapArea>,
+    upcomingEvents: (Int) -> String,
     apiUrl: String,
     palette: AreaChipPalette,
     onAreaClick: (MapArea) -> Unit,
@@ -43,6 +49,7 @@ fun AreaChips(
         areas.forEach { area ->
             AreaChip(
                 area = area,
+                eventCount = area.upcomingEventsCount.takeIf { it > 0 }?.let(upcomingEvents),
                 apiUrl = apiUrl,
                 palette = palette,
                 onClick = onAreaClick,
@@ -54,6 +61,7 @@ fun AreaChips(
 @Composable
 private fun AreaChip(
     area: MapArea,
+    eventCount: String?,
     apiUrl: String,
     palette: AreaChipPalette,
     onClick: (MapArea) -> Unit,
@@ -70,7 +78,7 @@ private fun AreaChip(
                     contentColor = palette.badgeText,
                     modifier = Modifier.offset(MAP_BADGE_OFFSET.x, MAP_BADGE_OFFSET.y),
                 ) {
-                    Text(area.upcomingEventsCount.toString())
+                    Text(area.upcomingEventsCount.toString(), Modifier.clearAndSetSemantics {})
                 }
             }
         },
@@ -85,7 +93,11 @@ private fun AreaChip(
                 // circle rather than the chip's square bounds, and the badge
                 // outside it stays clickable-free, so desktop shows a round
                 // hover instead of a square one.
-                .clickable { onClick(area) },
+                .clickable(role = Role.Button) { onClick(area) }
+                .semantics {
+                    contentDescription = area.name.ifBlank { area.urlAlias }
+                    if (eventCount != null) stateDescription = eventCount
+                },
             contentAlignment = Alignment.Center,
         ) {
             if (area.type == CITY_AREA_TYPE) {
@@ -97,6 +109,7 @@ private fun AreaChip(
             } else {
                 Text(
                     text = areaInitials(area),
+                    modifier = Modifier.clearAndSetSemantics {},
                     color = palette.buttonIcon,
                     fontSize = 20.sp,
                 )

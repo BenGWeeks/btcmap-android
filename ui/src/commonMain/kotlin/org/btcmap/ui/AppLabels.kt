@@ -146,10 +146,24 @@ data class AppLabels(
     val mapLocationError: LocationErrorLabels,
     /** The placeholder in the map's search field. */
     val searchHint: String,
+    val mapControls: MapControlLabels,
     /** The heading above the map search's OpenStreetMap results group. */
     val searchOpenStreetMap: String,
     /** The map's OpenStreetMap attribution line. */
     val osmAttribution: String,
     /** Formats a distance in metres for the map's search results. */
     val formatDistance: (Double) -> String,
+)
+
+/** Spoken names for controls whose visible content is an icon or initials. */
+data class MapControlLabels(
+    val showLocation: String,
+    val clearSearch: String,
+    val cancelSearch: String,
+    val upcomingEvents: (Int) -> String,
+    val activity: String,
+    val settings: String,
+    val add: String,
+    val update: String,
+    val syncing: String,
 )

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import org.btcmap.search.SearchAdapterItem
+import org.btcmap.ui.MapControlLabels
 import org.btcmap.ui.MapMenuColors
 import org.btcmap.ui.MaterialSymbol
 
@@ -57,6 +58,7 @@ import org.btcmap.ui.MaterialSymbol
 @Composable
 fun SearchOverlay(
     query: String,
+    controlLabels: MapControlLabels,
     onQueryChange: (String) -> Unit,
     results: List<SearchAdapterItem>,
     onResultClick: (SearchAdapterItem) -> Unit,
@@ -116,7 +118,10 @@ fun SearchOverlay(
                                 }
                             },
                         ) {
-                            MaterialSymbol(glyph = "close", contentDescription = null)
+                            MaterialSymbol(
+                                glyph = "close",
+                                contentDescription = if (query.isEmpty()) controlLabels.cancelSearch else controlLabels.clearSearch,
+                            )
                         }
                     }
                     // The map's actions live inside the field, as the SearchBar's
@@ -132,11 +137,12 @@ fun SearchOverlay(
                                 onAddEvent = actions.onAddEvent,
                                 onAddNote = actions.onAddNote,
                                 labels = addLocationLabels,
+                                menuLabel = controlLabels.add,
                             )
                         }
                         actions?.onSettings?.let { onSettings ->
                             IconButton(onClick = onSettings) {
-                                MaterialSymbol(glyph = "settings", contentDescription = null)
+                                MaterialSymbol(glyph = "settings", contentDescription = controlLabels.settings)
                             }
                         }
                     }
@@ -349,6 +355,7 @@ private fun AddLocationAction(
     onAddEvent: (() -> Unit)?,
     onAddNote: (() -> Unit)?,
     labels: AddLocationLabels,
+    menuLabel: String,
 ) {
     val items = addLocationItems(onAddPlace, onAddEvent, onAddNote, labels)
     if (items.isEmpty()) return
@@ -361,7 +368,7 @@ private fun AddLocationAction(
                 if (items.size == 1) items.single().onClick() else expanded = true
             },
         ) {
-            MaterialSymbol(glyph = "add_location_alt", contentDescription = null)
+            MaterialSymbol(glyph = "add_location_alt", contentDescription = items.singleOrNull()?.label ?: menuLabel)
         }
         MapContextMenu(
             expanded = expanded,

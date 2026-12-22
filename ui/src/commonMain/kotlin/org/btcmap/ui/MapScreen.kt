@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -463,6 +465,7 @@ fun MapScreen(
     nominatimSearch: NominatimSearch? = null,
     /** The placeholder in the map's search field. */
     searchPlaceholder: String = "Places, events, areas",
+    controlLabels: MapControlLabels,
     /** The heading above the OpenStreetMap group. */
     nominatimHeader: String = "OpenStreetMap",
     modifier: Modifier = Modifier,
@@ -1230,6 +1233,7 @@ fun MapScreen(
                     areas = areas,
                     apiUrl = apiUrl,
                     palette = areaChipPalette,
+                    upcomingEvents = controlLabels.upcomingEvents,
                     onAreaClick = { onSelectArea(it.id) },
                 )
                 onOpenFeed?.let { openFeed ->
@@ -1240,7 +1244,7 @@ fun MapScreen(
                         colors = controlColors,
                         modifier = Modifier.size(AREA_CHIP_SIZE),
                     ) {
-                        MaterialSymbol(glyph = "vital_signs", contentDescription = null)
+                        MaterialSymbol(glyph = "vital_signs", contentDescription = controlLabels.activity)
                     }
                 }
                 onOpenInfra?.let { openInfra ->
@@ -1325,7 +1329,7 @@ fun MapScreen(
                     colors = controlColors,
                     modifier = Modifier.size(AREA_CHIP_SIZE),
                 ) {
-                    MaterialSymbol(glyph = "my_location", contentDescription = null)
+                    MaterialSymbol(glyph = "my_location", contentDescription = controlLabels.showLocation)
                 }
             }
             locationError?.let { failure ->
@@ -1384,16 +1388,16 @@ fun MapScreen(
                             animation = tween(durationMillis = 1000, easing = LinearEasing),
                         ),
                     )
-                    FilledTonalIconButton(
-                        onClick = {},
-                        colors = controlColors,
-                        // The sync indicator is dimmed, as the Views button was,
-                        // so it reads as a status rather than a control.
-                        modifier = Modifier.alpha(0.3f),
+                    // Sync is a status. It should not expose an empty click action.
+                    Box(
+                        Modifier.size(48.dp).padding(4.dp).alpha(0.3f)
+                            .background(areaChipPalette.buttonBackground, CircleShape),
+                        contentAlignment = Alignment.Center,
                     ) {
                         MaterialSymbol(
                             glyph = "sync",
-                            contentDescription = null,
+                            contentDescription = controlLabels.syncing,
+                            tint = areaChipPalette.buttonIcon,
                             modifier = Modifier.rotate(angle),
                         )
                     }
@@ -1405,7 +1409,7 @@ fun MapScreen(
                     ) {
                         MaterialSymbol(
                             glyph = "warning",
-                            contentDescription = null,
+                            contentDescription = controlLabels.update,
                             tint = MaterialTheme.colorScheme.error,
                         )
                     }
@@ -1429,6 +1433,7 @@ fun MapScreen(
                 actions = mapSearchActions,
                 filterAction = filterAction,
                 addLocationLabels = addLocationLabels,
+                controlLabels = controlLabels,
                 placeholder = searchPlaceholder,
                 nominatimResults = searchResults.nominatim,
                 nominatimLoading = searchResults.nominatimLoading,

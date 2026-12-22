@@ -716,6 +716,7 @@ fun AppRoot(
                 settings = services.settings,
                 tokenLabel = services.authTokenLabel,
                 labels = labels.account,
+                closeLabel = labels.mapMenu.close,
                 onDismiss = { showAuth = false },
                 onAuthenticated = {
                     showAuth = false
