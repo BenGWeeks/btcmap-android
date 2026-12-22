@@ -25,13 +25,10 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +43,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -124,29 +122,9 @@ internal fun MainNavigation(
     val showBar = nav.routes.first() == AppRoute.Map && current.isMainDestination()
     var addAt by remember(current) { mutableStateOf<Pair<Double, Double>?>(null) }
     val focus = LocalFocusManager.current
-    val bar: @Composable (Boolean) -> Unit = { adding ->
-        MainNavigationBar(
-            current = current,
-            labels = labels,
-            adding = adding,
-            onSelect = {
-                focus.clearFocus()
-                addAt = null
-                nav.selectDestination(it)
-            },
-            onActivity = {
-                addAt = null
-                if (current !is AppRoute.Feed) nav.selectDestination(map.feed())
-            },
-            onAdd = {
-                focus.clearFocus()
-                addAt = if (adding) null else map.center?.invoke() ?: lastCenter()
-            },
-        )
-    }
+    var closing by remember(addAt) { mutableStateOf(false) }
     Column(
-        // Only the sheet's copy of the bar should be reachable while it is open.
-        modifier = if (addAt == null) modifier else modifier.clearAndSetSemantics {},
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(if (showBar) -AddRise else 0.dp),
     ) {
         Box(
@@ -158,22 +136,43 @@ internal fun MainNavigation(
                 },
             ),
         ) {
-            content()
+            // Keep the map composed, but only expose the sheet and the fixed bar while adding.
+            Box(if (addAt == null) Modifier else Modifier.clearAndSetSemantics {}) {
+                content()
+            }
+            addAt?.let { (lat, lon) ->
+                AddLocationSheet(
+                    labels = labels.addLocation,
+                    menu = labels.mapMenu,
+                    closing = closing,
+                    onClose = { closing = true },
+                    onDismiss = { addAt = null },
+                    onAdd = {
+                        addAt = null
+                        onAdd(it)
+                    },
+                    lat = lat,
+                    lon = lon,
+                )
+            }
         }
-        if (showBar) bar(false)
-    }
-    addAt?.let { (lat, lon) ->
-        AddLocationSheet(
-            labels = labels.addLocation,
-            menu = labels.mapMenu,
-            onDismiss = { addAt = null },
-            onAdd = {
+        if (showBar) MainNavigationBar(
+            current = current,
+            labels = labels,
+            adding = addAt != null,
+            onSelect = {
+                focus.clearFocus()
                 addAt = null
-                onAdd(it)
+                nav.selectDestination(it)
             },
-            lat = lat,
-            lon = lon,
-            bottomBar = { bar(true) },
+            onActivity = {
+                addAt = null
+                if (current !is AppRoute.Feed) nav.selectDestination(map.feed())
+            },
+            onAdd = {
+                focus.clearFocus()
+                if (addAt != null) closing = true else addAt = map.center?.invoke() ?: lastCenter()
+            },
         )
     }
 }
@@ -252,28 +251,22 @@ private fun NavigationLabel(label: String, selected: Boolean, active: Color = Ma
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddLocationSheet(
     labels: AddLocationLabels,
     menu: MapMenuLabels,
+    closing: Boolean,
+    onClose: () -> Unit,
     onDismiss: () -> Unit,
     onAdd: (AppRoute) -> Unit,
     lat: Double,
     lon: Double,
-    bottomBar: @Composable () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MapMenuColors.surface,
-        scrimColor = Color(0x43132237),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        dragHandle = null,
-    ) {
+    AddSheetContainer(closing, onClose, onDismiss) {
         Column(
-            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 12.dp),
+            modifier = Modifier.semantics { paneTitle = menu.heading }
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 12.dp + AddRise),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(4.dp)
                 .background(MapMenuColors.muted.copy(alpha = 0.28f), CircleShape))
@@ -283,7 +276,7 @@ private fun AddLocationSheet(
             ) {
                 Text(menu.heading, Modifier.weight(1f), color = MapMenuColors.text,
                     fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = onClose) {
                     Box(Modifier.size(36.dp).background(MapMenuColors.muted.copy(alpha = 0.09f), CircleShape),
                         contentAlignment = Alignment.Center) {
                         MaterialSymbol("close", menu.close, tint = MapMenuColors.text, size = 21.sp)
@@ -310,7 +303,6 @@ private fun AddLocationSheet(
                 onAdd(AppRoute.AddNote(lat, lon))
             }
         }
-        bottomBar()
     }
 }
 
