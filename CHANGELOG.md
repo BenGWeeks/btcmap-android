@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Serve the web database worker and SQLite wasm runtime under a content-addressed directory generated at build time, so a cached old `sqlite3.wasm` can no longer be paired with a newer SQLite JS module after a deploy and fail with "Expecting WasmDisposalNotifier to have been exported"
+
 - Show an event's creator ("Created by") on its details screen and sheet and on the event review queue card, resolving the API's `submitted_by` attribution when present, with the submitter's avatar and letter initials as the fallback when no picture is set or it fails to load and preferring the account's public display name over the cached username
 
 - Show the current event owner (`submitted_by`) while editing an event and let root users reassign or clear it through the API, with a user search picker and cached owner backfill

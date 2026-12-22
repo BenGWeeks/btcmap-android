@@ -70,19 +70,19 @@
         file_server
     }
 
-    # The app's wasm binaries carry a content hash in their names. The SQLite
-    # wasm is the exception: its name is fixed, so it gets the short cache too.
+    # The app's wasm binaries and the content-addressed SQLite worker bundle
+    # carry a content hash in their paths.
     @immutable {
         path *.wasm *.ttf
-        not path /sqlite3.wasm
     }
     header @immutable Cache-Control "public, max-age=31536000, immutable"
 
-    # The loader, database worker and SQLite wasm keep stable names, so a
-    # browser must revalidate them on every load: caching one past a deploy
-    # could mix an old loader with a new shell or wasm binary. Shared caches
-    # may hold a short copy so ordinary loads do not reach the origin.
-    @scripts path *.js *.mjs /sqlite3.wasm
+    # The loader and the SQLite worker bundle keep stable rules here; the
+    # bundle's directory is derived from all of its files' contents, so a
+    # deploy changes every URL inside it together. Revalidate them per load;
+    # shared caches may hold a short copy so ordinary loads do not reach the
+    # origin.
+    @scripts path *.js *.mjs
     header @scripts Cache-Control "public, max-age=0, s-maxage=300, must-revalidate"
 
     # The offline snapshots and bundled map styles change only when they are

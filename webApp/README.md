@@ -28,7 +28,7 @@ for tracking performance over time.
 | UI | Compose Multiplatform `1.14.0-alpha01` (Material 3), shared `:ui` and `:shared` modules |
 | Rendering | Skiko/Skia WebGL2 canvas; Skiko `0.158.0` splits Skia into `skiko.wasm` + the `skiko-ganesh` side module |
 | Map | MapLibre Compose `0.22.0` (Rust `mln-rs` engine, WebGL wasm runtime); style JSON is bundled from `app/src/main/assets/map-styles` and served from `/map-styles/*` on the app's CDN origin, tiles/sprites/glyphs come from `tiles.openfreemap.org` |
-| Database | `androidx.sqlite` `WebWorkerSQLiteDriver` + `@sqlite.org/sqlite-wasm` `3.55.0-build1` running in a module Web Worker on an OPFS SAH pool (`btcmap-sahpool`) |
+| Database | `androidx.sqlite` `WebWorkerSQLiteDriver` + `@sqlite.org/sqlite-wasm` `3.55.0-build1` running in a content-addressed module Web Worker on an OPFS SAH pool (`btcmap-sahpool`) |
 | Networking | Ktor client (JS), kotlinx-serialization JSON, `api.btcmap.org` REST API; Coil 3 with Ktor fetcher and SVG decoder |
 | Platform APIs | kotlinx-datetime, kotlinx-browser, okio, `Intl` number/date formatting, Clipboard/Share/download APIs |
 | Static shell | `webApp/src/wasmJsMain/resources/index.html` (startup screen, Wasm-feature preflight, error UI, touch/pointer shims) |
@@ -69,8 +69,8 @@ compressed form.
 
 | File | Raw | gzip | zstd | When |
 | --- | ---: | ---: | ---: | --- |
-| `sqlite-worker.mjs` + `bundled-import.mjs` + sqlite-wasm runtime modules (`sqlite3.mjs`, `sqlite3-bundler-friendly-*.mjs`, `sqlite3-worker1*.mjs`, `sqlite3-opfs-async-proxy.js`) | 0.68 MiB | 0.18 MiB | 0.18 MiB | Database worker init |
-| `sqlite3.wasm` | 0.84 MiB | 0.39 MiB | 0.40 MiB | Database worker init |
+| `<hash>/sqlite-worker.mjs` + `bundled-import.mjs` + sqlite-wasm runtime modules (`sqlite3.mjs`, `sqlite3-bundler-friendly-*.mjs`, `sqlite3-worker1*.mjs`, `sqlite3-opfs-async-proxy.js`) | 0.68 MiB | 0.18 MiB | 0.18 MiB | Database worker init |
+| `<hash>/sqlite3.wasm` | 0.84 MiB | 0.39 MiB | 0.40 MiB | Database worker init |
 | `material-symbols.ttf?v=<hash>` | 0.80 MiB | 0.35 MiB | 0.36 MiB | Icon font for the shell |
 | MapLibre runtime wasm (2 content-hashed files) | 8.68 MiB | 3.07 MiB | 3.06 MiB | Map initialization |
 | `map-styles/*.json` (5 bundled styles; one loaded) | 0.41 MiB | 0.02 MiB | 0.03 MiB | Map style |
@@ -113,10 +113,14 @@ the cached object without contacting the origin.
 
 - Hashed wasm assets are `immutable` and are served from the edge after the
   first pull.
-- `index.html`, `btcmap.js`, workers and `sqlite3.wasm` use
+- `index.html` and `btcmap.js` use
   `public, max-age=0, s-maxage=300, must-revalidate`: browsers always
   revalidate them, while shared caches may hold a five-minute copy so ordinary
   loads do not have to reach the origin.
+- The database worker and its SQLite JS/wasm runtime live under one
+  content-addressed `/<hash>/` directory whose hash covers all of its files, so
+  a deploy always changes the whole directory URL and a browser or CDN can never
+  mix a cached `sqlite3.wasm` with a newer SQLite JS module.
 - Every deploy replaces non-hashed files in place, so `./devtools app deploy-web`
   **purges the whole pull zone** after rsyncing. The first requests after a
   deploy are edge misses; the pull zone is populated again on demand.
@@ -175,11 +179,12 @@ benchmarks below.
 
 `WebServices.create` runs on the main event loop and suspends on I/O:
 
-1. Opens `btcmap.db` through `WebWorkerSQLiteDriver`. The page spawns the module
-   worker `sqlite-worker.mjs` (revalidated per load), which imports `sqlite3.mjs`,
-   its sibling runtime modules and `sqlite3.wasm` (also revalidated per load),
-   checks for OPFS, installs the single-tab SAH pool, and creates/migrates the
-   schema in the worker so SQLite work never blocks the Compose frame loop.
+1. Opens `btcmap.db` through `WebWorkerSQLiteDriver`. The page spawns the
+   content-addressed module worker `<hash>/sqlite-worker.mjs`, which imports the
+   sibling `sqlite3.mjs`, runtime modules and `sqlite3.wasm` from the same
+   directory, checks for OPFS, installs the single-tab SAH pool, and
+   creates/migrates the schema in the worker so SQLite work never blocks the
+   Compose frame loop.
 2. Preloads settings from the database and applies the saved language/theme.
 3. Fetches `material-symbols.ttf?v=<content-hash>` (`immutable`) from the same
    origin and parses it before building the shell so icon ligatures render
@@ -287,8 +292,8 @@ BunnyCDN edge honors the origin headers.
 
 | Path | `Cache-Control` | Rationale |
 | --- | --- | --- |
-| `/`, `/index.html`, `*.html`, `*.js`, `*.mjs`, `/sqlite3.wasm` | `public, max-age=0, s-maxage=300, must-revalidate` | Entry point, loader, database worker and fixed-name SQLite binary must be revalidated by browsers so a new deploy cannot mix old and new versions; shared caches may hold a five-minute copy. |
-| Hashed `*.wasm` (app, Skiko, Ganesh, MapLibre) and `*.ttf` (with content hash in the URL) | `public, max-age=31536000, immutable` | Content-hashed wasm and icon font are safe to cache for a year; deploy purges the pull zone. |
+| `/`, `/index.html`, `*.html`, `*.js`, `*.mjs` | `public, max-age=0, s-maxage=300, must-revalidate` | Entry point, loader and database worker scripts must be revalidated by browsers so a new deploy cannot mix old and new versions; shared caches may hold a five-minute copy. |
+| Hashed `*.wasm` (app, Skiko, Ganesh, MapLibre, the `/<hash>/` SQLite bundle) and `*.ttf` (with content hash in the URL) | `public, max-age=31536000, immutable` | Content-hashed wasm and icon font are safe to cache for a year; deploy purges the pull zone. The SQLite worker bundle uses one directory hash covering all its files. |
 | `/bundles/*`, `/map-styles/*` | `public, max-age=86400` | Offline snapshots and bundled map styles change only when rebundled; a fresh install fetches snapshots once and the API delta covers anything newer. |
 | Event/place/area detail pages and other SPA deep links | `public, max-age=300` | Link-preview pages are rendered from the shell plus API data; five minutes lets the edge hold them without stranding users on an old shell after a missed purge. Detail pages go through `app_pages.py`; plain SPA links are rewritten to `index.html`. |
 

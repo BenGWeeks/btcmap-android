@@ -144,7 +144,7 @@ class WebDatabase private constructor(
 
     companion object {
         fun create(snapshotUrl: String, snapshotVersion: Int): WebDatabase {
-            val worker = createModuleWorker("sqlite-worker.mjs")
+            val worker = createModuleWorker(WEB_SQLITE_WORKER_URL)
             installWorkerLifecycle(worker)
             return WebDatabase(
                 worker = worker,
