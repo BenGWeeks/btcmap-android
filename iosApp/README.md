@@ -30,6 +30,15 @@ containing merchants or events. A saved empty viewport can cause a timeout.
 Check map tiles visually as the marker callback only measures feature data.
 The test writes logs under `iosApp/build/`.
 
+## Check the photo picker
+
+1. Drag a large HEIC photo into the simulator to add it to Photos.
+2. Open the photo picker in a place report. Swipe the picker down, reopen it,
+   then tap Cancel. Neither dismissal should attach a photo or block another pick.
+3. Pick the HEIC photo and check that the preview appears upright. The app
+   converts the selection to JPEG and caps the longest side at 2048 pixels.
+   Discard the report without submitting it.
+
 ## Scope
 
 This produces an ad hoc signed simulator app with the separate bundle ID

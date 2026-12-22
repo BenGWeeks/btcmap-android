@@ -5,9 +5,11 @@ package org.btcmap.ui
 import kotlin.coroutines.resume
 import kotlinx.cinterop.*
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import org.btcmap.api.ActivityFeedItem
@@ -18,10 +20,13 @@ import org.btcmap.event.toIcs
 import org.btcmap.place.toOsmUrl
 import org.btcmap.util.rethrowIfCancellation
 import org.btcmap.util.userFacingMessage
+import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.*
 import platform.PhotosUI.*
 import platform.UIKit.*
 import platform.darwin.NSObject
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 import platform.posix.memcpy
 
 internal class IosPlatform(
@@ -105,34 +110,55 @@ internal class IosPlatform(
     private var delegate: PHPickerViewControllerDelegateProtocol? = null
 
     override suspend fun pickPhotos(): List<ByteArray> {
-        val host = presenter() ?: return emptyList()
+        val provider = withContext(Dispatchers.Main.immediate) { pickImage() } ?: return emptyList()
+        return suspendCancellableCoroutine { continuation ->
+            val progress = provider.loadDataRepresentationForTypeIdentifier("public.image") { data, _ ->
+                if (continuation.isActive) continuation.resume(listOfNotNull(data?.encodePhoto()))
+            }
+            continuation.invokeOnCancellation { progress.cancel() }
+        }
+    }
+
+    private suspend fun pickImage(): NSItemProvider? {
+        if (delegate != null) return null
+        val host = presenter() ?: return null
         return suspendCancellableCoroutine { continuation ->
             val config = PHPickerConfiguration().apply {
                 filter = PHPickerFilter.imagesFilter
                 selectionLimit = 1
             }
             val picker = PHPickerViewController(config)
-            delegate = object : NSObject(), PHPickerViewControllerDelegateProtocol {
-                override fun picker(picker: PHPickerViewController, didFinishPicking: List<*>) {
-                    picker.dismissViewControllerAnimated(true, null)
+            val handler = object : NSObject(), PHPickerViewControllerDelegateProtocol,
+                UIAdaptivePresentationControllerDelegateProtocol {
+                // Both UIKit callbacks and cancellation release the same picker on the main queue.
+                fun detach(): Boolean {
+                    if (delegate !== this) return false
                     delegate = null
+                    picker.delegate = null
+                    picker.presentationController?.delegate = null
+                    return true
+                }
+
+                override fun picker(picker: PHPickerViewController, didFinishPicking: List<*>) {
+                    if (!detach()) return
+                    picker.dismissViewControllerAnimated(true, null)
                     val selection = didFinishPicking.firstOrNull() as? PHPickerResult
-                    if (selection == null) {
-                        continuation.resume(emptyList())
-                        return
-                    }
-                    selection.itemProvider.loadDataRepresentationForTypeIdentifier("public.image") { data, _ ->
-                        val bytes = data?.let { image ->
-                            ByteArray(image.length.toInt()).apply {
-                                if (isNotEmpty()) usePinned { memcpy(it.addressOf(0), image.bytes, image.length) }
-                            }
-                        }
-                        continuation.resume(listOfNotNull(bytes))
-                    }
+                    continuation.resume(selection?.itemProvider)
+                }
+
+                override fun presentationControllerDidDismiss(presentationController: UIPresentationController) {
+                    if (detach()) continuation.resume(null)
                 }
             }
-            picker.delegate = delegate
+            delegate = handler
+            picker.delegate = handler
+            picker.presentationController?.delegate = handler
             host.presentViewController(picker, true, null)
+            continuation.invokeOnCancellation {
+                dispatch_async(dispatch_get_main_queue()) {
+                    if (handler.detach()) picker.dismissViewControllerAnimated(true, null)
+                }
+            }
         }
     }
 
@@ -141,4 +167,21 @@ internal class IosPlatform(
     override fun showUpdateDialog() = Unit
     override fun checkForUpdates(onResult: (String) -> Unit) = Unit
     override fun reportFullyDrawn() = println("BTC Map: first markers drawn")
+}
+
+// Match the Android and desktop upload limits. The picker may return HEIC, but
+// the shared report preview and avatar cropper expect PNG or JPEG.
+private const val MAX_PHOTO_DIMENSION = 2048.0
+
+private fun NSData.encodePhoto(): ByteArray? {
+    val image = UIImage.imageWithData(this) ?: return null
+    val scaled = if (image.size.useContents { maxOf(width, height) } > MAX_PHOTO_DIMENSION) {
+        image.imageByPreparingThumbnailOfSize(CGSizeMake(MAX_PHOTO_DIMENSION, MAX_PHOTO_DIMENSION)) ?: return null
+    } else {
+        image
+    }
+    val jpeg = UIImageJPEGRepresentation(scaled, 0.85) ?: return null
+    return ByteArray(jpeg.length.toInt()).apply {
+        usePinned { memcpy(it.addressOf(0), jpeg.bytes, jpeg.length) }
+    }
 }

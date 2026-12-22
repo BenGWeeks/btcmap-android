@@ -14,6 +14,8 @@ fi
 
 frameworks="$PWD/ui/build/bin/iosSimulatorArm64/debugFramework"
 app="$PWD/iosApp/build/BTCMap.app"
+# Do not merge old resources or database snapshots into the new bundle.
+rm -rf "$app"
 mkdir -p "$app/Frameworks"
 ditto ui/build/kotlin-multiplatform-resources/aggregated-resources/iosSimulatorArm64 "$app/compose-resources"
 ditto "$frameworks/BTCMapKit.framework" "$app/Frameworks/BTCMapKit.framework"
@@ -22,7 +24,7 @@ xcrun --sdk iphonesimulator swiftc -parse-as-library -target arm64-apple-ios18.0
     -framework BTCMapKit -Xlinker -rpath -Xlinker @executable_path/Frameworks \
     iosApp/BTCMap.swift -o "$app/BTCMap"
 cp iosApp/Info.plist app/src/main/assets/bundled-*.sqlite "$app/"
-cp app/src/main/assets/material-symbols-*.ttf "$app/material-symbols.ttf"
+cp app/src/main/assets/material-symbols-outlined-2026-08-28.ttf "$app/material-symbols.ttf"
 for scale in 2 3; do
     sips -Z "$((60 * scale))" desktopApp/src/main/resources/btc-map.png \
         --out "$app/AppIcon60x60@${scale}x.png" >/dev/null
