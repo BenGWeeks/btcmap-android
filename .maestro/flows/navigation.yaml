@@ -1,0 +1,22 @@
+appId: org.btcmap.debug
+name: Switch tabs and return to the map
+tags: [smoke]
+---
+- runFlow: ../shared/open-map.yaml
+- tapOn:
+    id: nav-saved
+- assertVisible: "Saved places"
+- assertVisible: "Saved areas"
+- assertVisible: "Log in"
+- tapOn:
+    id: nav-activity
+- assertVisible: "Local"
+- tapOn:
+    id: nav-settings
+- assertVisible: "General"
+- assertVisible: "Language"
+- tapOn:
+    id: nav-map
+- assertVisible:
+    id: map-search
+- assertNotVisible: "Language"

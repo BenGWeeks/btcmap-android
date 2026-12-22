@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -162,7 +163,7 @@ fun SearchOverlay(
                 unfocusedIndicatorColor = Color.Transparent,
                 disabledIndicatorColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth().then(
+            modifier = Modifier.fillMaxWidth().testTag("map-search").then(
                 if (filterAction == null) Modifier else Modifier.shadow(5.dp, CircleShape)
             ),
         )

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.btcmap.ui.LocalTestTagModifier
 import org.btcmap.ui.MapMenuColors
 import org.btcmap.ui.MapMenuLabels
 import org.btcmap.ui.MaterialSymbol
@@ -59,6 +60,7 @@ internal fun MapFilters(labels: MapMenuLabels, visible: Set<MarkerKind>, onToggl
             )
         }
         DropdownMenu(
+            modifier = LocalTestTagModifier.current,
             expanded = expanded,
             onDismissRequest = { expanded = false },
             shape = RoundedCornerShape(20.dp),

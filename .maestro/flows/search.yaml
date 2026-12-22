@@ -1,0 +1,10 @@
+appId: org.btcmap.debug
+name: Open a bundled Cambridge business offline
+tags: [smoke]
+---
+- runFlow: ../shared/open-map.yaml
+- runFlow: ../shared/open-business.yaml
+- takeScreenshot: place-details
+- back
+- assertVisible: "Filters"
+- assertNotVisible: "Directions"

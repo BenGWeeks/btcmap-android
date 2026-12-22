@@ -1,0 +1,11 @@
+appId: org.btcmap.debug
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: map-search
+    timeout: 60000
+- assertVisible: "Filters"
+- assertVisible:
+    id: nav-map
+    selected: true

@@ -30,6 +30,11 @@ starting with [Install the app](website/content/getting-started/install.md) and
 standalone pages for each feature. The sources live in the Hugo site under
 [`website/`](website/README.md).
 
+## Android UI tests
+
+Run the [Maestro smoke tests](.maestro/README.md) against the debug app on an
+offline emulator to check navigation, map layers and local business search.
+
 ## Support BTC Map
 
 [btcmap.org/support-us](https://btcmap.org/support-us)

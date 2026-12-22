@@ -1,0 +1,30 @@
+appId: org.btcmap.debug
+name: Change map layers and restore the defaults
+tags: [smoke]
+---
+- runFlow: ../shared/open-map.yaml
+- tapOn: "Filters"
+- assertVisible: "Businesses"
+- assertVisible: "Events"
+- assertVisible: "Notes"
+- assertVisible:
+    id: marker-filter-exchanges
+    checked: false
+- tapOn:
+    id: marker-filter-exchanges
+- assertVisible:
+    id: marker-filter-exchanges
+    checked: true
+- back
+- assertNotVisible: "Exchanges and ATMs"
+- tapOn: "Filters"
+- assertVisible:
+    id: marker-filter-exchanges
+    checked: true
+- tapOn:
+    id: marker-filter-exchanges
+- assertVisible:
+    id: marker-filter-exchanges
+    checked: false
+- back
+- assertNotVisible: "Exchanges and ATMs"
