@@ -30,6 +30,11 @@ starting with [Install the app](website/content/getting-started/install.md) and
 standalone pages for each feature. The sources live in the Hugo site under
 [`website/`](website/README.md).
 
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for local checks and what to
+include in a pull request.
+
 ## Support BTC Map
 
 [btcmap.org/support-us](https://btcmap.org/support-us)

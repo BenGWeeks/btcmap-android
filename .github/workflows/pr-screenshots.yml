@@ -1,0 +1,42 @@
+name: Pull request description
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, ready_for_review, synchronize]
+    branches: [master]
+
+permissions: {}
+
+jobs:
+  screenshots:
+    name: PR screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for visual evidence or an explanation
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+
+          # Treat the description as data. No checkout or network access is needed.
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              pr = json.load(event)["pull_request"]
+          if pr["draft"] or pr["user"]["type"] == "Bot":
+              print("Skipping a draft or automated pull request.")
+              raise SystemExit(0)
+
+          body = (pr["body"] or "").replace("\r\n", "\n")
+          body = re.sub(r"<!--.*?(?:-->|\Z)", "", body, flags=re.S)
+          media = (
+              r"!\[[^\]\n]*\]\(<?https://[^\s)>]+",
+              r"""<(?:img|video)\b[^>]*\bsrc\s*=\s*['"]https://[^\s'"]+""",
+              r"https://github\.com/user-attachments/assets/[\w-]+",
+              r"""https://[^\s<>]+?\.(?:png|jpe?g|gif|webp|mp4|mov|webm)(?=[?#\s<>)'"]|$)""",
+          )
+          has_media = any(re.search(pattern, body, re.I) for pattern in media)
+          explained = re.search(r"^No visible change because[ \t]+\S", body, re.M | re.I)
+          if not (has_media or explained):
+              print("::error::Add a screenshot or recording to the PR description, or explain "
+                    "why it has no visible effect on a line starting with 'No visible change because '.")
+              raise SystemExit(1)
