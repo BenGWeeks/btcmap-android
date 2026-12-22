@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
@@ -175,6 +177,49 @@ class MainNavigationTest {
         onNodeWithText(labels.feedSavedTab).performClick()
         onNodeWithText(labels.settings.sectionMap).performClick().assertIsSelected()
         runOnIdle { assertFalse(nav.canGoBack) }
+    }
+
+    @Test
+    fun draggingTheAddSheetKeepsTheNavigationBarFixed() = runComposeUiTest {
+        val nav = NavController<AppRoute>(AppRoute.Map)
+        val map = MapNavigationState()
+        setContent {
+            AppTheme {
+                MainNavigation(
+                    nav = nav,
+                    labels = labels,
+                    map = map,
+                    lastCenter = { 0.0 to 0.0 },
+                    onAdd = { error("Unexpected add") },
+                    modifier = Modifier.fillMaxSize(),
+                ) {}
+            }
+        }
+        val add = onNodeWithText(labels.mapMenu.add)
+        val saved = onNodeWithText(labels.feedSavedTab)
+        val originalAdd = add.fetchSemanticsNode().boundsInRoot
+        val originalSaved = saved.fetchSemanticsNode().boundsInRoot
+        add.performClick()
+        val heading = onNodeWithText(labels.mapMenu.heading)
+        val top = heading.fetchSemanticsNode().boundsInRoot.top
+        heading.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 35f))
+            moveBy(Offset(0f, 50f))
+        }
+        waitForIdle()
+        assertTrue(heading.fetchSemanticsNode().boundsInRoot.top > top)
+        assertEquals(originalAdd, add.fetchSemanticsNode().boundsInRoot)
+        assertEquals(originalSaved, saved.fetchSemanticsNode().boundsInRoot)
+        heading.performTouchInput {
+            moveBy(Offset(0f, 170f))
+            up()
+        }
+        heading.assertDoesNotExist()
+        onNodeWithText(labels.settings.sectionMap).assertIsSelected()
+        add.performClick()
+        add.performClick()
+        heading.assertDoesNotExist()
     }
 
     @Test
