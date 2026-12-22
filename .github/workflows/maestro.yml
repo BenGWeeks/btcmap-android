@@ -63,7 +63,10 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          # The Pixel Launcher in the Google image can hang over the app on cold boot.
+          target: default
+          ram-size: 3072M
+          cores: 2
           profile: pixel_5
           disable-animations: true
           emulator-port: 5554

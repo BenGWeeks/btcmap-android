@@ -7,7 +7,7 @@ submit data, clear app storage or contact Maestro Cloud.
 
 ## Run locally
 
-Use an Android 14 (API 34) Google APIs x86_64 emulator, the Android SDK,
+Use an Android 14 (API 34) x86_64 emulator, the Android SDK,
 Java 17 and [Maestro CLI 2.3.0](https://github.com/mobile-dev-inc/Maestro/releases/tag/cli-2.3.0).
 Start a dedicated emulator and run `adb devices` to identify its serial.
 The commands below put that emulator offline so sync cannot change the
@@ -24,6 +24,8 @@ adb -s "$device" shell svc wifi disable
 adb -s "$device" install -r app/build/outputs/apk/debug/app-x86_64-debug.apk
 maestro --device "$device" test --include-tags smoke .maestro/flows
 ```
+
+CI uses the default AOSP image. The flows also work with the Google APIs image.
 
 Run the full suite or a single flow with the same emulator.
 
