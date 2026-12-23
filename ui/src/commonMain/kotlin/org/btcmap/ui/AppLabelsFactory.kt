@@ -62,7 +62,7 @@ fun appLabels(
         description = strings["boost_description"],
         durationTitle = strings["boost_duration"],
         continueLabel = strings["btn_continue"],
-        invoice = invoiceLabels(strings),
+        invoice = invoiceLabels(strings, strings["boost_with_lightning"]),
     ),
     boostPaymentRequest = strings["btc_map_boost_payment_request"],
     addCommentTitle = strings["add_comment"],
@@ -81,7 +81,7 @@ fun appLabels(
             failedToLoad = strings["failed_to_load"],
             tapToRetry = strings["tap_to_retry"],
         ),
-        invoice = invoiceLabels(strings),
+        invoice = invoiceLabels(strings, strings["pay_with_lightning"]),
     ),
     commentPaymentRequest = strings["btc_map_comment_payment_request"],
     eventScreen = EventScreenLabels(
@@ -571,12 +571,14 @@ fun appLabels(
 )
 
 /** The Lightning invoice strings shared by the boost and comment screens. */
-private fun invoiceLabels(strings: Strings): InvoicePaymentSectionLabels =
+private fun invoiceLabels(strings: Strings, title: String): InvoicePaymentSectionLabels =
     InvoicePaymentSectionLabels(
         invoice = InvoicePaymentLabels(
             qrDescription = strings["qr_code"],
-            pay = strings["pay"],
-            copy = strings["copy"],
+            title = title,
+            scan = strings["scan_lightning_invoice"],
+            pay = strings["pay_in_wallet"],
+            copy = strings["copy_lightning_invoice"],
             startOver = strings["start_over"],
         ),
         discardMessage = strings["discard_invoice_confirmation"],

@@ -33,7 +33,6 @@ class AddCommentFormTest {
         inputEnabled = true,
         actionsEnabled = true,
         ordering = false,
-        showContinue = true,
         labels = labels,
     )
 

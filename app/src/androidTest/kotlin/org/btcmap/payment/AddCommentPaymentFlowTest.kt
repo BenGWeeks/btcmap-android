@@ -3,7 +3,9 @@ package org.btcmap.payment
 import org.btcmap.i18n.Strings
 
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onNodeWithText
+import org.btcmap.ui.PAYMENT_DISCARD_TAG
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -71,7 +73,7 @@ class AddCommentPaymentFlowTest : PaymentScreenTest() {
     }
 
     @Test
-    fun continue_showsInvoiceAndLocksInput() {
+    fun continue_replacesFormAndStartOverRestoresDraft() {
         val dispatcher = commentDispatcher()
         apiRule.server.dispatcher = dispatcher
 
@@ -81,10 +83,12 @@ class AddCommentPaymentFlowTest : PaymentScreenTest() {
             composeTestRule.onNodeWithTag(COMMENT_CONTINUE_TAG).performClick()
 
             composeTestRule.waitUntil(8_000) { dispatcher.orderRequests.get() == 1 }
-            // The invoice replaces the continue button; the field stays on
-            // screen but locks rather than disappearing.
             composeTestRule.waitUntil(5_000) { invoiceShown() && !continueShown() }
-            composeTestRule.onNodeWithTag(COMMENT_FIELD_TAG).assertIsNotEnabled()
+            Assert.assertFalse(fieldShown())
+            composeTestRule.onNodeWithText(startOver).performClick()
+            composeTestRule.onNodeWithTag(PAYMENT_DISCARD_TAG).performClick()
+            composeTestRule.waitUntil(5_000) { fieldShown() }
+            composeTestRule.onNodeWithTag(COMMENT_FIELD_TAG).assertTextContains("gm")
         }
     }
 

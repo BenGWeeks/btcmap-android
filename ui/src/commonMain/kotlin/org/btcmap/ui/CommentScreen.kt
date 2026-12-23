@@ -3,6 +3,7 @@ package org.btcmap.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,58 +103,65 @@ fun CommentScreen(
         return
     }
 
-    // A form body, capped and centred so a tablet or desktop window does not
-    // stretch the invoice block edge to edge.
-    ContentColumn(
-        modifier = Modifier.padding(vertical = 16.dp),
-        scroll = true,
-        margin = true,
-    ) {
-        AddCommentForm(
-            state = AddCommentUiState(
-                quote = state.quote?.quoteSat?.let(::formatSat),
-                loadingQuote = state.loadingQuote,
-                quoteFailed = quoteFailed && state.invoice == null,
-                inputEnabled = state.inputEnabled,
-                actionsEnabled = state.actionsEnabled,
-                ordering = state.ordering,
-                showContinue = state.invoice == null,
-                labels = labels.form,
-            ),
-            onRetry = {
-                quoteFailed = false
-                flow.loadQuote()
-            },
-            onContinue = { text, anonymous ->
-                error = null
-                flow.order {
-                    val response = api.addComment(
-                        placeId = placeId,
-                        comment = text,
-                        anonymous = anonymous,
-                    )
-                    PaymentInvoice(id = response.invoiceId, bolt11 = response.invoice)
-                }
-            },
-        )
+    // Keep the draft and anonymous switch when Start over returns to the form.
+    val formState = rememberSaveableStateHolder()
+    val fee = state.quote?.quoteSat?.let(::formatSat)
 
-        error?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-
-        state.invoice?.let {
+    val invoice = state.invoice
+    if (invoice != null) {
+        ContentColumn(scroll = true, margin = true, modifier = Modifier.padding(vertical = 16.dp)) {
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             InvoicePaymentSection(
-                invoice = it,
+                invoice = invoice,
                 labels = labels.invoice,
+                summary = fee.orEmpty(),
                 onPay = onPay,
                 onCopy = onCopy,
-                onStartOver = flow::startOver,
-                modifier = Modifier.padding(top = 16.dp),
+                onStartOver = {
+                    error = null
+                    flow.startOver()
+                },
             )
+        }
+        return
+    }
+
+    formState.SaveableStateProvider(placeId) {
+        ContentColumn(scroll = true, margin = true, modifier = Modifier.imePadding().padding(vertical = 16.dp)) {
+            AddCommentForm(
+                state = AddCommentUiState(
+                    quote = fee,
+                    loadingQuote = state.loadingQuote,
+                    quoteFailed = quoteFailed,
+                    inputEnabled = state.inputEnabled,
+                    actionsEnabled = state.actionsEnabled,
+                    ordering = state.ordering,
+                    labels = labels.form,
+                ),
+                onRetry = {
+                    quoteFailed = false
+                    flow.loadQuote()
+                },
+                onContinue = { text, anonymous ->
+                    error = null
+                    flow.order {
+                        val response = api.addComment(
+                            placeId = placeId,
+                            comment = text,
+                            anonymous = anonymous,
+                        )
+                        PaymentInvoice(id = response.invoiceId, bolt11 = response.invoice)
+                    }
+                },
+            )
+
+            error?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
     }
 }

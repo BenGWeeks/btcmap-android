@@ -16,16 +16,12 @@ import kotlin.test.assertEquals
 import org.btcmap.db.table.place.Place
 import kotlin.time.Instant
 
-/**
- * The place body's photo row: the strip always draws at the same height, with
- * the squared add tile last, so photos arriving after the sheet opens do not
- * change the row's height.
- */
+/** Shared sheet actions, gallery and standalone details. */
 @OptIn(ExperimentalTestApi::class)
 class PlaceSheetTest {
 
     @Test
-    fun withoutPhotos_showsPlaceholderAndAddTile() {
+    fun withoutPhotos_showsLabelledAddPhotoAction() {
         runComposeUiTest {
             setContent {
                 AppTheme {
@@ -39,14 +35,14 @@ class PlaceSheetTest {
                     )
                 }
             }
-            onNodeWithTag(PLACE_PHOTO_PLACEHOLDER_TAG).assertExists()
+            onNodeWithText("Add photo").assertExists()
             onNodeWithTag(PLACE_ADD_PHOTO_TAG).assertExists()
             onAllNodesWithTag(PLACE_PHOTO_TAG_PREFIX + 0).assertCountEquals(0)
         }
     }
 
     @Test
-    fun withPhotos_hidesThePlaceholderAndShowsTheStrip() {
+    fun withPhotos_showsTheStripAndAddTile() {
         runComposeUiTest {
             setContent {
                 AppTheme {
@@ -63,8 +59,7 @@ class PlaceSheetTest {
             onNodeWithTag(PLACE_PHOTO_TAG_PREFIX + 0).assertExists()
             // The add affordance stays as the strip's trailing tile.
             onNodeWithTag(PLACE_ADD_PHOTO_TAG).assertExists()
-            // The stand-in goes away once there are real photos.
-            onNodeWithTag(PLACE_PHOTO_PLACEHOLDER_TAG).assertDoesNotExist()
+            onNodeWithText("Add photo").assertDoesNotExist()
         }
     }
 
@@ -107,13 +102,13 @@ class PlaceSheetTest {
                 }
             }
             onNodeWithTag(PLACE_PHOTO_TAG_PREFIX + 0).assertDoesNotExist()
-            onNodeWithTag(PLACE_PHOTO_PLACEHOLDER_TAG).assertExists()
+            onNodeWithText("Add photo").assertExists()
 
             runOnIdle { photos.value = listOf(photo(0)) }
             waitUntil(timeoutMillis = 5_000) {
                 onAllNodesWithTag(PLACE_PHOTO_TAG_PREFIX + 0).fetchSemanticsNodes().isNotEmpty()
             }
-            onNodeWithTag(PLACE_PHOTO_PLACEHOLDER_TAG).assertDoesNotExist()
+            onNodeWithText("Add photo").assertDoesNotExist()
         }
     }
 
@@ -134,6 +129,8 @@ class PlaceSheetTest {
                     )
                 }
             }
+            onNodeWithTag(PLACE_FULL_SCREEN_TAG).assertDoesNotExist()
+            onNodeWithContentDescription("More actions").performClick()
             onNodeWithTag(PLACE_FULL_SCREEN_TAG).performClick()
         }
         assertEquals(true, expanded)
@@ -155,6 +152,9 @@ class PlaceSheetTest {
                     )
                 }
             }
+            onNodeWithText("Directions").assertIsDisplayed()
+            onNodeWithText("Save").assertIsDisplayed()
+            onNodeWithText("Share").assertIsDisplayed()
             onNodeWithTag(PLACE_DIRECTIONS_TAG).performClick()
             onNodeWithTag(PLACE_WATCH_TAG).performClick()
             onNodeWithTag(PLACE_SHARE_TAG).performClick()
@@ -183,8 +183,12 @@ class PlaceSheetTest {
             }
             onAllNodesWithTag(PLACE_ADD_COMMENT_TAG).assertCountEquals(1)
             onNodeWithTag(PLACE_ADD_COMMENT_TAG).performClick()
+            onNodeWithTag(PLACE_BOOST_TAG).performClick()
+            onNodeWithTag(PLACE_REPORT_TAG).assertDoesNotExist()
+            onNodeWithTag(PLACE_OVERFLOW_TAG).performClick()
+            onNodeWithTag(PLACE_REPORT_TAG).performClick()
         }
-        assertEquals(listOf(PlaceAction.AddComment), actions)
+        assertEquals(listOf(PlaceAction.AddComment, PlaceAction.Boost, PlaceAction.Report), actions)
     }
 
     @Test
@@ -417,8 +421,12 @@ class PlaceSheetTest {
         boost = "Boost",
         commentsTitle = { "Comments ($it)" },
         comment = "Comment",
-        watch = "Watch",
-        unwatch = "Unwatch",
+        save = "Save",
+        saved = "Saved",
+        close = "Close",
+        moreActions = "More actions",
+        collapse = "Collapse",
+        lastVerified = { "Last verified $it" },
         addPhoto = "Add photo",
         uploadedBy = { "Uploaded by $it" },
         deletePhoto = "Delete photo",

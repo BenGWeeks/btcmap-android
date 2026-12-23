@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.btcmap.payment.PaymentInvoice
@@ -20,20 +21,24 @@ class PaymentSectionTest {
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun invoice_showsThePayCopyAndStartOverActions() {
+        val actions = mutableListOf<String>()
         runComposeUiTest {
             setContent {
                 AppTheme {
                     InvoicePaymentSection(
+                        summary = "3 months · 10,000 sat",
                         invoice = PaymentInvoice("id", BOLT11),
                         labels = TEST_INVOICE_SECTION_LABELS,
-                        onPay = {},
-                        onCopy = {},
+                        onPay = { actions += "pay $it" },
+                        onCopy = { actions += "copy $it" },
                         onStartOver = {},
                     )
                 }
             }
-            onNodeWithText("Pay").assertIsDisplayed()
-            onNodeWithText("Copy").assertIsDisplayed()
+            onNodeWithText("3 months · 10,000 sat").assertIsDisplayed()
+            onNodeWithText("Pay in wallet").assertIsDisplayed().performClick()
+            onNodeWithText("Copy Lightning invoice").assertIsDisplayed().performClick()
+            assertEquals(listOf("pay $BOLT11", "copy $BOLT11"), actions)
             onNodeWithText("Start over").assertIsDisplayed()
         }
     }
@@ -46,6 +51,7 @@ class PaymentSectionTest {
             setContent {
                 AppTheme {
                     InvoicePaymentSection(
+                        summary = "3 months · 10,000 sat",
                         invoice = PaymentInvoice("id", BOLT11),
                         labels = TEST_INVOICE_SECTION_LABELS,
                         onPay = {},
@@ -54,6 +60,9 @@ class PaymentSectionTest {
                     )
                 }
             }
+            onNodeWithText("Start over").performClick()
+            onNodeWithText("Cancel").performClick()
+            onNodeWithText("Pay in wallet").assertIsDisplayed()
             onNodeWithText("Start over").performClick()
             // The invoice is not dropped until the confirmation is accepted.
             assertFalse(discarded)

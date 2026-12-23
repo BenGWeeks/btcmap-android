@@ -44,6 +44,7 @@ data class InvoicePaymentSectionLabels(
 fun InvoicePaymentSection(
     invoice: PaymentInvoice,
     labels: InvoicePaymentSectionLabels,
+    summary: String,
     onPay: (bolt11: String) -> Unit,
     onCopy: (bolt11: String) -> Unit,
     onStartOver: () -> Unit,
@@ -51,7 +52,7 @@ fun InvoicePaymentSection(
     qrSize: Int = 512,
 ) {
     val qr = remember(invoice.bolt11, qrSize) { qrBitmap(invoice.bolt11, qrSize) }
-    var confirming by remember { mutableStateOf(false) }
+    var confirming by remember(invoice.id) { mutableStateOf(false) }
 
     if (confirming) {
         Column(
@@ -86,6 +87,7 @@ fun InvoicePaymentSection(
     InvoicePayment(
         qr = qr,
         labels = labels.invoice,
+        summary = summary,
         onPay = { onPay(invoice.bolt11) },
         onCopy = { onCopy(invoice.bolt11) },
         onStartOver = { confirming = true },

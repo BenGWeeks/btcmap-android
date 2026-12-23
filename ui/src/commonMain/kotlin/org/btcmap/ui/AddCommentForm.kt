@@ -55,15 +55,13 @@ data class AddCommentUiState(
     val inputEnabled: Boolean,
     val actionsEnabled: Boolean,
     val ordering: Boolean,
-    val showContinue: Boolean,
     val labels: AddCommentLabels,
 )
 
 /**
  * The add-comment form: the disclosure, the current fee, the comment field, the
  * anonymous switch and the continue button. Comments are public by default; the
- * switch opts into posting anonymously. The invoice block beneath it is still a
- * Views include.
+ * switch opts into posting anonymously.
  */
 @Composable
 fun AddCommentForm(
@@ -177,24 +175,22 @@ fun AddCommentForm(
             )
         }
 
-        if (state.showContinue) {
-            Button(
-                onClick = {
-                    val text = comment.trim()
-                    if (text.isEmpty()) {
-                        error = state.labels.emptyComment
-                    } else {
-                        onContinue(text, anonymous)
-                    }
-                },
-                enabled = state.actionsEnabled,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp, bottom = 16.dp)
-                    .testTag(COMMENT_CONTINUE_TAG),
-            ) {
-                Text(state.labels.continueLabel)
-            }
+        Button(
+            onClick = {
+                val text = comment.trim()
+                if (text.isEmpty()) {
+                    error = state.labels.emptyComment
+                } else {
+                    onContinue(text, anonymous)
+                }
+            },
+            enabled = state.actionsEnabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 24.dp, bottom = 16.dp)
+                .testTag(COMMENT_CONTINUE_TAG),
+        ) {
+            Text(state.labels.continueLabel)
         }
 
         if (state.ordering) {

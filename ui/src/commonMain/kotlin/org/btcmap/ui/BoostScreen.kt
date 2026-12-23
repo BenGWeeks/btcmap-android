@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,34 +101,48 @@ fun BoostScreen(
         return
     }
 
-    // A form body, capped and centred so a tablet or desktop window does not
-    // stretch the invoice block edge to edge.
-    ContentColumn(
-        modifier = Modifier.padding(vertical = 16.dp),
-        scroll = true,
-        margin = true,
-    ) {
-        val options = BoostPlan.entries.map { plan ->
-            val price = state.quote?.let { formatSat(plan.priceSat(it)) }
-            BoostOption(
-                key = plan.name,
-                label = price?.let { "${labels.planLabel(plan)} - $it" } ?: labels.planLabel(plan),
+    var selectedKey by rememberSaveable(placeId) { mutableStateOf(BoostPlan.THREE_MONTHS.name) }
+    val options = BoostPlan.entries.map { plan ->
+        val price = state.quote?.let { formatSat(plan.priceSat(it)) }
+        BoostOption(
+            key = plan.name,
+            label = price?.let { "${labels.planLabel(plan)} · $it" } ?: labels.planLabel(plan),
+        )
+    }
+
+    val invoice = state.invoice
+    if (invoice != null) {
+        ContentColumn(scroll = true, margin = true, modifier = Modifier.padding(vertical = 16.dp)) {
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            InvoicePaymentSection(
+                invoice = invoice,
+                labels = labels.invoice,
+                summary = options.first { it.key == selectedKey }.label,
+                onPay = onPay,
+                onCopy = onCopy,
+                onStartOver = {
+                    error = null
+                    flow.startOver()
+                },
             )
         }
+        return
+    }
 
+    ContentColumn(scroll = true, margin = true, modifier = Modifier.padding(vertical = 16.dp)) {
         BoostForm(
             state = BoostFormUiState(
                 description = labels.description,
                 durationTitle = labels.durationTitle,
                 options = options,
                 continueLabel = labels.continueLabel,
-                selectedKey = BoostPlan.THREE_MONTHS.name,
-                optionsEnabled = state.quote != null && !state.ordering && state.invoice == null,
+                selectedKey = selectedKey,
+                optionsEnabled = state.quote != null && !state.ordering,
                 actionsEnabled = state.actionsEnabled,
-                showContinue = state.invoice == null,
             ),
-            onContinue = { key ->
-                BoostPlan.entries.firstOrNull { it.name == key }?.let { plan ->
+            onSelect = { selectedKey = it },
+            onContinue = {
+                BoostPlan.entries.firstOrNull { it.name == selectedKey }?.let { plan ->
                     error = null
                     flow.order {
                         val response = api.boostPlace(placeId = placeId, days = plan.days)
@@ -142,17 +157,6 @@ fun BoostScreen(
                 text = it,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-
-        state.invoice?.let {
-            InvoicePaymentSection(
-                invoice = it,
-                labels = labels.invoice,
-                onPay = onPay,
-                onCopy = onCopy,
-                onStartOver = flow::startOver,
-                modifier = Modifier.padding(top = 16.dp),
             )
         }
     }

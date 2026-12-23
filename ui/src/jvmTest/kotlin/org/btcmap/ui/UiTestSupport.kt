@@ -67,8 +67,10 @@ internal val TEST_PROFILE_FORM_LABELS = ProfileFormLabels(
 internal val TEST_INVOICE_SECTION_LABELS = InvoicePaymentSectionLabels(
     invoice = InvoicePaymentLabels(
         qrDescription = "Lightning invoice QR code",
-        pay = "Pay",
-        copy = "Copy",
+        title = "Boost with Lightning",
+        scan = "Scan with a Lightning wallet",
+        pay = "Pay in wallet",
+        copy = "Copy Lightning invoice",
         startOver = "Start over",
     ),
     discardMessage = "Discard this invoice?",

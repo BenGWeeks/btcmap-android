@@ -10,10 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -38,21 +34,18 @@ data class BoostFormUiState(
     val selectedKey: String,
     val optionsEnabled: Boolean,
     val actionsEnabled: Boolean,
-    val showContinue: Boolean,
 )
 
 /**
  * The boost form: the disclosure, the duration choices and the continue button.
- * The invoice block beneath it is a separate composable.
  */
 @Composable
 fun BoostForm(
     state: BoostFormUiState,
-    onContinue: (key: String) -> Unit,
+    onSelect: (key: String) -> Unit,
+    onContinue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selected by rememberSaveable { mutableStateOf(state.selectedKey) }
-
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = state.description,
@@ -69,7 +62,7 @@ fun BoostForm(
 
         Column(modifier = Modifier.padding(top = 4.dp)) {
             state.options.forEach { option ->
-                val isSelected = selected == option.key
+                val isSelected = state.selectedKey == option.key
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -77,7 +70,7 @@ fun BoostForm(
                             selected = isSelected,
                             enabled = state.optionsEnabled,
                             role = Role.RadioButton,
-                        ) { selected = option.key }
+                        ) { onSelect(option.key) }
                         .padding(vertical = 8.dp)
                         .testTag(BOOST_OPTION_TAG_PREFIX + option.key),
                     verticalAlignment = Alignment.CenterVertically,
@@ -92,17 +85,15 @@ fun BoostForm(
             }
         }
 
-        if (state.showContinue) {
-            Button(
-                onClick = { onContinue(selected) },
-                enabled = state.actionsEnabled,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp, bottom = 16.dp)
-                    .testTag(BOOST_CONTINUE_TAG),
-            ) {
-                Text(state.continueLabel)
-            }
+        Button(
+            onClick = onContinue,
+            enabled = state.actionsEnabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 24.dp, bottom = 16.dp)
+                .testTag(BOOST_CONTINUE_TAG),
+        ) {
+            Text(state.continueLabel)
         }
     }
 }
