@@ -1,0 +1,80 @@
+name: Multiplatform checks
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: builds-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Shared and Compose tests
+            tasks: :shared:jvmTest :ui:jvmTest
+          - name: Android build, tests and lint
+            tasks: :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+          - name: Desktop and web compilation
+            tasks: :desktopApp:compileKotlin :webApp:compileKotlinWasmJs
+            web: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      # The checked-in daemon criteria and Gradle toolchains supply JBR 21 and JDK 25.
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6
+        with:
+          cache-read-only: ${{ github.event_name != 'push' }}
+
+      - name: Check Android SDK
+        run: |
+          if [[ ! -d "$ANDROID_HOME/platforms/android-37.2" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"
+          fi
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: matrix.web
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install Yarn Classic for Kotlin/Wasm
+        if: matrix.web
+        run: |
+          npm install --prefix "$RUNNER_TEMP/yarn" --ignore-scripts --no-audit --no-fund yarn@1.22.22
+          echo "$RUNNER_TEMP/yarn/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Run Gradle checks
+        env:
+          TASKS: ${{ matrix.tasks }}
+        run: |
+          read -ra tasks <<< "$TASKS"
+          ./gradlew --no-daemon --continue --max-workers=2 --stacktrace "${tasks[@]}"
+
+      - name: Collect test and lint reports on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: reports-${{ strategy.job-index }}
+          path: |
+            */build/reports/tests/
+            */build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+          retention-days: 7

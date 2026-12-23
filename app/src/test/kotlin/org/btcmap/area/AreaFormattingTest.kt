@@ -8,7 +8,7 @@ import org.junit.Test
 /** The area issue descriptions, now resolved from the shared string catalog. */
 class AreaFormattingTest {
 
-    private val strings = areaStrings(Strings.forLocale("en")) { "0 B" }
+    private val strings = areaStrings(Strings.forLocale("en"), formatBytes = { "0 B" })
 
     @Test
     fun describeIssue_knownCodesMapToText() {

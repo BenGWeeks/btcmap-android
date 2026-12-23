@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.btcmap.Activity
 import org.btcmap.R
 import org.btcmap.db.table.place.Place
+import org.btcmap.i18n.Strings
 import org.btcmap.nav.AppRootFragment
 import org.btcmap.ui.AREA_BOOSTED_CARD_TAG
 import org.btcmap.ui.AREA_BOOSTED_TITLE_TAG
