@@ -138,6 +138,7 @@ class PlaceSheetTest {
 
     @Test
     fun headerActions_offerDirectionsSaveAndShare() {
+        val saved = mutableStateOf(false)
         val actions = mutableListOf<PlaceAction>()
         runComposeUiTest {
             setContent {
@@ -146,7 +147,7 @@ class PlaceSheetTest {
                         place = place(),
                         comments = emptyList(),
                         photos = emptyList(),
-                        bookmarked = false,
+                        bookmarked = saved.value,
                         strings = strings(),
                         onAction = { actions += it },
                     )
@@ -157,6 +158,11 @@ class PlaceSheetTest {
             onNodeWithText("Share").assertIsDisplayed()
             onNodeWithTag(PLACE_DIRECTIONS_TAG).performClick()
             onNodeWithTag(PLACE_WATCH_TAG).performClick()
+            // Reflect the confirmed result, not a tap that might still require sign-in.
+            onNodeWithText("Save").assertIsDisplayed()
+            runOnIdle { saved.value = true }
+            onNodeWithText("Saved").assertIsDisplayed()
+            onNodeWithText("Save").assertDoesNotExist()
             onNodeWithTag(PLACE_SHARE_TAG).performClick()
         }
         assertEquals(

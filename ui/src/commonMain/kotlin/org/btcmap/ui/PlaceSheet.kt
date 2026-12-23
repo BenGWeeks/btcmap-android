@@ -302,6 +302,7 @@ fun PlaceDetails(
                     if (bookmarked) strings.saved else strings.save,
                     if (bookmarked) "bookmark_added" else "bookmark",
                     Modifier.weight(1f).testTag(PLACE_WATCH_TAG),
+                    style = if (bookmarked) ActionStyle.Primary else ActionStyle.Secondary,
                 ) { onAction(PlaceAction.ToggleBookmark) }
                 PlaceButton(strings.share, "share", Modifier.weight(1f).testTag(PLACE_SHARE_TAG)) {
                     onAction(PlaceAction.Share)

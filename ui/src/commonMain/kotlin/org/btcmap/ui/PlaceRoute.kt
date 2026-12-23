@@ -22,6 +22,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -253,8 +254,9 @@ internal fun PlaceRoute(
             }
             IconButton(onClick = { toggleSaved() }) {
                 MaterialSymbol(
-                    glyph = if (bookmarked) "bookmark_remove" else "bookmark_add",
-                    contentDescription = labels.save,
+                    glyph = if (bookmarked) "bookmark_added" else "bookmark",
+                    tint = if (bookmarked) PlaceColors.accent else LocalContentColor.current,
+                    contentDescription = if (bookmarked) labels.placeStrings.saved else labels.save,
                 )
             }
             IconButton(onClick = share) {
@@ -311,7 +313,7 @@ internal fun PlaceRoute(
                 },
             )
             DropdownMenuItem(
-                text = { Text(labels.save) },
+                text = { Text(if (bookmarked) labels.placeStrings.saved else labels.save) },
                 onClick = {
                     dismiss()
                     toggleSaved()
