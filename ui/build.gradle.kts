@@ -88,6 +88,7 @@ kotlin {
             // ComposeView, which needs the Compose types on its classpath.
             api(compose.runtime)
             api(compose.ui)
+            implementation(libs.compose.ui.backhandler)
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(libs.maplibre.compose)

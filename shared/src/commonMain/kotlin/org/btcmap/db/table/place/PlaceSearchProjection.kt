@@ -3,6 +3,7 @@ package org.btcmap.db.table.place
 import androidx.sqlite.SQLiteStatement
 import kotlinx.serialization.json.JsonObject
 import org.btcmap.db.getJsonObjectOrNull
+import org.btcmap.db.getLongOrNull
 import org.btcmap.db.getTextOrNull
 import org.btcmap.db.getInstantOrNull
 import kotlin.time.Instant
@@ -23,9 +24,13 @@ data class PlaceSearchProjection(
     val lon: Double,
     val icon: String,
     val boostedUntil: Instant?,
+    val verifiedAt: Instant? = null,
+    val requiredAppUrl: String? = null,
+    val comments: Long = 0,
+    val openingHours: String? = null,
 ) {
     companion object {
-        const val COLUMNS = "$ID, $NAME, $LOCALIZED_NAME, $LAT, $LON, $ICON, $BOOSTED_UNTIL"
+        const val COLUMNS = "$ID, $NAME, $LOCALIZED_NAME, $LAT, $LON, $ICON, $BOOSTED_UNTIL, $VERIFIED_AT, $REQUIRED_APP_URL, $COMMENTS, $OPENING_HOURS"
 
         fun fromStatement(stmt: SQLiteStatement): PlaceSearchProjection {
             return PlaceSearchProjection(
@@ -36,6 +41,10 @@ data class PlaceSearchProjection(
                 lon = stmt.getDouble(4),
                 icon = stmt.getText(5),
                 boostedUntil = stmt.getInstantOrNull(6),
+                verifiedAt = stmt.getInstantOrNull(7),
+                requiredAppUrl = stmt.getTextOrNull(8),
+                comments = stmt.getLongOrNull(9) ?: 0,
+                openingHours = stmt.getTextOrNull(10),
             )
         }
     }

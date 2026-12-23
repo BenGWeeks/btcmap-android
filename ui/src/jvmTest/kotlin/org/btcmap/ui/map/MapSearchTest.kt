@@ -259,6 +259,24 @@ class MapSearchTest {
         assertTrue(results.isEmpty())
     }
 
+    @Test
+    fun matchesFilteredBusinessesBeforeLimitingNearbyNameResults() = runBlocking<Unit> {
+        val db = database()
+        try {
+            val names = (1L..25L).map { place(it, "Town Cafe $it", referenceLat, referenceLon) }
+            val far = place(30, "Town Kitchen", 51.0, 0.1).copy(icon = "restaurant", openingHours = "24/7", comments = 3)
+            db.place.insert(names + far)
+            val filter = BusinessMatcher(
+                BusinessFilters(types = setOf(BusinessType.Restaurant), details = setOf(Detail.Comments, Detail.AllDay)),
+                emptyMap(), emptySet(),
+            )
+            val results = search(db, "Town", referenceLat, referenceLon, { "distance" }, filter::matches)
+            assertEquals(listOf("Town Kitchen"), results.map { it.name })
+        } finally {
+            db.close()
+        }
+    }
+
     private suspend fun search(db: Database, query: String) = search(
         db = db,
         query = query,

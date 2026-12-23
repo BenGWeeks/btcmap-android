@@ -17,9 +17,10 @@ data class MarkerProjection(
     val requiredAppUrl: String?,
     val comments: Long,
     val verifiedAt: Instant?,
+    val openingHours: String? = null,
 ) {
     companion object {
-        const val COLUMNS = "$ID, $LAT, $LON, $ICON, $BOOSTED_UNTIL, $REQUIRED_APP_URL, $COMMENTS, $VERIFIED_AT"
+        const val COLUMNS = "$ID, $LAT, $LON, $ICON, $BOOSTED_UNTIL, $REQUIRED_APP_URL, $COMMENTS, $VERIFIED_AT, $OPENING_HOURS"
 
         fun fromStatement(stmt: SQLiteStatement): MarkerProjection {
             return MarkerProjection(
@@ -31,6 +32,7 @@ data class MarkerProjection(
                 requiredAppUrl = stmt.getTextOrNull(5),
                 comments = stmt.getLongOrNull(6) ?: 0,
                 verifiedAt = stmt.getInstantOrNull(7),
+                openingHours = stmt.getTextOrNull(8),
             )
         }
     }
@@ -47,5 +49,6 @@ fun Place.toMarker(): Marker {
         requiredAppUrl = requiredAppUrl?.toString(),
         comments = comments ?: 0,
         verifiedAt = verifiedAt,
+        openingHours = openingHours,
     )
 }

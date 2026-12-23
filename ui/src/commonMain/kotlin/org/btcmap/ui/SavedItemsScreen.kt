@@ -1,5 +1,6 @@
 package org.btcmap.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -61,6 +62,7 @@ fun SavedItemsScreen(
     load: suspend () -> List<SavedItemUi>,
     delete: suspend (SavedItemUi) -> Unit,
     modifier: Modifier = Modifier,
+    onOpen: ((SavedItemUi) -> Unit)? = null,
 ) {
     var loaded by remember { mutableStateOf(false) }
     var savedItems by remember { mutableStateOf<List<SavedItemUi>>(emptyList()) }
@@ -98,6 +100,7 @@ fun SavedItemsScreen(
                         item = item,
                         deleteDescription = labels.delete,
                         deleting = item.id in deleting,
+                        onOpen = onOpen,
                         onDelete = {
                             scope.launch {
                                 deleting.add(item.id)
@@ -127,10 +130,12 @@ private fun SavedItemRow(
     deleteDescription: String,
     deleting: Boolean,
     onDelete: () -> Unit,
+    onOpen: ((SavedItemUi) -> Unit)?,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onOpen == null) Modifier else Modifier.clickable(enabled = !deleting) { onOpen(item) })
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

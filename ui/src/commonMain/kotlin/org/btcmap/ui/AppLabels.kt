@@ -140,6 +140,7 @@ data class AppLabels(
     val savedAreas: SavedItemsLabels,
     val account: AccountLabels,
     val placeStrings: PlaceSheetStrings,
+    val mapMenu: MapMenuLabels,
     val addLocation: org.btcmap.ui.map.AddLocationLabels,
     /** The dialog the map shows when its location button cannot produce a fix. */
     val mapLocationError: LocationErrorLabels,
