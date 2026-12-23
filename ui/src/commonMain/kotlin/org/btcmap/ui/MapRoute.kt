@@ -1,6 +1,5 @@
 package org.btcmap.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -239,7 +238,7 @@ internal fun MapRoute(
     // The attribution sits on the map itself, so its colour follows the style's
     // brightness rather than the app theme: a light style in a dark app still
     // needs dark text.
-    val mapIsDark = services.settings.mapStyle.isDark(isSystemInDarkTheme())
+    val mapIsDark = services.settings.mapStyle.isDark(LocalAppDark.current)
 
     MapScreen(
         db = services.db,

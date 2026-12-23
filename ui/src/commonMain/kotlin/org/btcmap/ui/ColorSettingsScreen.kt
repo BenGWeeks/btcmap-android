@@ -66,6 +66,7 @@ fun ColorSettingsScreen(
     onItemClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     maxWidth: Dp = CONTENT_MAX_WIDTH,
+    header: (@Composable () -> Unit)? = null,
 ) {
     Box(
         modifier = modifier.fillMaxSize(),
@@ -77,6 +78,7 @@ fun ColorSettingsScreen(
                 .fillMaxWidth()
                 .fillMaxHeight(),
         ) {
+            if (header != null) item { header() }
             items(items, key = { it.key }) { item ->
                 ListItem(
                     headlineContent = { Text(item.title) },

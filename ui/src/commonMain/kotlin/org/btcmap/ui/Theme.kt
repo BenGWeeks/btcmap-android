@@ -1,5 +1,6 @@
 package org.btcmap.ui
 
+import org.btcmap.settings.Appearance
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +10,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
+
+internal val LocalAppearance = staticCompositionLocalOf { Appearance.System }
+val LocalAppDark = staticCompositionLocalOf { false }
 
 /**
  * The Material Symbols typeface used to render icon ligatures, or null when the
@@ -38,11 +42,17 @@ fun AppTheme(
      * reports whole-number scales, so a 275% session would render at 200%.
      */
     density: Density? = null,
+    appearance: Appearance = LocalAppearance.current,
     content: @Composable () -> Unit,
 ) {
-    val scheme = btcmapColorScheme(darkTheme ?: isSystemInDarkTheme())
+    val dark = darkTheme ?: appearance.isDark(isSystemInDarkTheme())
+    val scheme = if (appearance == Appearance.Bitcoin) BitcoinScheme else btcmapColorScheme(dark)
 
-    CompositionLocalProvider(LocalIconFont provides iconFont) {
+    CompositionLocalProvider(
+        LocalIconFont provides iconFont,
+        LocalAppearance provides appearance,
+        LocalAppDark provides dark,
+    ) {
         MaterialTheme(colorScheme = scheme) {
             // MaterialTheme does not provide a content color, so a bare Text
             // would fall back to black and vanish on a dark background. Set it

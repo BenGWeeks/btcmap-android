@@ -29,11 +29,11 @@ fun init(app: App) {
  * rest and reopens there, so the app returns to what the user was looking at.
  */
 fun MapStyle.uri(context: Context): String {
-    return "asset://" + bundledStyleAsset(darkSystemTheme = isNightMode(context))
+    return "asset://" + bundledStyleAsset(darkSystemTheme = prefs.appearance.isDark(isNightMode(context)))
 }
 
 fun MapStyle.offlineStyleUrl(context: Context): String =
-    offlineDownloadStyleUrl(isNightMode(context))
+    offlineDownloadStyleUrl(prefs.appearance.isDark(isNightMode(context)))
 
 private fun isNightMode(context: Context): Boolean {
     return context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==

@@ -1,5 +1,7 @@
 package org.btcmap.desktop
 
+import org.btcmap.settings.appearance
+import org.btcmap.ui.LocalAppDark
 import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -473,7 +475,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         DisposableEffect(offlinePacks) { onDispose { offlinePacks.dispose() } }
         val mapHost = rememberDesktopAwtMapPresentationHost(window)
         ProvideDesktopMapPresentationHost(mapHost) {
-            AppTheme(iconFont = iconFont, density = uiDensity) {
+            var appearance by remember(settings) { mutableStateOf(settings.appearance) }
+            AppTheme(iconFont = iconFont, density = uiDensity, appearance = appearance) {
                 // The window's own background is white, which shows through the
                 // transparent rows of screens like the settings list.
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -698,7 +701,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                     // Its sprite and glyph URLs are served from the app's
                     // resources (the style itself references them with Android's
                     // asset:// scheme, which the Compose map cannot read).
-                    val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+                    val darkTheme = LocalAppDark.current
                     val styleAsset = settings.mapStyle.bundledStyleAsset(darkSystemTheme = darkTheme)
                     val styleJson = remember(styleAsset) { bundledStyleJson(styleAsset) }
                     // The attribution colour follows the map style's light/dark
@@ -1657,7 +1660,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             title = LABELS.colorsTitle,
                             onBack = { nav.pop() },
                         ) {
-                            ColorsPage(settings = settings, labels = COLORS_PAGE_LABELS)
+                            ColorsPage(settings, COLORS_PAGE_LABELS, SETTINGS_PAGE_LABELS) { appearance = it }
                         }
 
                         Route.DbStats -> {
@@ -2710,7 +2713,7 @@ private fun DesktopAreaScreen(
     // The hosted style the pack is downloaded from and matched against; the map
     // itself draws the bundled asset, which shares the same tile sources.
     val offlineStyleUrl = settings.mapStyle.offlineDownloadStyleUrl(
-        darkSystemTheme = androidx.compose.foundation.isSystemInDarkTheme(),
+        darkSystemTheme = LocalAppDark.current,
     )
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -2963,7 +2966,7 @@ private fun renderScreen(spec: String) {
                         delete = {},
                     )
 
-                    "colors" -> ColorsPage(settings = settings, labels = COLORS_PAGE_LABELS)
+                    "colors" -> ColorsPage(settings, COLORS_PAGE_LABELS, SETTINGS_PAGE_LABELS) {}
                     "dbstats" -> DbStatsPage(
                         db = db,
                         settings = settings,

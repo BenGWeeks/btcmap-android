@@ -1,5 +1,7 @@
 package org.btcmap.ui
 
+import org.btcmap.settings.Appearance
+import org.btcmap.settings.appearance
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -41,8 +43,8 @@ class SettingsPageTest {
     fun rows_renderTheSameSettingsAsAndroid() {
         runComposeUiTest {
             setContent { SettingsPage(settings, db, TEST_SETTINGS_PAGE_LABELS, onOpenAccount = {}, onOpenColors = {}, onOpenDbStats = {}) }
-            onNodeWithText("Map style").assertIsDisplayed()
-            onNodeWithText("Customize colors").assertIsDisplayed()
+            onNodeWithText("Map style").assertDoesNotExist()
+            onNodeWithText("Appearance").assertIsDisplayed()
             onNodeWithText("Only show places").assertIsDisplayed()
             onNodeWithText("Show attribution").assertIsDisplayed()
             onNodeWithText("Allow map rotation").assertIsDisplayed()
@@ -72,7 +74,7 @@ class SettingsPageTest {
         var opened = false
         runComposeUiTest {
             setContent { SettingsPage(settings, db, TEST_SETTINGS_PAGE_LABELS, onOpenAccount = {}, onOpenColors = { opened = true }, onOpenDbStats = {}) }
-            onNodeWithText("Customize colors").performClick()
+            onNodeWithText("Appearance").performClick()
         }
         assertTrue(opened)
     }
@@ -93,7 +95,9 @@ class SettingsPageTest {
     @Test
     fun mapStyleRow_picksAStyleAndStoresIt() {
         runComposeUiTest {
-            setContent { SettingsPage(settings, db, TEST_SETTINGS_PAGE_LABELS, onOpenAccount = {}, onOpenColors = {}, onOpenDbStats = {}) }
+            setContent { AppTheme { AppearanceControls(settings, TEST_SETTINGS_PAGE_LABELS) {} } }
+            onNodeWithText("Bitcoin").performClick()
+            assertEquals(Appearance.Bitcoin, settings.appearance)
             onNodeWithText("Map style").performClick()
             onNodeWithText("OpenFreeMap Dark").performClick()
         }

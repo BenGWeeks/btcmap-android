@@ -76,5 +76,5 @@ class AppServices(
 @Composable
 fun AppServices.rememberMapStyle(): MapStyleSpec {
     val style = settings.mapStyle
-    return remember(style) { styleFor(style) }
+    return remember(style, LocalAppDark.current) { styleFor(style) }
 }

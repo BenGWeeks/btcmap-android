@@ -1,5 +1,6 @@
 package org.btcmap.ui
 
+import org.btcmap.settings.Appearance
 import kotlin.time.Duration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -53,7 +54,6 @@ import org.btcmap.settings.language
 import org.btcmap.settings.mapBearing
 import org.btcmap.settings.mapColor
 import org.btcmap.settings.mapRotationEnabled
-import org.btcmap.settings.mapStyle
 import org.btcmap.settings.mapTilt
 import org.btcmap.settings.mapTiltEnabled
 import org.btcmap.settings.setMapColor
@@ -91,6 +91,9 @@ data class SettingsPageLabels(
     val logIn: String,
     val loggedInAs: (name: String) -> String,
     val openProfile: String,
+    val themeTitle: String,
+    val themeName: (Appearance) -> String,
+    val markerColors: String,
     val mapStyle: String,
     val mapStyleValue: (MapStyle) -> String,
     val customizeColors: String,
@@ -136,7 +139,7 @@ data class SettingsPageLabels(
 )
 
 /** The dialog the settings list can raise. */
-private enum class SettingsDialog { Language, MapStyle, VerifiedFilter }
+private enum class SettingsDialog { Language, VerifiedFilter }
 
 /** The picker key for "follow the device"; no language tag looks like it. */
 private const val LANGUAGE_SYSTEM_KEY = "__system__"
@@ -178,7 +181,6 @@ fun SettingsPage(
     var rotation by remember { mutableStateOf(settings.mapRotationEnabled) }
     var tilt by remember { mutableStateOf(settings.mapTiltEnabled) }
     var globe by remember { mutableStateOf(settings.globeMode) }
-    var mapStyle by remember { mutableStateOf(settings.mapStyle) }
     var verifiedYears by remember { mutableStateOf(settings.verifiedFilterYears) }
     var language by remember { mutableStateOf(settings.language) }
 
@@ -242,8 +244,6 @@ fun SettingsPage(
                 accountSecondary = accountSecondary,
                 language = labels.language,
                 languageValue = languageLabel(language, labels.languageSystemDefault),
-                mapStyle = labels.mapStyle,
-                mapStyleValue = labels.mapStyleValue(mapStyle),
                 customizeColors = labels.customizeColors,
                 customizeColorsSecondary = labels.customizeColorsSecondary,
                 verifiedFilter = labels.verifiedFilter,
@@ -295,7 +295,6 @@ fun SettingsPage(
             when (key) {
                 "account" -> onOpenAccount()
                 "language" -> dialog = SettingsDialog.Language
-                "mapStyle" -> dialog = SettingsDialog.MapStyle
                 "customizeColors" -> onOpenColors()
                 "verifiedFilter" -> dialog = SettingsDialog.VerifiedFilter
                 "dbStats" -> onOpenDbStats()
@@ -365,21 +364,6 @@ fun SettingsPage(
             onDismiss = { dialog = null },
         )
 
-        SettingsDialog.MapStyle -> RadioPickerDialog(
-            title = labels.mapStyleDialogTitle,
-            options = MapStyle.entries.map { RadioOption(it.name, labels.mapStyleValue(it)) },
-            selectedKey = mapStyle.name,
-            close = labels.close,
-            onSelect = { key ->
-                MapStyle.entries.firstOrNull { it.name == key }?.let {
-                    mapStyle = it
-                    settings.mapStyle = it
-                }
-                dialog = null
-            },
-            onDismiss = { dialog = null },
-        )
-
         SettingsDialog.VerifiedFilter -> RadioPickerDialog(
             title = labels.verifiedFilterDialogTitle,
             options = labels.verifiedFilterYears.map { years ->
@@ -422,12 +406,15 @@ data class ColorsPageLabels(
 fun ColorsPage(
     settings: Settings,
     labels: ColorsPageLabels,
+    settingsLabels: SettingsPageLabels,
+    onAppearanceChange: (Appearance) -> Unit,
 ) {
     var items by remember { mutableStateOf(mapColorItems(settings, labels.colorTitle)) }
     var picking by remember { mutableStateOf<MapColor?>(null) }
 
     ColorSettingsScreen(
         items = items,
+        header = { AppearanceControls(settings, settingsLabels, onAppearanceChange) },
         onItemClick = { key -> picking = MapColor.fromKey(key) },
     )
 
@@ -587,7 +574,7 @@ internal fun formatSyncDuration(
 
 /** A titled radio list in a dialog, the shape Android shows as picker dialogs. */
 @Composable
-private fun RadioPickerDialog(
+internal fun RadioPickerDialog(
     title: String,
     options: List<RadioOption>,
     selectedKey: String?,

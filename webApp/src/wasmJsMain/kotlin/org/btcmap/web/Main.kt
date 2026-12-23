@@ -1,5 +1,6 @@
 package org.btcmap.web
 
+import org.btcmap.settings.appearance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -610,10 +611,10 @@ private class WebServices(
                 imageHomeDirectory = "/",
                 authTokenLabel = "BTC Map (web)",
                 offlinePacks = NoOfflinePacks(),
-                offlineStyleUrlFor = { style -> style.hostedStyleUrl(systemDarkTheme()) },
+                offlineStyleUrlFor = { style -> style.hostedStyleUrl(settings.appearance.isDark(systemDarkTheme())) },
                 offlineStyleMatches = { _, _ -> false },
                 usingOpenFreeMap = true,
-                styleFor = { style -> MapStyleSpec(webStyleUrl(style, systemDarkTheme()), null) },
+                styleFor = { style -> MapStyleSpec(webStyleUrl(style, settings.appearance.isDark(systemDarkTheme())), null) },
                 iconFont = iconFont,
                 nominatimSearch = NominatimSearch.create("$USER_AGENT (https://btcmap.org)"),
             )
