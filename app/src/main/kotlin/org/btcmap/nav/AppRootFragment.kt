@@ -89,6 +89,7 @@ class AppRootFragment : Fragment() {
 
     /** Registered in `onCreate`, before the fragment is STARTED, as the API requires. */
     private lateinit var photoPicker: AndroidPhotoPicker
+    private val alerts = org.btcmap.nearby.NearbyPermissions(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -144,6 +145,8 @@ class AppRootFragment : Fragment() {
                 nominatimSearch = app.nominatimSearch,
             )
             platform = AndroidAppPlatform(
+                nearbySession = app.nearby,
+                nearbyStarter = alerts,
                 activity = requireActivity() as org.btcmap.Activity,
                 photoPicker = photoPicker::pick,
                 avatarPicker = photoPicker::pickSingle,

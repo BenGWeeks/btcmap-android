@@ -32,9 +32,11 @@ import platform.posix.memcpy
 internal class IosPlatform(
     private val app: AppServices,
     private val scope: CoroutineScope,
+    override val nearbyStarter: NearbyStarter,
     private val onPlace: (Long) -> Unit,
     private val notifyUser: (String) -> Unit,
 ) : AppPlatform {
+    override val nearbySession = NearbySession(app.db, app.settings)
     override fun showMessage(message: String) = notifyUser(message)
 
     override fun showError(throwable: Throwable) =

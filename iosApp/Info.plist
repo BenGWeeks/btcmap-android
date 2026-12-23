@@ -14,8 +14,9 @@
     <key>UIDeviceFamily</key><array><integer>1</integer></array>
     <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
+    <key>UIBackgroundModes</key><array><string>location</string></array>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Show where you are on the map so you can find places nearby that accept bitcoin.</string>
+    <string>Show your position on the map and, if you enable nearby alerts, find Bitcoin businesses while the app is in the background.</string>
     <key>UILaunchScreen</key><dict/>
     <key>UIApplicationSceneManifest</key>
     <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>

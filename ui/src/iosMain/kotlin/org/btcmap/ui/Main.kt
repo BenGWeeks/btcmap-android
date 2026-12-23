@@ -43,13 +43,18 @@ import platform.UIKit.*
 
 private const val USER_AGENT = "BTC Map/iOS (Simulator)"
 
-fun mainViewController(): UIViewController {
+object NearbyLink {
+    internal var place by mutableStateOf<Long?>(null)
+    fun open(id: Long) { place = id }
+}
+
+fun mainViewController(nearby: NearbyStarter): UIViewController {
     DefaultMapRuntime.configure { plugins = listOf(LocationPuckPlugin) }
-    return ComposeUIViewController { IosApp() }
+    return ComposeUIViewController { IosApp(nearby) }
 }
 
 @Composable
-private fun IosApp() {
+private fun IosApp(nearby: NearbyStarter) {
     var services by remember { mutableStateOf<AppServices?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -73,7 +78,7 @@ private fun IosApp() {
             app == null -> CircularProgressIndicator()
             else -> {
                 val platform = remember(app) {
-                    IosPlatform(app, scope, { placeId = it }) {
+                    IosPlatform(app, scope, nearby, { placeId = it }) {
                         scope.launch { messages.showSnackbar(it) }
                     }
                 }
@@ -94,8 +99,8 @@ private fun IosApp() {
                     labels = labels,
                     startRoute = AppRoute.Map,
                     onExit = {},
-                    openPlaceId = placeId,
-                    onOpenPlaceConsumed = { placeId = null },
+                    openPlaceId = NearbyLink.place ?: placeId,
+                    onOpenPlaceConsumed = { NearbyLink.place = null; placeId = null },
                     onLanguageChanged = { languageVersion++ },
                 )
             }

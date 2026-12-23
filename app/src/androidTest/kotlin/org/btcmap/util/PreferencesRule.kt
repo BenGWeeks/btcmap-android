@@ -19,6 +19,8 @@ class PreferencesRule : TestRule {
         return object : Statement() {
             override fun evaluate() {
                 clear()
+                // Screen tests must never start real location tracking or prompt for OS permissions.
+                appPrefs.putBoolean("nearby.enabled", false)
                 try {
                     base.evaluate()
                 } finally {

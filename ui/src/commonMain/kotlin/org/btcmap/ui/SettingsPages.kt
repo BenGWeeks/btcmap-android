@@ -173,6 +173,8 @@ fun SettingsPage(
     reloadKey: Int = 0,
     versionLabel: String? = null,
     onCheckForUpdates: ((String) -> Unit) -> Unit = { _ -> },
+    nearby: NearbySession? = null,
+    starter: NearbyStarter? = null,
 ) {
     var attribution by remember { mutableStateOf(settings.showAttribution) }
     var rotation by remember { mutableStateOf(settings.mapRotationEnabled) }
@@ -235,8 +237,16 @@ fun SettingsPage(
 
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
 
+    var showNearby by remember { mutableStateOf(false) }
+    val strings = org.btcmap.i18n.Strings.current()
+    if (showNearby && nearby != null && starter != null) {
+        NearbySettings(nearby, starter, settings.sessionToken != null) { showNearby = false }
+    }
     SettingsScreen(
         items = settingsItems(
+            nearby = if (nearby != null && starter != null) SettingsItem.Action(
+                "nearby", strings["nearby_title"], nearby.summary(strings), icon = "notifications_active",
+            ) else null,
             strings = SettingsStrings(
                 accountTitle = accountTitle,
                 accountSecondary = accountSecondary,
@@ -293,6 +303,7 @@ fun SettingsPage(
         ),
         onItemClick = { key ->
             when (key) {
+                "nearby" -> showNearby = true
                 "account" -> onOpenAccount()
                 "language" -> dialog = SettingsDialog.Language
                 "mapStyle" -> dialog = SettingsDialog.MapStyle

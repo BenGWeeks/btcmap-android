@@ -9,6 +9,9 @@
     <!-- Optional, allows users to find themselves on the map -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
     <!-- Location is optional, allow installation on devices without GPS -->
     <uses-feature
@@ -35,6 +38,11 @@
         android:label="${appName}"
         android:supportsRtl="true"
         android:theme="@style/Theme.Btcmap">
+
+        <service
+            android:name=".nearby.NearbyService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <activity
             android:name="org.btcmap.Activity"

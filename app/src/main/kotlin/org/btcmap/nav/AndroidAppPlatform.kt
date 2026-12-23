@@ -34,6 +34,8 @@ import org.btcmap.util.userFacingMessage
 
 /** The Android implementation of the shared [AppPlatform]. */
 class AndroidAppPlatform(
+    override val nearbySession: org.btcmap.ui.NearbySession,
+    override val nearbyStarter: org.btcmap.ui.NearbyStarter,
     private val activity: org.btcmap.Activity,
     private val photoPicker: suspend () -> List<ByteArray>,
     private val avatarPicker: suspend () -> List<ByteArray>,

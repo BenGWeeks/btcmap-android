@@ -163,6 +163,16 @@ fun AppRoot(
             if (!nav.pop()) onExit()
         }
 
+        val nearby = platform.nearbySession
+        val starter = platform.nearbyStarter
+        if (nearby != null && starter != null) NearbySetup(nearby, starter)
+        LaunchedEffect(openPlaceId) {
+            if (openPlaceId != null && nav.current != AppRoute.Map) {
+                showAuth = false
+                nav.reset(AppRoute.Map)
+            }
+        }
+
         LaunchedEffect(pendingEvent) {
             val event = pendingEvent ?: return@LaunchedEffect
             nav.push(AppRoute.EventDetails(event))
@@ -592,6 +602,8 @@ fun AppRoot(
                     settings = services.settings,
                     db = services.db,
                     labels = labels.settings,
+                    nearby = nearby,
+                    starter = starter,
                     includeImageStats = true,
                     api = services.api,
                     onOpenAccount = {

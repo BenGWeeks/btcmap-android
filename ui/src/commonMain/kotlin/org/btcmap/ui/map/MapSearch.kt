@@ -343,7 +343,7 @@ private class LocalMatch(
 )
 
 /** Distance in metres between two points, on a spherical earth. */
-private fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+internal fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val earthRadius = 6_371_000.0
     val dLat = (lat2 - lat1) * PI / 180
     val dLon = (lon2 - lon1) * PI / 180

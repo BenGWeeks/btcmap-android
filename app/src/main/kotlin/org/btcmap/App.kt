@@ -45,6 +45,7 @@ import org.btcmap.util.initIconTypeface
 private const val DATABASE_NAME = "btcmap.db"
 
 class App : Application(), SingletonImageLoader.Factory {
+    val nearby by lazy { org.btcmap.ui.NearbySession(db, prefs) }
     internal var apiForTesting: Api? = null
 
     internal var dbForTesting: Database? = null

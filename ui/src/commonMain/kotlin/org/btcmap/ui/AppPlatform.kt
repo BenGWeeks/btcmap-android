@@ -13,6 +13,9 @@ import org.btcmap.db.table.event.Event
  * are declared, and more are added as screens move.
  */
 interface AppPlatform {
+    val nearbySession: NearbySession? get() = null
+    val nearbyStarter: NearbyStarter? get() = null
+
 
     /**
      * Opens [url] in the platform's browser. The Android host shows a chooser,
