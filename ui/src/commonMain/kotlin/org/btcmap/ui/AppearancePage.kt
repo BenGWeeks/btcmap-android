@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,7 +38,7 @@ import org.btcmap.settings.appearance
 import org.btcmap.settings.mapStyle
 
 @Composable
-internal fun AppearanceControls(
+fun AppearancePage(
     settings: Settings,
     labels: SettingsPageLabels,
     onAppearanceChange: (Appearance) -> Unit,
@@ -47,8 +48,8 @@ internal fun AppearanceControls(
     var picking by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val heading = MaterialTheme.typography.titleMedium
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(labels.themeTitle, style = heading)
+    ContentColumn(scroll = true, margin = true, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(labels.themeTitle, style = heading, modifier = Modifier.padding(top = 16.dp))
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Appearance.entries.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -88,6 +89,7 @@ internal fun AppearanceControls(
         }
         Surface(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             ListItem(
+                colors = ListItemDefaults.colors(containerColor = colors.surfaceContainerLow),
                 headlineContent = { Text(labels.mapStyle) },
                 supportingContent = { Text(labels.mapStyleValue(style)) },
                 leadingContent = { MaterialSymbol("map", null) },
@@ -95,7 +97,14 @@ internal fun AppearanceControls(
                 modifier = Modifier.clickable { picking = true },
             )
         }
-        Text(labels.markerColors, style = heading, modifier = Modifier.padding(top = 8.dp))
+        if (style == MapStyle.Auto) {
+            Text(
+                labels.automaticStyleDescription,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+        }
     }
     if (picking) {
         RadioPickerDialog(
@@ -123,7 +132,7 @@ private fun ThemePreview(appearance: Appearance) {
         Appearance.Dark -> listOf(dark)
         Appearance.Bitcoin -> listOf(BitcoinScheme)
     }
-    Canvas(Modifier.fillMaxWidth().height(80.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(104.dp)) {
         val w = size.width
         val h = size.height
         val radius = CornerRadius(8.dp.toPx())

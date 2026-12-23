@@ -13,8 +13,8 @@ data class SettingsStrings(
     val accountSecondary: String,
     val language: String,
     val languageValue: String,
-    val customizeColors: String,
-    val customizeColorsSecondary: String,
+    val appearanceTitle: String,
+    val appearanceSummary: String,
     val verifiedFilter: String,
     val verifiedFilterValue: String,
     val showAttribution: String,
@@ -106,9 +106,9 @@ fun settingsItems(
     )
     add(
         SettingsItem.Action(
-            "customizeColors",
-            strings.customizeColors,
-            strings.customizeColorsSecondary,
+            "appearance",
+            strings.appearanceTitle,
+            strings.appearanceSummary,
             icon = "palette",
         )
     )

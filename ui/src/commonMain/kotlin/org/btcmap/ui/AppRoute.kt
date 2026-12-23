@@ -91,7 +91,7 @@ sealed interface AppRoute {
         val defaultType: String?,
     ) : AppRoute
 
-    /** The map's customizable colors (see `ColorsPage`). */
+    /** Appearance settings. Retain the old route key for existing deep links. */
     data object Colors : AppRoute
 
     /** The database stats page (see `DbStatsPage`). */

@@ -9,7 +9,6 @@ import org.btcmap.i18n.Strings
 import org.btcmap.imagestats.ImageStatsLabels
 import org.btcmap.place.ReportType
 import org.btcmap.settings.ActivityInterval
-import org.btcmap.settings.MapColor
 import org.btcmap.settings.MapStyle
 import org.btcmap.sync.SyncState
 import org.btcmap.ui.map.AddLocationLabels
@@ -158,17 +157,7 @@ fun appLabels(
         submitted = strings["report_submitted"],
         backToMap = strings["back_to_map"],
     ),
-    colorsTitle = strings["appearance"],
-    colors = ColorsPageLabels(
-        colorTitle = { strings[it.titleKey()] },
-        red = strings["color_picker_red"],
-        green = strings["color_picker_green"],
-        blue = strings["color_picker_blue"],
-        alpha = strings["color_picker_alpha"],
-        ok = strings["ok"],
-        reset = strings["reset"],
-        cancel = strings["cancel"],
-    ),
+    appearanceTitle = strings["appearance"],
     dbStatsTitle = strings["database_stats"],
     dbStats = DbStatsPageLabels(
         dbStats = DbStatsLabels(
@@ -282,10 +271,10 @@ fun appLabels(
         mapStyle = strings["map_style"],
         themeTitle = strings["appearance_theme"],
         themeName = { strings["appearance_${it.key}"] },
-        markerColors = strings["appearance_colors"],
+        automaticStyleDescription = strings["appearance_auto_description"],
         mapStyleValue = { strings[if (it == MapStyle.Auto) "appearance_auto" else it.styleNameKey()] },
-        customizeColors = strings["appearance"],
-        customizeColorsSecondary = strings["appearance_summary"],
+        appearanceTitle = strings["appearance"],
+        appearanceSummary = strings["appearance_summary"],
         verifiedFilter = strings["verified_filter"],
         verifiedFilterValue = { strings[it.verifiedFilterKey()] },
         verifiedFilterYears = listOf(1, 2, 3),
@@ -679,18 +668,6 @@ private fun ReportType.descriptionKey(): String = when (this) {
     ReportType.OutOfBusiness -> "report_type_out_of_business_description"
 }
 
-/** The string key for each customizable colour. */
-private fun MapColor.titleKey(): String = when (this) {
-    MapColor.MarkerBackground -> "marker_background_color"
-    MapColor.MarkerIcon -> "marker_icon_color"
-    MapColor.BoostedMarkerBackground -> "boosted_marker_background"
-    MapColor.BoostedMarkerIcon -> "boosted_marker_icon"
-    MapColor.BadgeBackground -> "badge_background"
-    MapColor.BadgeText -> "badge_text"
-    MapColor.ButtonBackground -> "button_background"
-    MapColor.ButtonIcon -> "button_icon"
-    MapColor.ButtonAccent -> "button_accent"
-}
 
 /** The string key for each sync state. */
 private fun SyncState.labelKey(): String = when (this) {

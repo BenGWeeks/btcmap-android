@@ -181,7 +181,6 @@ import org.btcmap.util.rethrowIfCancellation
 import org.btcmap.offline.OfflineAreaState
 import org.btcmap.settings.saveMapCamera
 import org.btcmap.settings.KEY_AUTH_TOKEN
-import org.btcmap.settings.MapColor
 import org.btcmap.settings.MapStyle
 import org.btcmap.settings.Settings
 import org.btcmap.settings.apiUrl
@@ -222,8 +221,7 @@ import org.btcmap.ui.AddCommentLabels
 import org.btcmap.ui.AppTheme
 import org.btcmap.ui.BoostScreen
 import org.btcmap.ui.BoostScreenLabels
-import org.btcmap.ui.ColorsPage
-import org.btcmap.ui.ColorsPageLabels
+import org.btcmap.ui.AppearancePage
 import org.btcmap.ui.CommentScreen
 import org.btcmap.ui.CommentScreenLabels
 import org.btcmap.ui.CONTENT_MAX_WIDTH
@@ -1406,7 +1404,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     profileShowsMyEvents = false
                                     nav.push(Route.Account)
                                 },
-                                onOpenColors = { nav.push(Route.Colors) },
+                                onOpenAppearance = { nav.push(Route.Colors) },
                                 onOpenDbStats = { nav.push(Route.DbStats) },
                                 onOpenManageUsers = { nav.push(Route.ManageUsers) },
                                 onOpenManageAreas = { nav.push(Route.ManageAreas) },
@@ -1657,10 +1655,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                         }
 
                         Route.Colors -> ScreenPage(
-                            title = LABELS.colorsTitle,
+                            title = LABELS.appearanceTitle,
                             onBack = { nav.pop() },
                         ) {
-                            ColorsPage(settings, COLORS_PAGE_LABELS, SETTINGS_PAGE_LABELS) { appearance = it }
+                            AppearancePage(settings, SETTINGS_PAGE_LABELS) { appearance = it }
                         }
 
                         Route.DbStats -> {
@@ -2944,7 +2942,7 @@ private fun renderScreen(spec: String) {
                         labels = SETTINGS_PAGE_LABELS,
                         includeImageStats = false,
                         onOpenAccount = {},
-                        onOpenColors = {},
+                        onOpenAppearance = {},
                         onOpenDbStats = {},
                     )
 
@@ -2966,7 +2964,7 @@ private fun renderScreen(spec: String) {
                         delete = {},
                     )
 
-                    "colors" -> ColorsPage(settings, COLORS_PAGE_LABELS, SETTINGS_PAGE_LABELS) {}
+                    "colors" -> AppearancePage(settings, SETTINGS_PAGE_LABELS) {}
                     "dbstats" -> DbStatsPage(
                         db = db,
                         settings = settings,
@@ -3454,7 +3452,6 @@ private val COMMENT_LABELS get() = LABELS.addComment
 private val VERIFIED_FILTER_YEARS get() = LABELS.settings.verifiedFilterYears
 private val DESKTOP_DB_STATS_LABELS get() = LABELS.dbStats.dbStats
 private val SETTINGS_PAGE_LABELS get() = LABELS.settings
-private val COLORS_PAGE_LABELS get() = LABELS.colors
 private val DB_STATS_PAGE_LABELS get() = LABELS.dbStats
 private val PROFILE_LABELS get() = LABELS.userProfile
 private val UPLOADED_IMAGES_LABELS get() = LABELS.uploadedImages

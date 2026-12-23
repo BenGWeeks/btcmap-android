@@ -494,11 +494,11 @@ fun AppRoot(
             }
 
             AppRoute.Colors -> ScreenPage(
-                title = labels.colorsTitle,
+                title = labels.appearanceTitle,
                 onBack = back,
                 backContentDescription = labels.back,
             ) {
-                ColorsPage(services.settings, labels.colors, labels.settings) { appearance = it }
+                AppearancePage(services.settings, labels.settings) { appearance = it }
             }
 
             AppRoute.DbStats -> DbStatsRoute(
@@ -589,7 +589,7 @@ fun AppRoot(
                             showAuth = true
                         }
                     },
-                    onOpenColors = { nav.push(AppRoute.Colors) },
+                    onOpenAppearance = { nav.push(AppRoute.Colors) },
                     onOpenDbStats = { nav.push(AppRoute.DbStats) },
                     onOpenImageStats = { nav.push(AppRoute.ImageStats) },
                     onOpenManageUsers = { nav.push(AppRoute.ManageUsers) },
