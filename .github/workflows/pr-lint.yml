@@ -1,0 +1,62 @@
+name: Pull request description
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, ready_for_review, synchronize]
+    branches: [master]
+
+permissions: {}
+
+jobs:
+  metadata:
+    name: PR title, test plan and screenshots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Validate the pull request
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+
+          # Read untrusted text as data. No checkout, token or URL fetch is needed.
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              pr = json.load(event)["pull_request"]
+          if pr["draft"] or pr["user"]["type"] == "Bot":
+              print("Skipping a draft or automated pull request.")
+              raise SystemExit(0)
+
+          errors = []
+          prefixes = "feat|fix|perf|refactor|chore|ci|docs|deps|test|build|style"
+          if not re.fullmatch(rf"({prefixes}): \S.*", pr["title"]):
+              errors.append("Use a title such as 'fix: prevent duplicate saves'. Allowed prefixes are " +
+                            ", ".join(prefixes.split("|")) + ".")
+
+          body = (pr["body"] or "").replace("\r\n", "\n")
+          body = re.sub(r"<!--.*?(?:-->|\Z)", "", body, flags=re.S)
+          # Permit a free-form introduction or a Summary heading.
+          summary = re.split(r"^##\s+(?:Test plan|Screenshots|Verification|Before and after)\b",
+                             body, maxsplit=1, flags=re.I | re.M)[0]
+          if not re.search(r"^(?!#|[-*] \[).*\w", summary, re.M):
+              errors.append("Explain what changed and why above the test plan.")
+
+          plan = re.search(r"^## Test plan\b[^\n]*\n(.*?)(?=^## |\Z)", body, re.I | re.M | re.S)
+          if not plan or not re.search(r"\w", plan[1]):
+              errors.append("Include a non-empty '## Test plan for QA' section with steps or checks.")
+
+          media = (
+              r"!\[[^\]\n]*\]\(<?https://[^\s)>]+",
+              r"""<(?:img|video)\b[^>]*\bsrc\s*=\s*['"]https://[^\s'"]+""",
+              r"https://github\.com/user-attachments/assets/[\w-]+",
+              r"""https://[^\s<>]+?\.(?:png|jpe?g|gif|webp|mp4|mov|webm)(?=[?#\s<>)'"]|$)""",
+          )
+          has_media = any(re.search(pattern, body, re.I) for pattern in media)
+          explained = re.search(r"^No visible change because[ \t]+[^\n]*\w", body, re.M | re.I)
+          if not (has_media or explained):
+              errors.append("Attach a screenshot or recording, or explain why nothing visible changes "
+                            "on a line starting with 'No visible change because '.")
+
+          for error in errors:
+              print("::error::" + error)
+          raise SystemExit(1 if errors else 0)

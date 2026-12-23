@@ -29,12 +29,17 @@ try the affected flow on the platforms you can run and mention any gaps.
 
 ## Open a pull request
 
+Start the title with a type, a colon and a space, followed by a short
+description. For example, `fix: prevent duplicate saves` or
+`feat: filter saved places by business type`. Use one of `feat`, `fix`, `perf`,
+`refactor`, `chore`, `ci`, `docs`, `deps`, `test`, `build` or `style`.
+
 Explain the problem and how the change addresses it. Link the related issue
 or discussion if one exists. If your work depends on another pull request,
 link it and describe the review order.
 
-Include a short test plan with the steps a reviewer can follow, the expected
-result and the checks you ran.
+Use a `## Test plan for QA` heading. Include the steps a reviewer can follow,
+the expected result and the checks you ran.
 
 ### Screenshots and recordings
 
@@ -50,7 +55,8 @@ image. Check that reviewers can view it without access to your machine.
 For changes with no visible effect, include a line such as
 `No visible change because this updates contributor documentation.`
 
-The **PR screenshots** check looks for a media link or that explanation when
-you mark a pull request ready for review. It skips drafts and automated pull
-requests. Reviewers still need to confirm that the media opens and shows the
+The **PR title, test plan and screenshots** check runs when a pull request
+is ready for review and again when you edit it. It checks the title, summary,
+test plan and evidence or explanation. It skips drafts and automated pull
+requests. Reviewers still need to confirm the evidence opens and shows the
 change.

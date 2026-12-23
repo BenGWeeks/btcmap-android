@@ -1,3 +1,5 @@
+<!-- Use a title such as "fix: prevent duplicate saves" or "feat: filter saved places". -->
+
 ## Summary
 
 <!-- Explain what changed and why. Link related issues or prerequisite PRs if applicable. -->
