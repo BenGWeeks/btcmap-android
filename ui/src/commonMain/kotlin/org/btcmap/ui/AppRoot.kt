@@ -498,7 +498,11 @@ fun AppRoot(
                 onBack = back,
                 backContentDescription = labels.back,
             ) {
-                AppearancePage(services.settings, labels.settings) { appearance = it }
+                AppearancePage(
+                    services.settings,
+                    labels.settings,
+                    bundledStyles = mapStyle.json != null || mapStyle.url.startsWith("asset://"),
+                ) { appearance = it }
             }
 
             AppRoute.DbStats -> DbStatsRoute(

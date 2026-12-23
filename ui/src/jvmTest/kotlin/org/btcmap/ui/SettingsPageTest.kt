@@ -5,6 +5,11 @@ import org.btcmap.settings.appearance
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -100,10 +105,20 @@ class SettingsPageTest {
             onNodeWithText("Bitcoin").performClick()
             assertEquals(Appearance.Bitcoin, settings.appearance)
             onNodeWithText("Map style").performClick()
-            onNodeWithText("OpenFreeMap Dark").performClick()
+            for (option in MapStyle.entries) {
+                val name = TEST_SETTINGS_PAGE_LABELS.mapStyleValue(option).removePrefix("OpenFreeMap ")
+                onNode(hasText(name) and isSelectable() and hasAnyAncestor(isDialog())).assertExists()
+            }
+            onNode(hasText("Auto (system)") and isSelectable()).assertIsSelected()
+            onNodeWithText("Bright").performClick()
+            onNodeWithText("OpenFreeMap Bright").assertExists()
+            onNodeWithText("Map style").performClick()
+            onNodeWithText("Bright").assertIsSelected()
+            onNodeWithContentDescription("Close").performClick()
+            onNodeWithText("OpenFreeMap Bright").assertExists()
             onNodeWithText("Follows the theme").assertDoesNotExist()
         }
-        assertEquals(MapStyle.Dark, settings.mapStyle)
+        assertEquals(MapStyle.Bright, settings.mapStyle)
     }
 
     @OptIn(ExperimentalTestApi::class)

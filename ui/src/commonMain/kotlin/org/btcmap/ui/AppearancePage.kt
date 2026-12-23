@@ -1,17 +1,24 @@
 package org.btcmap.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -28,19 +35,35 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.btcmap.settings.Appearance
 import org.btcmap.settings.MapStyle
 import org.btcmap.settings.Settings
 import org.btcmap.settings.appearance
 import org.btcmap.settings.mapStyle
+import org.btcmap.ui.resources.Res
+import org.btcmap.ui.resources.map_bright
+import org.btcmap.ui.resources.map_dark
+import org.btcmap.ui.resources.map_dark_matter
+import org.btcmap.ui.resources.map_liberty
+import org.btcmap.ui.resources.map_light
+import org.btcmap.ui.resources.map_positron
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun AppearancePage(
     settings: Settings,
     labels: SettingsPageLabels,
+    bundledStyles: Boolean = true,
     onAppearanceChange: (Appearance) -> Unit,
 ) {
     var selected by remember(settings) { mutableStateOf(settings.appearance) }
@@ -50,43 +73,11 @@ fun AppearancePage(
     val heading = MaterialTheme.typography.titleMedium
     ContentColumn(scroll = true, margin = true, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(labels.themeTitle, style = heading, modifier = Modifier.padding(top = 16.dp))
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Appearance.entries.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEach { option ->
-                        val active = option == selected
-                        val shape = RoundedCornerShape(18.dp)
-                        Surface(
-                            shape = shape,
-                            color = colors.surfaceContainerLow,
-                            modifier = Modifier.weight(1f)
-                                .border(if (active) 2.dp else 1.dp, if (active) colors.primary else colors.outlineVariant, shape)
-                                .selectable(active, role = Role.RadioButton) {
-                                    settings.appearance = option
-                                    selected = option
-                                    onAppearanceChange(option)
-                                },
-                        ) {
-                            Column {
-                                ThemePreview(option)
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(labels.themeName(option), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                                    MaterialSymbol(
-                                        if (active) "check_circle" else "radio_button_unchecked",
-                                        null,
-                                        tint = if (active) colors.primary else colors.outline,
-                                        size = 20.sp,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        PreviewGrid(Appearance.entries, selected, labels.themeName, onSelect = { option ->
+            settings.appearance = option
+            selected = option
+            onAppearanceChange(option)
+        }) { ThemePreview(it) }
         Surface(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             ListItem(
                 colors = ListItemDefaults.colors(containerColor = colors.surfaceContainerLow),
@@ -107,18 +98,119 @@ fun AppearancePage(
         }
     }
     if (picking) {
-        RadioPickerDialog(
-            title = labels.mapStyleDialogTitle,
-            options = MapStyle.entries.map { RadioOption(it.name, labels.mapStyleValue(it)) },
-            selectedKey = style.name,
-            close = labels.close,
-            onSelect = { key ->
-                style = MapStyle.valueOf(key)
-                settings.mapStyle = style
-                picking = false
-            },
-            onDismiss = { picking = false },
-        )
+        val dismiss = { picking = false }
+        Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(
+                modifier = Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = colors.surfaceContainer,
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
+                        Text(labels.mapStyleDialogTitle, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        IconButton(onClick = dismiss) { MaterialSymbol("close", labels.close) }
+                    }
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        PreviewGrid(
+                            options = MapStyle.entries,
+                            selected = style,
+                            label = { labels.mapStyleValue(it).removePrefix("OpenFreeMap ") },
+                            onSelect = {
+                                style = it
+                                settings.mapStyle = it
+                                dismiss()
+                            },
+                        ) { option ->
+                            Row(Modifier.fillMaxWidth().aspectRatio(456f / 264f)) {
+                                option.previews(bundledStyles).forEach { image ->
+                                    Image(
+                                        painterResource(image),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    )
+                                }
+                            }
+                        }
+                        MapCredits()
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Static Cambridge snapshots keep the picker usable offline without opening six maps.
+// Web and iOS resolve both dark options to the same hosted Dark style.
+internal fun MapStyle.previews(bundledStyles: Boolean): List<DrawableResource> {
+    val darkMatter = if (bundledStyles) Res.drawable.map_dark_matter else Res.drawable.map_dark
+    return when (this) {
+        MapStyle.Auto -> listOf(Res.drawable.map_light, darkMatter)
+        MapStyle.Liberty -> listOf(Res.drawable.map_liberty)
+        MapStyle.Positron -> listOf(Res.drawable.map_positron)
+        MapStyle.Bright -> listOf(Res.drawable.map_bright)
+        MapStyle.Dark -> listOf(Res.drawable.map_dark)
+        MapStyle.DarkMatter -> listOf(darkMatter)
+    }
+}
+
+@Composable
+private fun MapCredits() {
+    Text(
+        buildAnnotatedString {
+            withLink(LinkAnnotation.Url("https://openfreemap.org/")) { append("OpenFreeMap") }
+            append("  © ")
+            withLink(LinkAnnotation.Url("https://openmaptiles.org/")) { append("OpenMapTiles") }
+            append("  © ")
+            withLink(LinkAnnotation.Url("https://www.openstreetmap.org/copyright")) { append("OpenStreetMap") }
+        },
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 12.dp),
+    )
+}
+
+@Composable
+private fun <T> PreviewGrid(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+    preview: @Composable (T) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        options.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { option ->
+                    val active = option == selected
+                    Surface(
+                        shape = shape,
+                        color = colors.surfaceContainerLow,
+                        modifier = Modifier.weight(1f)
+                            .border(if (active) 2.dp else 1.dp, if (active) colors.primary else colors.outlineVariant, shape)
+                            .selectable(active, role = Role.RadioButton) { onSelect(option) },
+                    ) {
+                        Column {
+                            preview(option)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(label(option), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                                MaterialSymbol(
+                                    if (active) "check_circle" else "radio_button_unchecked",
+                                    null,
+                                    tint = if (active) colors.primary else colors.outline,
+                                    size = 20.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

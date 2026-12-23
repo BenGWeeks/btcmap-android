@@ -22,6 +22,7 @@ kotlin {
             version = release(37) { minorApiLevel = 2 }
         }
         minSdk = 29
+        androidResources.enable = true
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
@@ -57,6 +58,7 @@ kotlin {
         jvmMain.dependsOn(jvmCommonMain)
 
         commonMain.dependencies {
+            implementation(compose.components.resources)
             implementation(project(":shared"))
             // The db-stats page reads the shared database's connection, so the
             // SQLite types must be on the compile classpath.
@@ -126,4 +128,8 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     // The bundled Material Symbols font the marker glyph test loads.
     systemProperty("btcmap.iconFontDir", rootProject.file("app/src/main/assets").absolutePath)
+}
+
+compose.resources {
+    packageOfResClass = "org.btcmap.ui.resources"
 }

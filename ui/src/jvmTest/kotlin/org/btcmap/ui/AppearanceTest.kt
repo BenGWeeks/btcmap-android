@@ -15,6 +15,18 @@ import org.btcmap.settings.mapStyle
 
 class AppearanceTest {
     @Test
+    fun automaticPreviewShowsBothThemesAndRespectsTheHostStyleSet() {
+        for (bundled in listOf(false, true)) {
+            val auto = MapStyle.Auto.previews(bundled)
+            val dark = MapStyle.Dark.previews(bundled).single()
+            val darkMatter = MapStyle.DarkMatter.previews(bundled).single()
+            assertEquals(2, auto.distinct().size)
+            assertEquals(darkMatter, auto.last())
+            assertEquals(bundled, dark != darkMatter)
+        }
+    }
+
+    @Test
     fun systemIsTheDefaultAndExplicitMapStylesAreIndependent() {
         val settings = testSettings(testDatabase())
         assertEquals(Appearance.System, settings.appearance)
