@@ -30,6 +30,8 @@ import org.btcmap.map.isOutdated
 import org.btcmap.platform.PlatformLock
 import org.btcmap.platform.withLock
 import org.btcmap.ui.DEFAULT_NOTE_ICON
+import org.btcmap.ui.drawLucide
+import org.btcmap.ui.lucidePath
 import org.maplibre.compose.style.ResolvedStyleImage
 import org.maplibre.compose.style.StyleImages
 import kotlin.math.roundToInt
@@ -164,6 +166,11 @@ class MarkerBitmapFactory(
      * draw the glyph over the shared pin instead of baking it in.
      */
     fun icon(character: String, color: Color): ImageBitmap {
+        lucidePath(character)?.let { path ->
+            val side = with(density) { GLYPH_TEXT_DP.dp.toPx() }
+            val extent = side.roundToInt() + ICON_PADDING_PX * 2
+            return draw(extent, extent) { drawLucide(path, color, side) }
+        }
         val glyph = renderableGlyph(character) ?: return ImageBitmap(1, 1)
         val style = TextStyle(
             fontFamily = iconFont,
@@ -210,8 +217,14 @@ class MarkerBitmapFactory(
                 drawPath(scaledPin(pinPx), color = pinColor)
             }
 
-            val glyph = renderableGlyph(character)
-            if (glyph != null) {
+            val path = character?.let { lucidePath(it) }
+            val glyph = if (path == null) renderableGlyph(character) else null
+            if (path != null) {
+                drawLucide(
+                    path, glyphColor, GLYPH_TEXT_DP.dp.toPx(),
+                    at = Offset(width / 2f, topPadding + pinPx * PIN_GLYPH_CENTER_RATIO),
+                )
+            } else if (glyph != null) {
                 val style = TextStyle(
                     fontFamily = iconFont,
                     fontSize = with(density) { GLYPH_TEXT_DP.dp.toSp() },

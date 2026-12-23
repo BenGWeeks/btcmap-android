@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -155,7 +153,6 @@ private fun StatsCard(section: StatsSection) {
 
 @Composable
 private fun StatsCardContent(section: StatsSection) {
-    val iconFont = LocalIconFont.current
 
     Column(modifier = Modifier.padding(vertical = 4.dp)) {
         Row(
@@ -165,16 +162,12 @@ private fun StatsCardContent(section: StatsSection) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val icon = section.icon
-            if (icon != null && iconFont != null) {
-                Text(
-                    text = icon,
-                    fontFamily = iconFont,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    // The ligature name is not a word; the icon is decorative.
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clearAndSetSemantics {},
+            if (icon != null) {
+                MaterialSymbol(
+                    glyph = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    size = 24.sp,
                 )
                 Spacer(Modifier.width(12.dp))
             }
@@ -183,7 +176,7 @@ private fun StatsCardContent(section: StatsSection) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            if (section.isError && iconFont != null) {
+            if (section.isError) {
                 MaterialSymbol(
                     glyph = "warning",
                     contentDescription = null,
@@ -192,7 +185,7 @@ private fun StatsCardContent(section: StatsSection) {
                 )
                 if (section.onClick != null) Spacer(Modifier.width(8.dp))
             }
-            if (section.onClick != null && iconFont != null) {
+            if (section.onClick != null) {
                 MaterialSymbol(
                     glyph = "chevron_right",
                     contentDescription = null,
@@ -219,7 +212,6 @@ private fun StatsCardContent(section: StatsSection) {
  */
 @Composable
 private fun StatsEntryRow(section: StatsSection, entry: StatsEntry) {
-    val iconFont = LocalIconFont.current
     val expandable = entry.details.isNotEmpty()
     val action = entry.onClick
     var expanded by remember { mutableStateOf(false) }
@@ -246,16 +238,12 @@ private fun StatsEntryRow(section: StatsSection, entry: StatsEntry) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val entryIcon = entry.icon
-            if (entryIcon != null && iconFont != null) {
-                Text(
-                    text = entryIcon,
-                    fontFamily = iconFont,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    // The ligature name is not a word; the icon is decorative.
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clearAndSetSemantics {},
+            if (entryIcon != null) {
+                MaterialSymbol(
+                    glyph = entryIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    size = 20.sp,
                 )
                 Spacer(Modifier.width(12.dp))
             }
@@ -280,7 +268,7 @@ private fun StatsEntryRow(section: StatsSection, entry: StatsEntry) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (expandable && iconFont != null) {
+            if (expandable) {
                 Spacer(Modifier.width(8.dp))
                 MaterialSymbol(
                     glyph = if (expanded) "expand_less" else "expand_more",
@@ -288,7 +276,7 @@ private fun StatsEntryRow(section: StatsSection, entry: StatsEntry) {
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     size = 20.sp,
                 )
-            } else if (action != null && iconFont != null) {
+            } else if (action != null) {
                 Spacer(Modifier.width(8.dp))
                 MaterialSymbol(
                     glyph = "open_in_new",
@@ -341,7 +329,7 @@ private fun StatsEntryRow(section: StatsSection, entry: StatsEntry) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (detailAction != null && iconFont != null) {
+                    if (detailAction != null) {
                         Spacer(Modifier.width(8.dp))
                         MaterialSymbol(
                             glyph = "open_in_new",

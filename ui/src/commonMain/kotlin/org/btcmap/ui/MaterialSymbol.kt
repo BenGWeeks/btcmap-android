@@ -1,9 +1,13 @@
 package org.btcmap.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -12,7 +16,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 /**
- * A Material Symbols icon, drawn from the typeface [AppTheme] provides.
+ * Renders a Lucide icon by its existing Material Symbols key. Unmapped user notes
+ * and place categories still use the full symbol font supplied by [AppTheme].
  *
  * [contentDescription] is null for decorative icons; the ligature name is never
  * announced.
@@ -29,6 +34,15 @@ fun MaterialSymbol(
         Modifier.semantics { this.contentDescription = contentDescription }
     } else {
         Modifier.clearAndSetSemantics {}
+    }
+
+    val path = remember(glyph) { lucidePath(glyph) }
+    if (path != null) {
+        val side = with(LocalDensity.current) { size.toDp() }
+        Canvas(modifier.then(semantics).size(side)) {
+            drawLucide(path, tint, this.size.minDimension)
+        }
+        return
     }
 
     Text(

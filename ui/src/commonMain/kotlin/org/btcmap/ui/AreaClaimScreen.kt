@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -216,7 +217,7 @@ fun AreaClaimScreen(
                         ) {
                             Button(
                                 onClick = onMatrix,
-                                modifier = Modifier.testTag(AREA_CLAIM_CONTACT_TAG),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag(AREA_CLAIM_CONTACT_TAG),
                             ) {
                                 MaterialSymbol(glyph = "forum", contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
@@ -224,7 +225,7 @@ fun AreaClaimScreen(
                             }
                             FilledTonalButton(
                                 onClick = onTwitter,
-                                modifier = Modifier.testTag(AREA_CLAIM_TWITTER_TAG),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag(AREA_CLAIM_TWITTER_TAG),
                             ) {
                                 MaterialSymbol(glyph = "alternate_email", contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
@@ -232,7 +233,7 @@ fun AreaClaimScreen(
                             }
                             OutlinedButton(
                                 onClick = onEmail,
-                                modifier = Modifier.testTag(AREA_CLAIM_EMAIL_TAG),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag(AREA_CLAIM_EMAIL_TAG),
                             ) {
                                 MaterialSymbol(glyph = "mail", contentDescription = null)
                                 Spacer(Modifier.width(8.dp))

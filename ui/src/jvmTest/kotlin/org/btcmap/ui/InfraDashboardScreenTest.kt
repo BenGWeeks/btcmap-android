@@ -116,11 +116,11 @@ class InfraDashboardScreenTest {
                 InfraDashboardScreen(load = { dashboard })
             }
 
-            onNodeWithText("Outbound liquidity").assertIsDisplayed()
-            onNodeWithText("Inbound liquidity").assertIsDisplayed()
-            onNodeWithText("Total balance").assertIsDisplayed()
-            onNodeWithText("On-chain total").performClick()
-            onNodeWithText("Confirmed").assertIsDisplayed()
+            onNodeWithText("Outbound liquidity").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Inbound liquidity").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Total balance").performScrollTo().assertIsDisplayed()
+            onNodeWithText("On-chain total").performScrollTo().performClick()
+            onNodeWithText("Confirmed").performScrollTo().assertIsDisplayed()
         }
     }
 
