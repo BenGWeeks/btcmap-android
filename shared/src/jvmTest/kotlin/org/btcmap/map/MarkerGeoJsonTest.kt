@@ -44,6 +44,18 @@ class MarkerGeoJsonTest {
     }
 
     @Test
+    fun markerName_preservesBoostAndCommentCountWhenVerificationIsOld() {
+        Assert.assertEquals(
+            "merchant-marker-cafe-outdated-boosted-b9p",
+            merchantMarkerImageName("cafe", boosted = true, outdated = true, comments = 11),
+        )
+        Assert.assertEquals(
+            "merchant-marker-cafe-outdated",
+            merchantMarkerImageName("cafe", boosted = false, outdated = true, comments = 0),
+        )
+    }
+
+    @Test
     fun toMarkerGeoJson_marksExpiredBoostAsNotBoosted() {
         val json = listOf(marker(boostedUntil = Instant.parse("2026-05-31T23:59:59Z")))
             .toMarkerGeoJson(now)

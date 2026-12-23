@@ -1,6 +1,17 @@
 package org.btcmap.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,7 +43,8 @@ import org.btcmap.util.rethrowIfCancellation
 /** The boost screen's strings, so the screen stays resource-free. */
 data class BoostScreenLabels(
     val active: String,
-    val backToMap: String,
+    val thanks: String,
+    val close: String,
     val planLabel: (BoostPlan) -> String,
     val description: String,
     val durationTitle: String,
@@ -94,7 +106,7 @@ fun BoostScreen(
     // The confirmation is a short, centred body rather than the form, so it is
     // centred vertically in the available space.
     if (submitted) {
-        ContentColumn(centerVertically = true, margin = true) {
+        ContentColumn(centerVertically = true, margin = true, scroll = true) {
             BoostActive(labels = labels, onBack = onBack)
         }
         return
@@ -169,23 +181,64 @@ private fun BoostActive(
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        MaterialSymbol(
-            glyph = "check_circle",
-            contentDescription = null,
-            size = 48.sp,
-            tint = MaterialTheme.colorScheme.primary,
-        )
+        BoostEmblem()
         Text(
             text = labels.active,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp),
+            modifier = Modifier.padding(top = 24.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Text(
+            text = labels.thanks,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
         )
         Button(
             onClick = onBack,
-            modifier = Modifier.padding(top = 24.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = BoostOrange, contentColor = BoostInk),
+            modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
         ) {
-            Text(text = labels.backToMap)
+            Text(labels.close, modifier = Modifier.padding(vertical = 5.dp))
         }
+    }
+}
+
+private val BoostOrange = Color(0xFFF7931A)
+private val BoostInk = Color(0xFF14263D)
+
+/** A larger version of the map pin with the same Lightning symbol. */
+@Composable
+private fun BoostEmblem() {
+    Box(Modifier.size(176.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(176.dp)) {
+            drawCircle(BoostOrange.copy(alpha = 0.09f))
+            drawCircle(BoostOrange.copy(alpha = 0.17f), radius = 68.dp.toPx())
+            val unit = size.width / 176f
+            val pin = Path().apply {
+                moveTo(88 * unit, 146 * unit)
+                cubicTo(78 * unit, 133 * unit, 44 * unit, 103 * unit, 44 * unit, 74 * unit)
+                cubicTo(44 * unit, 15 * unit, 132 * unit, 15 * unit, 132 * unit, 74 * unit)
+                cubicTo(132 * unit, 103 * unit, 98 * unit, 133 * unit, 88 * unit, 146 * unit)
+                close()
+            }
+            drawPath(pin, BoostOrange)
+            for ((x, y) in listOf(30 to 44, 142 to 28, 152 to 108, 38 to 139)) {
+                val point = Offset(x * unit, y * unit)
+                val dx = Offset(6 * unit, 0f)
+                val dy = Offset(0f, 6 * unit)
+                drawLine(BoostOrange, point - dx, point + dx, 3 * unit)
+                drawLine(BoostOrange, point - dy, point + dy, 3 * unit)
+            }
+        }
+        MaterialSymbol(
+            glyph = "bolt",
+            contentDescription = null,
+            size = 56.sp,
+            tint = BoostInk,
+            modifier = Modifier.padding(bottom = 26.dp),
+        )
     }
 }

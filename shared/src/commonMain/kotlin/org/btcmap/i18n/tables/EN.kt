@@ -537,6 +537,7 @@ internal val EN: Map<String, String> = mapOf(
         "website_placeholder" to "example.com",
         "you_are_up_to_date" to "This is the latest build.",
         "you_dont_have_a_compatible_wallet" to "You don't have a compatible wallet",
+        "boost_thanks" to "Thank you for supporting BTC Map. Your boost helps fund the open-source project.",
         "your_boost_is_active" to "Your boost is active",
         "your_comment_has_been_posted" to "Your comment has been posted",
         "zoom" to "Zoom",

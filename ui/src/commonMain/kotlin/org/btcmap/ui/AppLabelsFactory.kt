@@ -57,7 +57,8 @@ fun appLabels(
     boostTitle = strings["boost_merchant"],
     boost = BoostScreenLabels(
         active = strings["your_boost_is_active"],
-        backToMap = strings["back_to_map"],
+        thanks = strings["boost_thanks"],
+        close = strings["close"],
         planLabel = { strings[it.labelKey()] },
         description = strings["boost_description"],
         durationTitle = strings["boost_duration"],

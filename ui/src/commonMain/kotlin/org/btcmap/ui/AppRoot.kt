@@ -271,10 +271,7 @@ fun AppRoot(
                     onPay = platform::openLightningWallet,
                     onCopy = { platform.copyBolt11(labels.boostPaymentRequest, it) },
                     onBack = back,
-                    onPosted = {
-                        platform.showMessage(labels.boost.active)
-                        back()
-                    },
+                    onPosted = { services.syncController.start() },
                 )
             }
 

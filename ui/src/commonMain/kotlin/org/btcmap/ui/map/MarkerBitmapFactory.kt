@@ -191,17 +191,15 @@ class MarkerBitmapFactory(
         backgroundColor: Color? = null,
         iconColor: Color? = null,
     ): ImageBitmap {
-        val boostedAndCurrent = boosted && !outdated
         val pinColor = backgroundColor
-            ?: if (boostedAndCurrent) palette.boostedMarkerBackground else palette.markerBackground
-        val glyphColor = iconColor ?: when {
-            outdated -> palette.markerIcon.copy(alpha = palette.markerIcon.alpha * OUTDATED_ICON_ALPHA)
-            boostedAndCurrent -> palette.boostedMarkerIcon
-            else -> palette.markerIcon
-        }
+            ?: if (boosted) palette.boostedMarkerBackground else palette.markerBackground
+        val baseIcon = if (boosted) palette.boostedMarkerIcon else palette.markerIcon
+        val glyphColor = iconColor ?: if (outdated) {
+            baseIcon.copy(alpha = baseIcon.alpha * OUTDATED_ICON_ALPHA)
+        } else baseIcon
 
         val pinPx = with(density) { MARKER_PIN_HEIGHT_DP.dp.toPx() }
-        val topPadding = if (comments != null) with(density) { BADGE_TOP_PADDING_DP.dp.toPx() } else 0f
+        val topPadding = if (comments != null || boosted) with(density) { BADGE_TOP_PADDING_DP.dp.toPx() } else 0f
         val width = pinPx.roundToInt()
         val height = (pinPx + topPadding).roundToInt()
 
@@ -229,6 +227,15 @@ class MarkerBitmapFactory(
                 )
             }
 
+            // The opposite corner is reserved for the comment count.
+            if (boosted) {
+                val center = Offset(11.dp.toPx(), topPadding + 5.dp.toPx())
+                drawCircle(Color.White, 10.dp.toPx(), center)
+                drawCircle(Color(0xFF14263D), 9.dp.toPx(), center)
+                val style = TextStyle(fontFamily = iconFont, fontSize = 16.dp.toSp(), color = Color(0xFFFFBD52))
+                val bolt = textMeasurer.measure("bolt", style)
+                drawText(bolt, topLeft = center - Offset(bolt.size.width / 2f, bolt.size.height / 2f))
+            }
             if (comments != null) {
                 drawBadge(comments, width, pinPx, topPadding)
             }

@@ -123,7 +123,7 @@ internal fun MerchantMarkerLayers(
 }
 
 /**
- * The merchant marker image name: `merchant-marker-<icon>[-outdated|-boosted][-bN|-b9p]`,
+ * The merchant marker image name: `merchant-marker-<icon>[-outdated][-boosted][-bN|-b9p]`,
  * the same shape `org.btcmap.map.merchantMarkerImageName` produces.
  */
 private fun markerImageName(): Expression<StringValue> {
@@ -131,6 +131,8 @@ private fun markerImageName(): Expression<StringValue> {
 
     val variant = case(
         branch(test = feature["outdated"].convertToBoolean(), output = const("-outdated")),
+        fallback = const(""),
+    ) + case(
         branch(test = feature["boosted"].convertToBoolean(), output = const("-boosted")),
         fallback = const(""),
     )

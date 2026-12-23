@@ -3,6 +3,8 @@ package org.btcmap.payment
 import org.btcmap.i18n.Strings
 
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,6 +42,13 @@ class BoostPaymentFlowTest : PaymentScreenTest() {
     private fun invoiceShown(): Boolean =
         composeTestRule.onAllNodesWithText(startOver).fetchSemanticsNodes().isNotEmpty()
 
+    private fun waitForQuote() {
+        composeTestRule.waitUntil(10_000) {
+            composeTestRule.onAllNodes(hasTestTag(BOOST_CONTINUE_TAG) and isEnabled())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun clickContinue() {
         composeTestRule.onNodeWithTag(BOOST_CONTINUE_TAG).performClick()
     }
@@ -49,7 +58,7 @@ class BoostPaymentFlowTest : PaymentScreenTest() {
         apiRule.server.dispatcher = boostDispatcher()
 
         withBoost { _, _ ->
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
             composeTestRule.onNodeWithTag(BOOST_CONTINUE_TAG).assertIsEnabled()
         }
     }
@@ -60,7 +69,7 @@ class BoostPaymentFlowTest : PaymentScreenTest() {
         apiRule.server.dispatcher = dispatcher
 
         withBoost { _, _ ->
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
 
             clickContinue()
             composeTestRule.waitUntil(8_000) { dispatcher.orderRequests.get() == 1 }
@@ -77,7 +86,7 @@ class BoostPaymentFlowTest : PaymentScreenTest() {
         apiRule.server.dispatcher = dispatcher
 
         withBoost { _, _ ->
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
 
             composeTestRule
                 .onNodeWithTag(BOOST_OPTION_TAG_PREFIX + "TWELVE_MONTHS")
@@ -93,12 +102,19 @@ class BoostPaymentFlowTest : PaymentScreenTest() {
     }
 
     @Test
-    fun paidInvoice_closesScreen() {
+    fun paidInvoice_staysVisibleUntilClosed() {
         apiRule.server.dispatcher = boostDispatcher(invoiceStatuses = listOf("unpaid", "paid"))
 
         withBoost(addToBackStack = true) { scenario, _ ->
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
             clickContinue()
+
+            val strings = Strings.current()
+            composeTestRule.waitUntil(8_000) {
+                composeTestRule.onAllNodesWithText(strings["your_boost_is_active"]).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithText(strings["boost_thanks"]).assertExists()
+            composeTestRule.onNodeWithText(strings["close"]).performClick()
 
             composeTestRule.waitUntil(8_000) {
                 // The screen closes by finishing the activity, so `onActivity`
@@ -122,7 +138,7 @@ class BoostPaymentFlowTest : PaymentScreenTest() {
         apiRule.server.dispatcher = dispatcher
 
         withBoost { _, _ ->
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
 
             clickContinue()
             composeTestRule.waitUntil(8_000) { dispatcher.orderRequests.get() == 1 }

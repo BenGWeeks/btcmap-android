@@ -71,11 +71,7 @@ fun merchantMarkerImageName(
     outdated: Boolean,
     comments: Long,
 ): String {
-    val variant = when {
-        outdated -> "-outdated"
-        boosted -> "-boosted"
-        else -> ""
-    }
+    val variant = (if (outdated) "-outdated" else "") + (if (boosted) "-boosted" else "")
     val badge = when {
         comments <= 0 -> ""
         comments > MAX_COMMENT_BADGE -> "-b9p"

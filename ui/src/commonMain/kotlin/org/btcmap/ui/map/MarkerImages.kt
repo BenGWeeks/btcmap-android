@@ -102,7 +102,7 @@ private data class MerchantMarkerName(
 )
 
 /**
- * Decodes `merchant-marker-<icon>[-outdated|-boosted][-bN|-b9p]`, the name
+ * Decodes `merchant-marker-<icon>[-outdated][-boosted][-bN|-b9p]`, the name
  * [merchantMarkerImageName] builds.
  */
 private fun parseMerchantMarkerName(id: String): MerchantMarkerName? {
@@ -120,18 +120,10 @@ private fun parseMerchantMarkerName(id: String): MerchantMarkerName? {
         }
     }
 
-    var outdated = false
-    var boosted = false
-    when {
-        rest.endsWith("-outdated") -> {
-            outdated = true
-            rest = rest.removeSuffix("-outdated")
-        }
-        rest.endsWith("-boosted") -> {
-            boosted = true
-            rest = rest.removeSuffix("-boosted")
-        }
-    }
+    val boosted = rest.endsWith("-boosted")
+    rest = rest.removeSuffix("-boosted")
+    val outdated = rest.endsWith("-outdated")
+    rest = rest.removeSuffix("-outdated")
 
     if (rest.isEmpty()) return null
     return MerchantMarkerName(icon = rest, outdated = outdated, boosted = boosted, comments = comments)
