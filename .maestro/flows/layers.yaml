@@ -1,4 +1,4 @@
-appId: org.btcmap.debug
+appId: ${APP_ID}
 name: Change map layers and restore the defaults
 tags: [smoke]
 ---
@@ -15,8 +15,7 @@ tags: [smoke]
 - assertVisible:
     id: marker-filter-exchanges
     checked: true
-- back
-- assertNotVisible: "Exchanges and ATMs"
+- runFlow: ../shared/close-layers.yaml
 - tapOn: "Filters"
 - assertVisible:
     id: marker-filter-exchanges
@@ -26,5 +25,4 @@ tags: [smoke]
 - assertVisible:
     id: marker-filter-exchanges
     checked: false
-- back
-- assertNotVisible: "Exchanges and ATMs"
+- runFlow: ../shared/close-layers.yaml

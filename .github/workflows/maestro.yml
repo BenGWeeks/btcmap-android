@@ -1,4 +1,4 @@
-name: Maestro Android
+name: Maestro mobile
 
 on:
   pull_request:
@@ -6,6 +6,8 @@ on:
       - ".github/workflows/maestro.yml"
       - ".maestro/**"
       - "app/**"
+      - "iosApp/**"
+      - "desktopApp/src/main/resources/btc-map.png"
       - "shared/**"
       - "ui/**"
       - "gradle/**"
@@ -20,17 +22,38 @@ permissions:
   contents: read
 
 concurrency:
-  group: maestro-${{ github.event.pull_request.number || github.ref }}
+  group: maestro-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  MAESTRO_CLI_NO_ANALYTICS: "1"
+  MAESTRO_CLI_NO_UPDATE_CHECK: "1"
+
 jobs:
+  # Some branches only contain the Android host. Never pull code from a
+  # different PR to build the simulator app.
+  hosts:
+    runs-on: ubuntu-24.04
+    outputs:
+      ios: ${{ steps.detect.outputs.ios }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: iosApp
+      - id: detect
+        run: |
+          if [[ -d iosApp ]]; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping iOS because this revision has no iosApp host." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   android:
     # Includes Android platform 37.2 and build tools 37.0.0.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    env:
-      MAESTRO_CLI_NO_ANALYTICS: "1"
-      MAESTRO_CLI_NO_UPDATE_CHECK: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -77,6 +100,41 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: maestro-android
-          path: build/maestro/
+          path: build/maestro/android/
+          retention-days: 7
+          if-no-files-found: warn
+
+  ios:
+    needs: hosts
+    if: needs.hosts.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Maestro
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.6.0/maestro.zip -o maestro.zip
+          echo "80185105a5d7e227e3b3fbcf225f45b312508ea676a9fc8e1b1aa1cac8b9ff6e  maestro.zip" | shasum -a 256 -c -
+          unzip -q maestro.zip
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Build and test on an iPhone simulator
+        run: bash .maestro/ci-ios.sh
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: maestro-ios
+          path: build/maestro/ios/
           retention-days: 7
           if-no-files-found: warn

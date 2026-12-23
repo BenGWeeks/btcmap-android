@@ -1,4 +1,4 @@
-appId: org.btcmap.debug
+appId: ${APP_ID}
 name: Open the Add menu and dismiss it without submitting
 tags: [smoke]
 ---
@@ -9,6 +9,10 @@ tags: [smoke]
 - assertVisible: "Add a place"
 - assertVisible: "Add an event"
 - assertVisible: "Add a note"
+- assertVisible:
+    id: nav-add
+- assertVisible:
+    id: nav-settings
 - takeScreenshot: add-menu
 - tapOn: "Close"
 - assertNotVisible: "Add to the map"

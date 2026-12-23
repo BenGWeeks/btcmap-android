@@ -1,11 +1,10 @@
-appId: org.btcmap.debug
+appId: ${APP_ID}
 name: Prompt for sign-in before bookmarking a business
 tags: [regression]
 ---
 - runFlow: ../shared/open-map.yaml
 - runFlow: ../shared/open-business.yaml
 - tapOn: "Watch"
-- assertVisible: "Use your existing username and password"
-- back
+- runFlow: ../shared/cancel-sign-in.yaml
 - assertVisible: "Watch"
 - assertNotVisible: "Unwatch"

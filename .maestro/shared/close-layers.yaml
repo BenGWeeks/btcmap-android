@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+---
+- assertVisible: "Exchanges and ATMs"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+# The iOS overlay has no close button. Tap its backdrop in portrait.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: "15%,45%"
+- assertNotVisible: "Exchanges and ATMs"

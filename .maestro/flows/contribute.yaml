@@ -1,4 +1,4 @@
-appId: org.btcmap.debug
+appId: ${APP_ID}
 name: Require sign-in to add a place and preserve the selected tab
 tags: [regression]
 ---
@@ -9,8 +9,7 @@ tags: [regression]
 - tapOn:
     id: nav-add
 - tapOn: "Add a place"
-- assertVisible: "Use your existing username and password"
-- back
+- runFlow: ../shared/cancel-sign-in.yaml
 - assertVisible:
     id: nav-saved
     selected: true

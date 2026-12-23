@@ -9,12 +9,7 @@ adb_device shell cmd connectivity airplane-mode enable
 adb_device shell svc wifi disable
 adb_device install -r app/build/outputs/apk/debug/app-x86_64-debug.apk
 
-args=()
-if [[ ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
-    args+=(--include-tags smoke)
-fi
-
-results=build/maestro
+results=build/maestro/android
 mkdir -p "$results"
 # Android screenrecord stops automatically after three minutes.
 adb_device shell screenrecord --size 720x1280 --bit-rate 2000000 /sdcard/maestro.mp4 &
@@ -28,6 +23,4 @@ finish() {
     fi
 }
 trap 'finish $?' EXIT
-maestro --device "$device" test --format JUNIT --output "$results/report.xml" \
-    --debug-output "$results" --test-output-dir "$results" --flatten-debug-output \
-    "${args[@]}" .maestro/flows
+bash .maestro/run.sh android "$device"

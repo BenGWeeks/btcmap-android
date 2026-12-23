@@ -1,4 +1,4 @@
-appId: org.btcmap.debug
+appId: ${APP_ID}
 ---
 - launchApp
 - extendedWaitUntil:

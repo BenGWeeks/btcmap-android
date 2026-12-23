@@ -30,10 +30,10 @@ starting with [Install the app](website/content/getting-started/install.md) and
 standalone pages for each feature. The sources live in the Hugo site under
 [`website/`](website/README.md).
 
-## Android UI tests
+## Mobile UI tests
 
-Run the [Maestro smoke tests](.maestro/README.md) against the debug app on an
-offline emulator to check navigation, map layers and local business search.
+Run the [shared Maestro flows](.maestro/README.md) on an Android emulator or
+an iPhone simulator to check navigation, map layers, search and sign-in prompts.
 
 ## Support BTC Map
 

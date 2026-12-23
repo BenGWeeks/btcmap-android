@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+---
+- assertVisible: "Use your existing username and password"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+# The iOS overlay has no close button. Tap its backdrop in portrait.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: "50%,15%"
+- assertNotVisible: "Use your existing username and password"

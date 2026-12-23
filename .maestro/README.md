@@ -1,59 +1,83 @@
-# Android end-to-end tests
+# Mobile end-to-end tests
 
-These flows drive the installed `org.btcmap.debug` app on a fresh, **English,
-signed-out Android emulator**. They exercise the bottom menu and Android Back,
-including the transitions between Compose and the map. They don't sign in,
-submit data, clear app storage or contact Maestro Cloud.
+The same six Maestro flows exercise the installed app on Android and iOS.
+Use a fresh English emulator or simulator in portrait, signed out and with
+default map layers. The tests never sign in, submit data or clear app storage.
 
-## Run locally
+## Android
 
-Use an Android 14 (API 34) x86_64 emulator, the Android SDK,
-Java 17 and [Maestro CLI 2.3.0](https://github.com/mobile-dev-inc/Maestro/releases/tag/cli-2.3.0).
-Start a dedicated emulator and run `adb devices` to identify its serial.
-The commands below put that emulator offline so sync cannot change the
-bundled data. Use a fresh debug install with default map layers.
+Use Java 17, the Android SDK, an Android 14 (API 34) x86_64 emulator and
+[Maestro CLI 2.3.0](https://github.com/mobile-dev-inc/Maestro/releases/tag/cli-2.3.0).
+Run `adb devices` and replace the example serial with your test emulator.
 
-From the repository root, replace `emulator-5554` with that serial.
+From the repository root, build and run the complete CI suite on a disposable
+emulator. The script turns on airplane mode, disables Wi-Fi, installs the
+debug APK and starts a screen recording. It leaves the emulator offline so
+sync cannot change the bundled snapshot.
 
 ```sh
-export MAESTRO_CLI_NO_ANALYTICS=1
-device=emulator-5554
 ./gradlew :app:assembleDebug
-adb -s "$device" shell cmd connectivity airplane-mode enable
-adb -s "$device" shell svc wifi disable
-adb -s "$device" install -r app/build/outputs/apk/debug/app-x86_64-debug.apk
-maestro --device "$device" test --include-tags smoke .maestro/flows
+bash .maestro/ci.sh emulator-5554
 ```
 
-CI uses the default AOSP image. The flows also work with the Google APIs image.
+CI uses the AOSP image. The Google APIs image also works. Discard the
+emulator or restore its previous network settings afterwards.
 
-Run the full suite or a single flow with the same emulator.
+## iOS
+
+Use an Apple silicon Mac, Xcode with an iOS 26 runtime, Java 17 and
+[Maestro CLI 2.6.0](https://github.com/mobile-dev-inc/Maestro/releases/tag/cli-2.6.0).
+The checkout must include the [iOS simulator host](https://github.com/teambtcmap/btcmap-app/pull/93)
+and this test suite. No device signing credentials are needed.
 
 ```sh
-maestro --device "$device" test .maestro/flows
-maestro --device "$device" test .maestro/flows/search.yaml
+bash .maestro/ci-ios.sh
+```
+
+The script creates a temporary iPhone 17 Pro, builds and launches the app,
+waits for map markers, runs all six flows and deletes that simulator on exit.
+The simulator uses the Mac's network. Search checks the Cambridge listing
+and its details, without asserting offline behaviour on iOS.
+
+## Rerun against an installed app
+
+The shared runner accepts a platform and a device ID. Find the simulator
+UDID with `xcrun simctl list devices booted`. These commands leave the
+device and its network settings in place.
+
+```sh
+bash .maestro/run.sh android emulator-5554
+bash .maestro/run.sh ios "$UDID"
+```
+
+To run one flow or just the smoke group, pass the matching app ID to Maestro.
+
+```sh
+maestro --device "$UDID" test -e APP_ID=org.btcmap.simulator .maestro/flows/search.yaml
+maestro --device emulator-5554 test -e APP_ID=org.btcmap.debug --include-tags smoke .maestro/flows
 ```
 
 If a run stops while **Exchanges and ATMs** is on, turn it off in **Filters**
-before rerunning. When finished, turn off airplane mode and enable Wi-Fi again
-or discard the test emulator.
+before rerunning.
 
 ## Coverage
 
 | Flow | Behaviour checked |
 | --- | --- |
-| navigation | Open Saved, Activity and Settings, check each screen and return to Map. |
-| add | Open Add, verify all three options and close the sheet. |
+| navigation | Select Saved, Activity, Settings and Map. Check each tab and screen. |
+| add | Open Add, verify all three options and the fixed navigation controls, then close the sheet. |
 | layers | Enable exchanges, reopen Filters, verify the selection and restore the default. |
 | search | Search Cambridge, open Taste of Cambridge, verify Directions and return to Map. |
-| bookmark | Cancel the sign-in prompt and check the place is still unsaved. |
+| bookmark | Cancel sign-in, verify the prompt disappears and check the place is still unsaved. |
 | contribute | Start Add a place from Saved, cancel sign-in and check the tab is preserved. |
 
-The [workflow](../.github/workflows/maestro.yml) runs the first four flows
-on relevant pull requests. Scheduled and manual runs include the last two.
-Download the `maestro-android` artifact for JUnit results and screenshots.
-On failure the runner also attempts to save the final screen and up to the
-first three minutes of video. Artifacts expire after seven days.
+The [workflow](../.github/workflows/maestro.yml) runs all six flows on
+relevant pull requests, scheduled runs and manual runs. The iOS job is
+skipped on revisions without the `iosApp` directory. JUnit reports and
+screenshots go to `build/maestro/android/` or `build/maestro/ios/` and are
+retained for seven days as `maestro-android` and `maestro-ios`. Both jobs
+attempt a final screenshot on failure. Android also captures up to the
+first three minutes of video.
 
 ## Maintaining the flows
 
@@ -61,6 +85,8 @@ first three minutes of video. Artifacts expire after seven days.
 - Use the navigation and search IDs for controls with repeated labels. The
   layer popup has its own Android accessibility tree. Check the tagged row
   for its checked state.
-- The offline business comes from the bundled SQLite snapshot. If it is
-  removed, choose another bundled listing and update `shared/open-business.yaml`.
-  Offline tests don't assert live tile imagery, geocoding or server responses.
+- Android uses Back. iOS uses Close sheet for business details and taps
+  the backdrop for the sign-in dialog and layer menu. Recheck those two
+  taps if the overlay layouts change.
+- If the Cambridge business leaves the bundled database, choose another
+  bundled listing and update `shared/open-business.yaml`.
