@@ -363,6 +363,33 @@ internal fun infraDashboardSections(
         )
     )
 
+    val pendingEvents = d.events.pending
+    add(
+        StatsSection(
+            key = "events",
+            title = "Events",
+            icon = "event",
+            isError = pendingEvents > 0,
+            entries = listOf(
+                StatsEntry(
+                    "Created (1d / 7d / 30d)",
+                    formatWindow(
+                        DashboardWindow(
+                            d1 = d.events.d1,
+                            d7 = d.events.d7,
+                            d30 = d.events.d30,
+                        ),
+                    ),
+                ),
+                StatsEntry(
+                    "Pending approval",
+                    formatInteger(pendingEvents),
+                    isError = pendingEvents > 0,
+                ),
+            ),
+        )
+    )
+
     if (d.imports.isEmpty()) {
         add(
             StatsSection(
