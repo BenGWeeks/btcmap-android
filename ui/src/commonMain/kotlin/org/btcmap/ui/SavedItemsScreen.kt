@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
@@ -56,6 +59,7 @@ data class SavedItemsLabels(
     val search: String? = null,
     val clear: String = "",
     val noMatches: String = "",
+    val typeLabel: ((String) -> String)? = null,
 )
 
 /**
@@ -82,16 +86,22 @@ fun SavedItemsScreen(
     var loaded by remember { mutableStateOf(false) }
     var savedItems by remember { mutableStateOf<List<SavedItemUi>>(emptyList()) }
     var query by rememberSaveable { mutableStateOf("") }
-    val matches = remember(savedItems, query) {
+    var selectedType by rememberSaveable { mutableStateOf<String?>(null) }
+    val types = remember(savedItems) { savedItems.map { savedPlaceType(it.icon) }.distinct() }
+    val matches = remember(savedItems, query, selectedType) {
         val term = query.trim()
-        savedItems.filter { it.name.contains(term, ignoreCase = true) ||
-            it.address?.contains(term, ignoreCase = true) == true }
+        savedItems.filter { item ->
+            (selectedType == null || savedPlaceType(item.icon) == selectedType) &&
+                (item.name.contains(term, ignoreCase = true) ||
+                    item.address?.contains(term, ignoreCase = true) == true)
+        }
     }
     val deleting = remember { mutableStateListOf<Long>() }
     val scope = rememberCoroutineScope()
 
     suspend fun reload() {
         savedItems = load()
+        if (savedItems.none { savedPlaceType(it.icon) == selectedType }) selectedType = null
         loaded = true
     }
 
@@ -123,14 +133,22 @@ fun SavedItemsScreen(
                                 IconButton(onClick = { query = "" }) {
                                     MaterialSymbol("close", labels.clear)
                                 }
-                            } else {
-                                Text(matches.size.toString(), style = MaterialTheme.typography.labelLarge)
                             }
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                             .testTag("saved-search"),
+                    )
+                }
+                labels.typeLabel?.let { label ->
+                    SavedTypeFilter(
+                        types = types,
+                        selected = selectedType,
+                        label = label,
+                        count = matches.size,
+                        total = savedItems.size,
+                        onSelect = { selectedType = it },
                     )
                 }
                 if (matches.isEmpty()) Text(labels.noMatches, modifier = Modifier.padding(24.dp))
@@ -216,5 +234,77 @@ private fun SavedItemRow(
                 MaterialSymbol(glyph = "delete", contentDescription = "$deleteDescription ${item.name}")
             }
         }
+    }
+}
+
+// The local saved-place projection exposes the marker icon, without raw OSM tags.
+internal fun savedPlaceType(icon: String): String = when (icon) {
+    "restaurant", "restaurant_menu", "local_pizza", "dinner_dining", "ramen_dining" -> "restaurants"
+    "local_cafe", "coffee", "coffee_maker" -> "cafes"
+    "sports_bar", "local_bar", "wine_bar", "nightlife" -> "pubs"
+    "fastfood", "lunch_dining", "takeout_dining" -> "takeaways"
+    "bakery_dining", "cake" -> "bakeries"
+    "icecream" -> "desserts"
+    "local_grocery_store", "shopping_cart", "grocery" -> "groceries"
+    "storefront", "store", "shop", "local_mall", "checkroom", "diamond", "card_giftcard", "menu_book", "shopping_bag" -> "shops"
+    "hotel", "chalet", "camping", "bed" -> "stays"
+    "pedal_bike", "directions_bike" -> "bikes"
+    "car_repair", "directions_car", "local_car_wash", "local_gas_station", "ev_station" -> "motor"
+    "content_cut", "spa" -> "beauty"
+    "medical_services", "dentistry", "local_hospital", "local_pharmacy" -> "health"
+    "fitness_center", "sports", "sports_martial_arts", "pool" -> "fitness"
+    "computer", "smartphone" -> "tech"
+    "pets" -> "pets"
+    "palette", "local_movies", "museum", "music_note" -> "arts"
+    "tour", "attractions", "local_taxi", "luggage" -> "travel"
+    "school" -> "education"
+    "business", "build", "construction", "local_laundry_service", "engineering", "balance" -> "services"
+    "local_atm", "currency_exchange" -> "exchanges"
+    else -> "other"
+}
+
+@Composable
+private fun SavedTypeFilter(
+    types: List<String>,
+    selected: String?,
+    label: (String) -> String,
+    count: Int,
+    total: Int,
+    onSelect: (String?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Box {
+            FilterChip(
+                selected = selected != null,
+                onClick = { expanded = true },
+                label = { Text(label(selected ?: "all")) },
+                leadingIcon = { MaterialSymbol("filter_list", null) },
+                trailingIcon = { MaterialSymbol("arrow_drop_down", null) },
+                modifier = Modifier.testTag("saved-type"),
+            )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                for (type in listOf(null) + types.sortedBy(label)) {
+                    DropdownMenuItem(
+                        text = { Text(label(type ?: "all")) },
+                        trailingIcon = { if (selected == type) MaterialSymbol("check", null) },
+                        onClick = {
+                            expanded = false
+                            onSelect(type)
+                        },
+                        modifier = Modifier.testTag("saved-type-" + (type ?: "all")),
+                    )
+                }
+            }
+        }
+        Text(
+            text = if (count == total) total.toString() else "$count / $total",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
