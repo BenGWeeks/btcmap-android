@@ -3,6 +3,8 @@ package org.btcmap.payment
 import org.btcmap.i18n.Strings
 
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithText
 import org.btcmap.ui.PAYMENT_DISCARD_TAG
@@ -39,6 +41,13 @@ class AddCommentPaymentFlowTest : PaymentScreenTest() {
     private fun continueShown(): Boolean =
         composeTestRule.onAllNodesWithTag(COMMENT_CONTINUE_TAG).fetchSemanticsNodes().isNotEmpty()
 
+    private fun waitForQuote() {
+        composeTestRule.waitUntil(10_000) {
+            composeTestRule.onAllNodes(hasTestTag(COMMENT_CONTINUE_TAG) and isEnabled())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun fieldShown(): Boolean =
         composeTestRule.onAllNodesWithTag(COMMENT_FIELD_TAG).fetchSemanticsNodes().isNotEmpty()
 
@@ -53,7 +62,7 @@ class AddCommentPaymentFlowTest : PaymentScreenTest() {
         apiRule.server.dispatcher = commentDispatcher()
 
         withComment { _, _ ->
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
             composeTestRule.onNodeWithTag(COMMENT_CONTINUE_TAG).assertIsEnabled()
             Assert.assertTrue(fieldShown())
         }
@@ -65,7 +74,7 @@ class AddCommentPaymentFlowTest : PaymentScreenTest() {
         apiRule.server.dispatcher = dispatcher
 
         withComment { _, _ ->
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
             composeTestRule.onNodeWithTag(COMMENT_CONTINUE_TAG).performClick()
             Thread.sleep(500)
             Assert.assertEquals(0, dispatcher.orderRequests.get())
@@ -78,7 +87,7 @@ class AddCommentPaymentFlowTest : PaymentScreenTest() {
         apiRule.server.dispatcher = dispatcher
 
         withComment { _, _ ->
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
             composeTestRule.onNodeWithTag(COMMENT_FIELD_TAG).performTextInput("gm")
             composeTestRule.onNodeWithTag(COMMENT_CONTINUE_TAG).performClick()
 
@@ -97,7 +106,7 @@ class AddCommentPaymentFlowTest : PaymentScreenTest() {
         apiRule.server.dispatcher = commentDispatcher(invoiceStatuses = listOf("unpaid", "paid"))
 
         withComment(addToBackStack = true) { scenario, _ ->
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
             composeTestRule.onNodeWithTag(COMMENT_FIELD_TAG).performTextInput("gm")
             composeTestRule.onNodeWithTag(COMMENT_CONTINUE_TAG).performClick()
 
@@ -125,12 +134,12 @@ class AddCommentPaymentFlowTest : PaymentScreenTest() {
         )
 
         withComment { _, _ ->
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
             composeTestRule.onNodeWithTag(COMMENT_FIELD_TAG).performTextInput("gm")
             composeTestRule.onNodeWithTag(COMMENT_CONTINUE_TAG).performClick()
 
             composeTestRule.waitUntil(5_000) { showsText("boom") }
-            composeTestRule.waitUntil(5_000) { continueShown() }
+            waitForQuote()
         }
     }
 }
