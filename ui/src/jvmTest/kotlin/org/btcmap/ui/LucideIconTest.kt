@@ -17,6 +17,9 @@ class LucideIconTest {
             assertNotNull(lucidePath(glyph))
         }
         assertEquals(lucidePathData("bolt"), lucidePathData("rocket_launch"))
+        assertEquals(lucidePathData("bookmark"), lucidePathData("bookmark_added"))
+        assertEquals(lucidePathData("pedal_bike"), lucidePathData("directions_bike"))
+        assertNotNull(lucidePath("radio_button_unchecked"))
         assertNull(lucidePath("3d_rotation"))
     }
 
