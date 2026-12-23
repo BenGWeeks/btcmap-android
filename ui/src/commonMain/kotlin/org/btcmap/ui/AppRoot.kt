@@ -156,6 +156,7 @@ fun AppRoot(
         // Hoisted above the route switch so returning from an event edit or
         // duplicate lands back on My events instead of resetting to the profile
         // home screen.
+        var profileShowsSavedPlaces by rememberSaveable { mutableStateOf(false) }
         var profileShowsMyEvents by rememberSaveable { mutableStateOf(false) }
         val back = {
             // At the start route there is nothing left on the stack to pop, so
@@ -179,6 +180,7 @@ fun AppRoot(
             showAuth = false
             nav.reset(AppRoute.Map)
             selectedPlaceId = null
+            profileShowsSavedPlaces = false
             profileShowsMyEvents = false
             if (requested != AppRoute.Map) nav.push(requested)
             onPendingRouteConsumed()
@@ -582,6 +584,7 @@ fun AppRoot(
                     api = services.api,
                     onOpenAccount = {
                         if (services.settings.authorized) {
+                            profileShowsSavedPlaces = false
                             profileShowsMyEvents = false
                             nav.push(AppRoute.UserProfile)
                         } else {
@@ -648,9 +651,13 @@ fun AppRoot(
                 platform = platform,
                 labels = labels,
                 onBack = {
+                    profileShowsSavedPlaces = false
                     profileShowsMyEvents = false
                     back()
                 },
+                showSavedPlaces = profileShowsSavedPlaces,
+                onShowSavedPlacesChange = { profileShowsSavedPlaces = it },
+                onOpenSavedPlace = { nav.push(AppRoute.Place(it)) },
                 showMyEvents = profileShowsMyEvents,
                 onShowMyEventsChange = { profileShowsMyEvents = it },
                 onDuplicateEvent = { event ->
@@ -677,6 +684,7 @@ fun AppRoot(
                     // Focusing a note supersedes any place selection, so the
                     // remembered sheet does not reopen over the note's banner.
                     selectedPlaceId = null
+                    profileShowsSavedPlaces = false
                     profileShowsMyEvents = false
                     mapFocus = note.lat to note.lon
                     nav.reset(AppRoute.Map)
@@ -858,6 +866,9 @@ private fun UserProfileRoute(
     platform: AppPlatform,
     labels: AppLabels,
     onBack: () -> Unit,
+    showSavedPlaces: Boolean,
+    onShowSavedPlacesChange: (Boolean) -> Unit,
+    onOpenSavedPlace: (Long) -> Unit,
     showMyEvents: Boolean,
     onShowMyEventsChange: (Boolean) -> Unit,
     onDuplicateEvent: (MyEventUi) -> Unit,
@@ -867,7 +878,6 @@ private fun UserProfileRoute(
     var showUploadedImages by remember { mutableStateOf(false) }
     var showMyNotes by remember { mutableStateOf(false) }
     var showMyComments by remember { mutableStateOf(false) }
-    var showSavedPlaces by remember { mutableStateOf(false) }
     var showSavedAreas by remember { mutableStateOf(false) }
     val mapStyle = services.rememberMapStyle()
     val scope = rememberCoroutineScope()
@@ -888,7 +898,7 @@ private fun UserProfileRoute(
                 showMyEvents -> onShowMyEventsChange(false)
                 showMyNotes -> showMyNotes = false
                 showMyComments -> showMyComments = false
-                showSavedPlaces -> showSavedPlaces = false
+                showSavedPlaces -> onShowSavedPlacesChange(false)
                 showSavedAreas -> showSavedAreas = false
                 else -> onBack()
             }
@@ -918,7 +928,8 @@ private fun UserProfileRoute(
             showMyComments = showMyComments,
             onShowMyCommentsChange = { showMyComments = it },
             showSavedPlaces = showSavedPlaces,
-            onShowSavedPlacesChange = { showSavedPlaces = it },
+            onShowSavedPlacesChange = onShowSavedPlacesChange,
+            onOpenSavedPlace = onOpenSavedPlace,
             showSavedAreas = showSavedAreas,
             onShowSavedAreasChange = { showSavedAreas = it },
             onDuplicateEvent = onDuplicateEvent,

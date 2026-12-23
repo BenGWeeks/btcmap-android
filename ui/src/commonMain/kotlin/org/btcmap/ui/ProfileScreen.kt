@@ -57,7 +57,6 @@ import org.btcmap.i18n.getLocalizedName
 import org.btcmap.note.Notes
 import org.btcmap.saved.SavedItems
 import org.btcmap.saved.withLocalizedAreaNames
-import org.btcmap.saved.withLocalizedPlaceNames
 import org.btcmap.settings.Settings
 import org.btcmap.settings.mapBearing
 import org.btcmap.settings.mapCenterLat
@@ -156,6 +155,7 @@ fun ProfileScreen(
     onShowMyCommentsChange: (Boolean) -> Unit,
     showSavedPlaces: Boolean,
     onShowSavedPlacesChange: (Boolean) -> Unit,
+    onOpenSavedPlace: ((Long) -> Unit)? = null,
     showSavedAreas: Boolean,
     onShowSavedAreasChange: (Boolean) -> Unit,
     /** Opens the add-event screen pre-filled from one of the user's events. */
@@ -191,8 +191,18 @@ fun ProfileScreen(
 
     /** The saved places, re-resolved against the local cache for localized names. */
     suspend fun loadSavedPlaces(): List<SavedItemUi> {
-        val saved = withContext(ioDispatcher) { db.user.select()?.savedPlaces ?: emptyList() }
-        return saved.withLocalizedPlaceNames(db).map { SavedItemUi(it.id, it.name) }
+        return withContext(ioDispatcher) {
+            db.user.select()?.savedPlaces.orEmpty().map { saved ->
+                val place = db.place.selectById(saved.id)
+                SavedItemUi(
+                    id = saved.id,
+                    name = place?.getLocalizedName()?.takeIf { it.isNotBlank() } ?: saved.name,
+                    address = place?.address?.takeIf { it.isNotBlank() },
+                    icon = place?.icon?.takeIf { it.isNotBlank() } ?: "place",
+                    available = place != null,
+                )
+            }
+        }
     }
 
     /** The saved areas, re-resolved against the local cache for localized names. */
@@ -234,6 +244,7 @@ fun ProfileScreen(
         showSavedPlaces -> SavedItemsScreen(
             labels = savedPlacesLabels,
             load = { loadSavedPlaces() },
+            onOpen = onOpenSavedPlace,
             delete = { item -> SavedItems.removePlace(api, db, item.id) },
         )
 

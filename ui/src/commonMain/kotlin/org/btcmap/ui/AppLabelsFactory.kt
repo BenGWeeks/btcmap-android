@@ -511,6 +511,9 @@ fun appLabels(
     ),
     savedPlaces = SavedItemsLabels(
         empty = strings["no_saved_places"],
+        search = strings["search_saved_places"],
+        clear = strings["manage_users_clear"],
+        noMatches = strings["no_matching_places"],
         delete = strings["delete"],
     ),
     savedAreas = SavedItemsLabels(

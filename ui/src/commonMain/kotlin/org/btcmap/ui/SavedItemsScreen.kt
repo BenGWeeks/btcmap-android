@@ -1,6 +1,16 @@
 package org.btcmap.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,12 +44,18 @@ const val SAVED_ITEMS_DELETE_TAG_PREFIX = "saved-items-delete-"
 data class SavedItemUi(
     val id: Long,
     val name: String,
+    val address: String? = null,
+    val icon: String = "map",
+    val available: Boolean = true,
 )
 
 /** A saved-items screen's strings, so the screen stays resource-free. */
 data class SavedItemsLabels(
     val empty: String,
     val delete: String,
+    val search: String? = null,
+    val clear: String = "",
+    val noMatches: String = "",
 )
 
 /**
@@ -61,9 +77,16 @@ fun SavedItemsScreen(
     load: suspend () -> List<SavedItemUi>,
     delete: suspend (SavedItemUi) -> Unit,
     modifier: Modifier = Modifier,
+    onOpen: ((Long) -> Unit)? = null,
 ) {
     var loaded by remember { mutableStateOf(false) }
     var savedItems by remember { mutableStateOf<List<SavedItemUi>>(emptyList()) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val matches = remember(savedItems, query) {
+        val term = query.trim()
+        savedItems.filter { it.name.contains(term, ignoreCase = true) ||
+            it.address?.contains(term, ignoreCase = true) == true }
+    }
     val deleting = remember { mutableStateListOf<Long>() }
     val scope = rememberCoroutineScope()
 
@@ -88,33 +111,58 @@ fun SavedItemsScreen(
                 modifier = Modifier.padding(16.dp),
             )
 
-            else -> LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            ) {
-                items(savedItems, key = { it.id }) { item ->
-                    SavedItemRow(
-                        item = item,
-                        deleteDescription = labels.delete,
-                        deleting = item.id in deleting,
-                        onDelete = {
-                            scope.launch {
-                                deleting.add(item.id)
-                                try {
-                                    delete(item)
-                                    reload()
-                                } catch (t: Throwable) {
-                                    // A failed delete leaves the row in place; the
-                                    // exception is swallowed rather than escaping
-                                    // the screen's coroutine.
-                                    t.rethrowIfCancellation()
-                                } finally {
-                                    deleting.remove(item.id)
+            else -> {
+                labels.search?.let { hint ->
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { MaterialSymbol("search", null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { query = "" }) {
+                                    MaterialSymbol("close", labels.clear)
                                 }
+                            } else {
+                                Text(matches.size.toString(), style = MaterialTheme.typography.labelLarge)
                             }
                         },
+                        singleLine = true,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                            .testTag("saved-search"),
                     )
+                }
+                if (matches.isEmpty()) Text(labels.noMatches, modifier = Modifier.padding(24.dp))
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) {
+                    items(matches, key = { it.id }) { item ->
+                        SavedItemRow(
+                            item = item,
+                            onOpen = onOpen,
+                            deleteDescription = labels.delete,
+                            deleting = item.id in deleting,
+                            onDelete = {
+                                scope.launch {
+                                    deleting.add(item.id)
+                                    try {
+                                        delete(item)
+                                        reload()
+                                    } catch (t: Throwable) {
+                                        // A failed delete leaves the row in place; the
+                                        // exception is swallowed rather than escaping
+                                        // the screen's coroutine.
+                                        t.rethrowIfCancellation()
+                                    } finally {
+                                        deleting.remove(item.id)
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -124,27 +172,49 @@ fun SavedItemsScreen(
 @Composable
 private fun SavedItemRow(
     item: SavedItemUi,
+    onOpen: ((Long) -> Unit)?,
     deleteDescription: String,
     deleting: Boolean,
     onDelete: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val canOpen = onOpen != null && item.available
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surfaceContainerLow)
+            .then(if (canOpen) Modifier.clickable { onOpen?.invoke(item.id) } else Modifier)
+            .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = item.name,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
+        Box(
+            modifier = Modifier.size(44.dp).background(Color(0xFF007A82), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            MaterialSymbol(glyph = item.icon, contentDescription = null, tint = Color.White)
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(item.name, style = MaterialTheme.typography.titleMedium)
+            item.address?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         IconButton(
             onClick = onDelete,
             enabled = !deleting,
             modifier = Modifier.testTag(SAVED_ITEMS_DELETE_TAG_PREFIX + item.id),
         ) {
-            MaterialSymbol(glyph = "delete", contentDescription = deleteDescription)
+            if (deleting) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                MaterialSymbol(glyph = "delete", contentDescription = "$deleteDescription ${item.name}")
+            }
         }
     }
 }
