@@ -5,6 +5,13 @@ import org.junit.Assert
 import org.junit.Test
 
 class SavedItemsTest {
+    @Test
+    fun repeatedIdsKeepFirstPositionAndDoNotMergeDifferentPlacesWithTheSameName() {
+        val cafe = SavedItem(1, "Cafe")
+        val merged = listOf(cafe).withIds(listOf(2L, 2L, 1L, 2L, 1L), mapOf(2L to "Cafe"))
+        Assert.assertEquals(listOf(SavedItem(2, "Cafe"), cafe), merged)
+    }
+
 
     @Test
     fun withIds_keepsCachedNamesAndServerOrder() {

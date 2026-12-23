@@ -23,7 +23,9 @@ class UserStore(private val preference: PreferenceQueries) {
         // Corrupt or pre-format JSON is treated as absent, like a missing
         // session, instead of throwing out of settings preload (which swallows
         // it) or a screen that assumes a signed-in user.
-        return runCatching { btcmapJson.decodeFromString<User>(json) }.getOrNull()
+        val user = runCatching { btcmapJson.decodeFromString<User>(json) }.getOrNull() ?: return null
+        // Older cached sessions may already have repeats. A read must not rewrite the account.
+        return user.copy(savedPlaces = user.savedPlaces.distinctBy { it.id })
     }
 
     suspend fun delete() {

@@ -53,6 +53,20 @@ class UserStoreTest {
     }
 
     @Test
+    fun select_normalizesExistingDuplicateBookmarksById() = runBlocking<Unit> {
+        val db = createDatabase()
+        val first = SavedItem(1, "Cafe")
+        val second = SavedItem(2, "Cafe")
+        val user = createUser(
+            id = 1L,
+            name = "Test",
+            savedPlaces = listOf(first, second, first.copy(name = "Later name")),
+        )
+        db.user.insert(user)
+        Assert.assertEquals(listOf(first, second), db.user.select()!!.savedPlaces)
+    }
+
+    @Test
     fun select_returnsNullWhenAbsent() = runBlocking<Unit> {
         val db = createDatabase()
 

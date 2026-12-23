@@ -168,7 +168,8 @@ internal fun List<SavedItem>.withIds(
     val byId = associateBy { it.id }
     val merged = mutableListOf<SavedItem>()
 
-    for (id in ids) {
+    // Keep the first occurrence and server order. Saved rows are keyed by ID.
+    for (id in ids.distinct()) {
         val existing = byId[id]
         val name = addedNames[id]?.takeIf { it.isNotBlank() }
         when {

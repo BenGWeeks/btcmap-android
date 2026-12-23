@@ -122,6 +122,7 @@ internal fun PlaceRoute(
     var historyUserNames by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var historyFailed by remember { mutableStateOf(false) }
     var historyRetryKey by remember { mutableIntStateOf(0) }
+    var savingBookmark by remember { mutableStateOf(false) }
     var bookmarked by remember { mutableStateOf(false) }
     var addingPhoto by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
@@ -201,6 +202,8 @@ internal fun PlaceRoute(
             onShowAuth()
             return
         }
+        if (savingBookmark) return
+        savingBookmark = true
         scope.launch {
             try {
                 SavedItems.togglePlace(services.api, services.db, loaded.id, name)
@@ -208,6 +211,8 @@ internal fun PlaceRoute(
             } catch (t: Throwable) {
                 t.rethrowIfCancellation()
                 platform.showError(t)
+            } finally {
+                savingBookmark = false
             }
         }
     }

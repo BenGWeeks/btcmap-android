@@ -106,6 +106,7 @@ internal fun MapRoute(
     // as a selected place shows the map's place sheet.
     var sheetEvent by remember { mutableStateOf<Event?>(null) }
     var photos by remember { mutableStateOf(emptyList<PlacePhoto>()) }
+    var savingBookmark by remember { mutableStateOf(false) }
     var bookmarked by remember { mutableStateOf(false) }
     var addingPhoto by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
@@ -201,6 +202,8 @@ internal fun MapRoute(
             onShowAuth()
             return
         }
+        if (savingBookmark) return
+        savingBookmark = true
         scope.launch {
             try {
                 SavedItems.togglePlace(services.api, services.db, place.id, place.name.orEmpty())
@@ -208,6 +211,8 @@ internal fun MapRoute(
             } catch (t: Throwable) {
                 t.rethrowIfCancellation()
                 platform.showError(t)
+            } finally {
+                savingBookmark = false
             }
         }
     }

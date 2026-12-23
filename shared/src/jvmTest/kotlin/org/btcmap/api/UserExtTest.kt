@@ -11,7 +11,10 @@ class UserExtTest {
             id = 124,
             name = "Satoshi",
             roles = listOf("admin", "user"),
-            savedPlaces = listOf(SavedItem(id = 1, name = "Bitcoin Cafe")),
+            savedPlaces = listOf(
+                SavedItem(id = 1, name = "Bitcoin Cafe"),
+                SavedItem(id = 1, name = "Duplicate"),
+            ),
             savedAreas = listOf(SavedItem(id = 2, name = "Downtown")),
             geofence = listOf(3L, 7L),
             displayName = "Nati",
