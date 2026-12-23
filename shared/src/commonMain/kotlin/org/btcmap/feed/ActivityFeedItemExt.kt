@@ -15,7 +15,7 @@ fun ActivityFeedItem.feedKey(): String = "$type:$placeId:$date"
 fun ActivityFeedItem.iconGlyph(): String = when (type) {
     ActivityFeedItem.TYPE_PLACE_ADDED -> "add_location"
     ActivityFeedItem.TYPE_PLACE_UPDATED -> "edit"
-    ActivityFeedItem.TYPE_PLACE_BOOSTED -> "rocket_launch"
+    ActivityFeedItem.TYPE_PLACE_BOOSTED -> "bolt"
     ActivityFeedItem.TYPE_PLACE_COMMENTED -> "comment"
     ActivityFeedItem.TYPE_PLACE_DELETED -> "delete"
     else -> "place"

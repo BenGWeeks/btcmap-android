@@ -1,5 +1,7 @@
 package org.btcmap.ui
 
+import org.btcmap.api.ActivityFeedItem
+
 import org.btcmap.boost.BoostPlan
 import org.btcmap.db.table.event.DEFAULT_TYPE
 import org.btcmap.db.table.event.TYPE_CONFERENCE
@@ -223,6 +225,17 @@ fun appLabels(
     feedLocalTab = strings["activity_tab_local"],
     feedSavedTab = strings["activity_tab_saved"],
     feedFilter = strings["filter"],
+    feedApply = strings["activity_apply"],
+    feedNoArea = strings["activity_no_area"],
+    feedRange = { strings.plural("activity_range", it) },
+    feedKinds = linkedMapOf(
+        "" to strings["activity_all"],
+        ActivityFeedItem.TYPE_PLACE_ADDED to strings["activity_new"],
+        ActivityFeedItem.TYPE_PLACE_BOOSTED to strings["activity_boosts"],
+        ActivityFeedItem.TYPE_PLACE_COMMENTED to strings["comments"],
+        ActivityFeedItem.TYPE_PLACE_UPDATED to strings["activity_updates"],
+        ActivityFeedItem.TYPE_PLACE_DELETED to strings["activity_removed"],
+    ),
     feedAreasLabel = strings["activity_filter_areas"],
     feedIntervalLabel = strings["activity_interval"],
     feedIntervalName = { strings[it.labelKey()] },

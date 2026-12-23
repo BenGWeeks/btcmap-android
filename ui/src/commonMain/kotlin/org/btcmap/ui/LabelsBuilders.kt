@@ -180,6 +180,8 @@ fun activityFeedRow(
 
     return ActivityFeedRow(
         key = item.feedKey(),
+        type = item.type,
+        day = runCatching { Instant.parse(item.date).localizedDate() }.getOrDefault(item.date),
         icon = item.iconGlyph(),
         placeName = item.placeName.orEmpty(),
         subtitle = subtitle,

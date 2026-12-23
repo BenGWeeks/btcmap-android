@@ -515,6 +515,8 @@ fun AppRoot(
             )
 
             is AppRoute.Feed -> FeedRoute(
+                authReload = authReload,
+                onShowAuth = { showAuth = true },
                 services = services,
                 platform = platform,
                 labels = labels,

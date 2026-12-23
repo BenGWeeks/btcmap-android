@@ -4,11 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,8 +25,7 @@ data class ChipOption(
 
 /**
  * The activity feed filter: a wrapping group of area chips (multi-select) and a
- * single row of interval chips. The host reloads on each toggle; the dialog
- * stays open until confirmed.
+ * wrapping group of interval choices. The host applies the draft on confirmation.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -39,10 +38,14 @@ fun ChipFilterContent(
     onIntervalSelect: (key: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = feedAccent,
+        selectedLabelColor = MaterialTheme.colorScheme.surface,
+    )
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(vertical = 8.dp),
     ) {
         if (areaOptions.isNotEmpty()) {
             Text(
@@ -57,6 +60,7 @@ fun ChipFilterContent(
             ) {
                 areaOptions.forEach { option ->
                     FilterChip(
+                        colors = colors,
                         selected = option.selected,
                         onClick = { onAreaToggle(option.key) },
                         label = { Text(option.label) },
@@ -70,12 +74,13 @@ fun ChipFilterContent(
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(top = 16.dp),
         )
-        Row(
+        FlowRow(
             modifier = Modifier.padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             intervalOptions.forEach { option ->
                 FilterChip(
+                    colors = colors,
                     selected = option.selected,
                     onClick = { onIntervalSelect(option.key) },
                     label = { Text(option.label) },

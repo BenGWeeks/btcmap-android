@@ -33,7 +33,7 @@ class ActivityFeedItemExtTest {
         Assert.assertEquals("edit", item(ActivityFeedItem.TYPE_PLACE_UPDATED).iconGlyph())
         Assert.assertEquals("delete", item(ActivityFeedItem.TYPE_PLACE_DELETED).iconGlyph())
         Assert.assertEquals("comment", item(ActivityFeedItem.TYPE_PLACE_COMMENTED).iconGlyph())
-        Assert.assertEquals("rocket_launch", item(ActivityFeedItem.TYPE_PLACE_BOOSTED).iconGlyph())
+        Assert.assertEquals("bolt", item(ActivityFeedItem.TYPE_PLACE_BOOSTED).iconGlyph())
         Assert.assertEquals("place", item("something_else").iconGlyph())
     }
 }
