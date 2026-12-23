@@ -84,15 +84,21 @@ private final class NearbyDriver: NSObject, UIApplicationDelegate, CLLocationMan
         guard allowed else { session.unavailable(); return }
         guard UIApplication.shared.applicationState == .active else { starting = true; return }
         guard session.activate(device: self) else { return }
-        location.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        location.distanceFilter = 40
+        location.activityType = .fitness
+        location.pausesLocationUpdatesAutomatically = false
         location.allowsBackgroundLocationUpdates = true
         location.showsBackgroundLocationIndicator = true
         location.startUpdatingLocation()
     }
 
+    func setIdle(idle: Bool) {
+        location.desiredAccuracy = idle ? kCLLocationAccuracyThreeKilometers : kCLLocationAccuracyNearestTenMeters
+        location.distanceFilter = idle ? 500 : 40
+    }
+
     func stopTracking() {
         starting = false
+        center.removeDeliveredNotifications(withIdentifiers: ["nearby"])
         location.stopUpdatingLocation()
         location.allowsBackgroundLocationUpdates = false
         session = nil
@@ -115,7 +121,7 @@ private final class NearbyDriver: NSObject, UIApplicationDelegate, CLLocationMan
                         epochMillis: Int64(fix.timestamp.timeIntervalSince1970 * 1000))
     }
 
-    func post(placeId: Int64, title: String, body: String, latitude: Double, longitude: Double) {
+    func post(placeId: Int64, title: String, body: String, latitude: Double, longitude: Double, receipt: NearbyReceipt) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -123,7 +129,7 @@ private final class NearbyDriver: NSObject, UIApplicationDelegate, CLLocationMan
         content.categoryIdentifier = category
         content.userInfo = ["place": String(placeId), "destination": "\(latitude),\(longitude)"]
         center.add(UNNotificationRequest(identifier: "nearby", content: content, trigger: nil)) { error in
-            if error != nil { DispatchQueue.main.async { self.session?.unavailable() } }
+            DispatchQueue.main.async { receipt.finish(accepted: error == nil) }
         }
     }
 

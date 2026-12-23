@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import org.btcmap.App
 import org.btcmap.ui.NearbySession
 import org.btcmap.ui.NearbyStarter
@@ -47,6 +48,8 @@ class NearbyPermissions(private val fragment: Fragment) : NearbyStarter {
                     }
                 }
             }
+        }.invokeOnCompletion { error ->
+            if (error is CancellationException) session.requestInterrupted()
         }
     }
 }

@@ -29,6 +29,19 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import platform.posix.memcpy
 
+// Caches is excluded from iCloud backup. Eviction may allow an earlier repeat.
+private object IosAlertStorage : AlertStorage {
+    private val file get() = (NSHomeDirectory() + "/Library/Caches/nearby-alerts").toPath()
+    override fun read(): String? = if (FileSystem.SYSTEM.exists(file)) {
+        FileSystem.SYSTEM.read(file) { readUtf8() }
+    } else null
+
+    override fun write(value: String?) {
+        if (value == null) FileSystem.SYSTEM.delete(file)
+        else FileSystem.SYSTEM.write(file) { writeUtf8(value) }
+    }
+}
+
 internal class IosPlatform(
     private val app: AppServices,
     private val scope: CoroutineScope,
@@ -36,7 +49,7 @@ internal class IosPlatform(
     private val onPlace: (Long) -> Unit,
     private val notifyUser: (String) -> Unit,
 ) : AppPlatform {
-    override val nearbySession = NearbySession(app.db, app.settings)
+    override val nearbySession = NearbySession(app.db, app.settings, IosAlertStorage)
     override fun showMessage(message: String) = notifyUser(message)
 
     override fun showError(throwable: Throwable) =

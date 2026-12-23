@@ -5,7 +5,7 @@ import kotlin.test.*
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.*
 import org.btcmap.db.table.place.Place
 import org.btcmap.db.table.user.SavedItem
 import org.btcmap.db.table.user.User
@@ -67,14 +67,14 @@ class NearbyAlertsTest {
     }
 
     @Test
-    fun cooldownSurvivesRestartAndExpires() = runBlocking {
+    fun onlyTheNamedPlaceIsRememberedAndHistoryExpires() = runBlocking {
         db.place.insert(listOf(cafe, pizza))
         val batch = assertNotNull(findNearby(db, AlertOptions(), fix, empty, now, 12))
-        val stored = empty.record(batch, now)
+        val stored = empty.record(batch)
+        assertEquals("1:${now.epochSeconds / 86_400}", stored)
         db.place.insert(listOf(cafe.copy(id = 3)))
         suspend fun at(t: Instant) = findNearby(db, AlertOptions(), fix.copy(time = t), AlertHistory(stored, t), t, 12)
-        assertNull(at(now + 9.minutes))
-        assertEquals(listOf(3L), at(now + 10.minutes)?.ids)
+        assertEquals(listOf(3L, 2L), at(now + 10.minutes)?.ids)
         assertEquals(3, at(now + 30.days)?.ids?.size)
     }
 
@@ -108,6 +108,72 @@ class NearbyAlertsTest {
         assertFalse(reopened.enabled)
         assertFalse(reopened.needsDisclosure)
         assertEquals(2, starts.size)
+    }
+
+    @Test
+    fun deliveryUsesOnlyAnAcknowledgedNotificationAndStopsWhenDisabled() = runBlocking {
+        db.place.insert(listOf(cafe, pizza))
+        val history = CompletableDeferred<String>()
+        val storage = object : AlertStorage {
+            override fun read(): String? = null
+            override fun write(value: String?) { if (value != null) history.complete(value) }
+        }
+        val session = NearbySession(db, settings, storage, this)
+        session.configure(AlertOptions(quiet = false))
+        val modes = mutableListOf<Boolean>()
+        var stopped = false
+        var notifications = 0
+        val tracker = object : NearbyTracker {
+            override fun stopTracking() { stopped = true }
+            override fun setIdle(idle: Boolean) { modes.add(idle) }
+            override fun post(placeId: Long, title: String, body: String, latitude: Double, longitude: Double, receipt: NearbyReceipt) {
+                assertEquals(1L, placeId)
+                notifications++
+                receipt.finish(notifications > 1)
+            }
+        }
+        val starter = object : NearbyStarter {
+            override fun start(session: NearbySession, requestPermissions: Boolean) {
+                assertTrue(session.activate(tracker))
+                session.update(fix.lat, fix.lon, 12.0, 0.0, kotlin.time.Clock.System.now().toEpochMilliseconds())
+            }
+        }
+        try {
+            session.start(starter)
+            withTimeout(5000) { while (!session.failed) delay(10) }
+            assertFalse(history.isCompleted)
+            assertTrue(stopped)
+            stopped = false
+            session.start(starter)
+            val stored = withTimeout(5000) { history.await() }
+            assertTrue(stored.startsWith("1:"))
+            assertEquals(listOf(false, false, true), modes)
+            assertEquals(2, notifications)
+        } finally {
+            session.disable()
+        }
+        assertTrue(stopped)
+        assertFalse(session.running)
+    }
+
+    @Test
+    fun interruptedRequestCanRetryAndExpiredHolidayCannotStart() = runBlocking {
+        val session = NearbySession(db, settings, object : AlertStorage {
+            override fun read(): String? = null
+            override fun write(value: String?) {}
+        }, this)
+        var calls = 0
+        val starter = object : NearbyStarter {
+            override fun start(session: NearbySession, requestPermissions: Boolean) { calls++ }
+        }
+        session.start(starter)
+        session.requestInterrupted()
+        session.start(starter)
+        assertEquals(2, calls)
+        session.configure(AlertOptions(until = 1))
+        assertFalse(session.enabled)
+        session.resume(starter)
+        assertEquals(2, calls)
     }
 
     @OptIn(ExperimentalTestApi::class)

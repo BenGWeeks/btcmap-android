@@ -76,24 +76,28 @@ internal data class AlertBatch(val ids: List<Long>, val name: String, val meters
     fun body(strings: Strings) = strings.format("nearby_distance", name, meters)
 }
 
-// Retain only notified merchant IDs and delivery times for the repeat interval.
-// Positions are used in memory for the current lookup and never written.
+// Keep only the named merchant and UTC day, never a fix or a precise visit time.
 internal class AlertHistory(value: String?, now: Instant) {
+    private val today = now.epochSeconds / 86_400
     private val entries = value.orEmpty().split(',').mapNotNull { item ->
         val id = item.substringBefore(':').toLongOrNull() ?: return@mapNotNull null
-        val time = item.substringAfter(':').toLongOrNull() ?: return@mapNotNull null
-        if (time <= (now - 30.days).epochSeconds || time > now.epochSeconds) return@mapNotNull null
-        id to time
+        val day = item.substringAfter(':').toLongOrNull() ?: return@mapNotNull null
+        if (day !in (today - 29)..today) return@mapNotNull null
+        id to day
     }.toMap().toMutableMap()
 
-    fun muted(now: Instant) = entries.values.any { it > (now - 10.minutes).epochSeconds }
     operator fun contains(id: Long) = id in entries
 
-    fun record(batch: AlertBatch, now: Instant): String {
-        batch.ids.forEach { entries[it] = now.epochSeconds }
-        return entries.entries.joinToString(",") { "${it.key}:${it.value}" }
+    fun record(batch: AlertBatch): String {
+        entries[batch.ids.first()] = today
+        return encoded()
     }
+
+    fun encoded() = entries.entries.joinToString(",") { "${it.key}:${it.value}" }
 }
+
+internal fun AlertOptions.quietAt(now: Instant) =
+    quiet && now.toLocalDateTime(TimeZone.currentSystemDefault()).hour !in 8..20
 
 internal suspend fun findNearby(
     db: Database,
@@ -105,7 +109,7 @@ internal suspend fun findNearby(
 ): AlertBatch? {
     if (fix.lat !in -90.0..90.0 || fix.lon !in -180.0..180.0 ||
         fix.accuracy !in 0.0..minOf(100.0, options.radius / 2.0) ||
-        (now - fix.time).absoluteValue > 1.minutes || history.muted(now) ||
+        (now - fix.time).absoluteValue > 1.minutes ||
         (options.until != null && now.epochSeconds >= options.until) ||
         (options.quiet && hour !in 8..20) || (options.walking && fix.speed > 3.0)
     ) return null

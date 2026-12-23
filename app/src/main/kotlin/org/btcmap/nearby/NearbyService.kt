@@ -17,6 +17,7 @@ import org.btcmap.App
 import org.btcmap.R
 import org.btcmap.i18n.Strings
 import org.btcmap.ui.NearbyTracker
+import org.btcmap.ui.NearbyReceipt
 
 private const val MONITOR = "nearby-monitor"
 private const val STOP = "org.btcmap.nearby.STOP"
@@ -63,15 +64,30 @@ class NearbyService : Service(), NearbyTracker, LocationListener {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            val sources = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-                .filter { location.isProviderEnabled(it) }
-            if (sources.isEmpty()) session.unavailable()
-            for (provider in sources) location.requestLocationUpdates(provider, 30_000L, 40f, this)
+        } catch (_: IllegalStateException) {
+            session.unavailable()
+            stopSelf()
         } catch (_: SecurityException) {
             session.unavailable()
             stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    override fun setIdle(idle: Boolean) {
+        location.removeUpdates(this)
+        if (!active || idle) return
+        if (!alertsAvailable() || checkSelfPermission(ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return session.unavailable()
+        }
+        try {
+            val sources = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .filter { location.isProviderEnabled(it) }
+            if (sources.isEmpty()) return session.unavailable()
+            for (provider in sources) location.requestLocationUpdates(provider, 30_000L, 40f, this)
+        } catch (_: SecurityException) {
+            session.unavailable()
+        }
     }
 
     override fun onLocationChanged(fix: Location) {
@@ -80,7 +96,7 @@ class NearbyService : Service(), NearbyTracker, LocationListener {
         val age = SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos
         if (age !in 0L..60_000_000_000L) return
         session.update(fix.latitude, fix.longitude, fix.accuracy.toDouble(),
-            if (fix.hasSpeed()) fix.speed.toDouble() else -1.0, fix.time)
+            if (fix.hasSpeed()) fix.speed.toDouble() else -1.0, System.currentTimeMillis() - age / 1_000_000L)
     }
 
     override fun onProviderDisabled(provider: String) {
@@ -92,7 +108,7 @@ class NearbyService : Service(), NearbyTracker, LocationListener {
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
 
     @SuppressLint("MissingPermission")
-    override fun post(placeId: Long, title: String, body: String, latitude: Double, longitude: Double) {
+    override fun post(placeId: Long, title: String, body: String, latitude: Double, longitude: Double, receipt: NearbyReceipt) {
         if (!active || !alertsAvailable()) return session.unavailable()
         val view = Intent(this, Activity::class.java).setData("https://btcmap.org/merchant/$placeId".toUri())
         val directions = Intent(Intent.ACTION_VIEW, "geo:$latitude,$longitude?q=$latitude,$longitude".toUri())
@@ -108,6 +124,7 @@ class NearbyService : Service(), NearbyTracker, LocationListener {
                 PendingIntent.getActivity(this, 2, Intent.createChooser(directions, null), FLAGS)).build())
             .build()
         notifications.notify(ALERT_ID, notification)
+        receipt.finish(true)
     }
 
     override fun stopTracking() {
