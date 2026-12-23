@@ -2674,6 +2674,7 @@ private fun DesktopAreaScreen(
     var maintainers by remember(areaId) { mutableStateOf<List<PublicUser>?>(null) }
     var maintainerAvatarUrls by remember(areaId) { mutableStateOf(emptyMap<Long, String>()) }
     var activity by remember(areaId) { mutableStateOf(emptyList<AreaActivityItem>()) }
+    var activityUserNames by remember(areaId) { mutableStateOf(emptyMap<Long, String>()) }
     var packed by remember(areaId) { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember(areaId) { mutableStateOf(false) }
     var showDeleteConfirm by remember(areaId) { mutableStateOf(false) }
@@ -2697,7 +2698,15 @@ private fun DesktopAreaScreen(
         maintainerAvatarUrls = loadedMaintainers.orEmpty().associate { maintainer ->
             maintainer.id to api.avatarThumbnailUrl(maintainer.id)
         }
-        activity = loadSection { AreaSections.activity(api, areaId) } ?: emptyList()
+        val loadedActivity = loadSection { AreaSections.activity(api, areaId) } ?: emptyList()
+        activity = loadedActivity
+        launch {
+            loadedActivity.mapNotNull { it.userId }.resolveAuthorNames(
+                loadAuthorName = { id -> api.getPublicUser(id).preferredName },
+            ) { id, name ->
+                activityUserNames = activityUserNames + (id to name)
+            }
+        }
     }
 
     // The offline pack state for this area, tracked in the app-scoped manager so
@@ -2761,6 +2770,8 @@ private fun DesktopAreaScreen(
                 events = events,
                 activity = activity,
                 onOpenActivity = { item -> openUrl(item.osmUrl) },
+                activityUserNames = activityUserNames,
+                userAvatarUrl = { id -> api.commentAuthorAvatarUrl(id) },
                 issues = issues,
                 offlineState = packed ?: OfflineAreaState.None,
                 offlineStyleMatches = { downloaded ->

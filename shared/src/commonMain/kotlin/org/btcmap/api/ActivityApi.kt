@@ -51,6 +51,7 @@ data class AreaActivityItem(
     val osmId: Long,
     val version: Long,
     val changesetId: Long?,
+    val userId: Long?,
     val osmUserId: Long?,
     val osmUserName: String?,
     val osmUrl: String,
@@ -171,8 +172,13 @@ private fun String.toActivityFeedItems(): List<ActivityFeedItem> {
 }
 
 private fun String.toAreaActivityItems(): List<AreaActivityItem> {
-    return toJsonArray().map { element ->
+    return toJsonArray().mapNotNull { element ->
         val item = element.jsonObject
+        // The area history endpoint returns the merged OSM/comment/boost
+        // feed. The area activity card lists OpenStreetMap edits only, so skip
+        // the other kinds instead of failing to parse the whole response.
+        val type = item.nonBlankStringOrNull("type")
+        if (type != null && type != "osm") return@mapNotNull null
         AreaActivityItem(
             placeId = item.long("place_id"),
             placeName = item.nonBlankStringOrNull("place_name"),
@@ -180,6 +186,7 @@ private fun String.toAreaActivityItems(): List<AreaActivityItem> {
             osmId = item.long("osm_id"),
             version = item.long("version"),
             changesetId = item.longOrNull("changeset_id"),
+            userId = item.longOrNull("user_id"),
             osmUserId = item.longOrNull("osm_user_id"),
             osmUserName = item.nonBlankStringOrNull("osm_user_name"),
             osmUrl = item.string("osm_url"),

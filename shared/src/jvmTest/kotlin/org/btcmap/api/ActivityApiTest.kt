@@ -114,6 +114,7 @@ class ActivityApiTest : ApiTestBase() {
         Assert.assertEquals(123456789L, item.osmId)
         Assert.assertEquals(3L, item.version)
         Assert.assertEquals(987654L, item.changesetId)
+        Assert.assertEquals(42L, item.userId)
         Assert.assertEquals(12345L, item.osmUserId)
         Assert.assertEquals("alice", item.osmUserName)
         Assert.assertEquals("https://www.openstreetmap.org/node/123456789", item.osmUrl)
@@ -168,6 +169,7 @@ class ActivityApiTest : ApiTestBase() {
 
         Assert.assertNull(item.placeName)
         Assert.assertNull(item.changesetId)
+        Assert.assertNull(item.userId)
         Assert.assertNull(item.osmUserId)
         Assert.assertNull(item.osmUserName)
         val change = item.changes.single()
@@ -329,12 +331,30 @@ class ActivityApiTest : ApiTestBase() {
         const val AREA_ACTIVITY = """
             [
                 {
+                    "type": "comment",
+                    "place_id": 38625,
+                    "place_name": "Example Cafe",
+                    "comment_id": 1044,
+                    "comment": "Great coffee",
+                    "anonymous": true,
+                    "date": "2026-04-21T12:00:00Z"
+                },
+                {
+                    "type": "boost",
+                    "place_id": 38625,
+                    "place_name": "Example Cafe",
+                    "duration_days": 30,
+                    "date": "2026-04-21T08:00:00Z"
+                },
+                {
+                    "type": "osm",
                     "place_id": 38625,
                     "place_name": "Example Cafe",
                     "osm_type": "node",
                     "osm_id": 123456789,
                     "version": 3,
                     "changeset_id": 987654,
+                    "user_id": 42,
                     "osm_user_id": 12345,
                     "osm_user_name": "alice",
                     "osm_url": "https://www.openstreetmap.org/node/123456789",

@@ -653,9 +653,11 @@ private fun ActivityTabContent(
             modifier = modifier,
             contentPadding = PaddingValues(top = 8.dp),
         ) {
+            val firstOsmEvent = history.lastOrNull { it.type == PlaceHistoryItem.TYPE_OSM }
             items(history) { item ->
                 PlaceHistoryRow(
                     item = item,
+                    isFirstOsmEvent = item == firstOsmEvent,
                     strings = strings,
                     historyUserNames = historyUserNames,
                     userAvatarUrl = userAvatarUrl,
@@ -665,9 +667,11 @@ private fun ActivityTabContent(
         }
 
         else -> Column(modifier = modifier.padding(top = 8.dp)) {
+            val firstOsmEvent = history.lastOrNull { it.type == PlaceHistoryItem.TYPE_OSM }
             history.forEach { item ->
                 PlaceHistoryRow(
                     item = item,
+                    isFirstOsmEvent = item == firstOsmEvent,
                     strings = strings,
                     historyUserNames = historyUserNames,
                     userAvatarUrl = userAvatarUrl,
@@ -696,23 +700,17 @@ private fun EmptyTabMessage(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun PlaceHistoryRow(
     item: PlaceHistoryItem,
+    isFirstOsmEvent: Boolean,
     strings: PlaceSheetStrings,
     historyUserNames: Map<Long, String>,
     userAvatarUrl: (Long) -> String?,
     onOpenUrl: (String) -> Unit,
 ) {
-    val text = when (item.type) {
-        PlaceHistoryItem.TYPE_COMMENT -> item.comment.orEmpty()
-        PlaceHistoryItem.TYPE_BOOST -> item.durationDays
-            ?.let { strings.boostLabel(it) }
-            .orEmpty()
-
-        else -> item.summary.orEmpty()
-    }
+    val text = item.activityTabText(strings, isFirstOsmEvent)
     val url = item.osmUrl.takeIf { item.type == PlaceHistoryItem.TYPE_OSM }
     val userId = item.userId
     Row(
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .then(if (url != null) Modifier.clickable { onOpenUrl(url) } else Modifier)

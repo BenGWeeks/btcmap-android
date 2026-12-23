@@ -244,14 +244,22 @@ class PlaceSheetTest {
                                 placeName = "Kart Cafe",
                                 osmType = "node",
                                 osmId = 123L,
-                                version = 2L,
+                                version = 1L,
                                 changesetId = null,
                                 userId = null,
                                 osmUserId = 12345L,
                                 osmUserName = "alice",
                                 osmUrl = "https://www.openstreetmap.org/node/123",
-                                summary = "alice added website",
-                                changes = emptyList(),
+                                summary = null,
+                                changes = listOf(
+                                    org.btcmap.api.AreaActivityChange(
+                                        type = org.btcmap.api.AreaActivityChange.TYPE_TAG_ADDED,
+                                        key = "website",
+                                        oldValue = null,
+                                        newValue = "https://new.example",
+                                        description = "",
+                                    ),
+                                ),
                                 commentId = null,
                                 comment = null,
                                 anonymous = null,
@@ -313,12 +321,12 @@ class PlaceSheetTest {
             onNodeWithText("Great coffee").assertDoesNotExist()
 
             onNodeWithTag(PLACE_ACTIVITY_TAB_TAG).performClick()
-            onNodeWithText("alice added website").assertExists()
+            onNodeWithText("alice added Kart Cafe").assertExists()
             onNodeWithText("Great coffee").assertExists()
             onNodeWithText("Boosted for 30 days").assertExists()
             onNodeWithText("Named comment").assertDoesNotExist()
 
-            onNodeWithText("alice added website").performClick()
+            onNodeWithText("alice added Kart Cafe").performClick()
             assertEquals(listOf("https://www.openstreetmap.org/node/123"), openedUrls)
         }
     }
