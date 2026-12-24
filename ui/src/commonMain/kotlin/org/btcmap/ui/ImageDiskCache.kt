@@ -2,7 +2,6 @@ package org.btcmap.ui
 
 import coil3.ImageLoader
 import coil3.disk.DiskCache
-import okio.FileSystem
 import okio.Path
 
 /**
@@ -21,9 +20,13 @@ const val IMAGE_DISK_CACHE_MAX_BYTES: Long = 1024L * 1024 * 1024
  * and must create it before the loader is built: Coil reads the free space of
  * this path when building the cache, and a missing path reports zero, silently
  * falling back to the 10 MiB minimum.
+ *
+ * Do not call this on the browser: Coil's JS/Wasm file system throws on every
+ * operation, so a configured disk cache makes every image load fail. Leave the
+ * browser's default empty cache in place.
  */
 fun ImageLoader.Builder.withImageDiskCacheLimit(
-    diskCacheDirectory: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "coil3_disk_cache",
+    diskCacheDirectory: Path,
 ): ImageLoader.Builder =
     diskCache {
         DiskCache.Builder()

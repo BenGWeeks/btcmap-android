@@ -74,7 +74,6 @@ import org.btcmap.ui.AppRoute
 import org.btcmap.ui.AppServices
 import org.btcmap.ui.ImageStatsEventListener
 import org.btcmap.ui.MapStyleSpec
-import org.btcmap.ui.withImageDiskCacheLimit
 import org.btcmap.ui.map.configureWebMapRuntime
 import org.btcmap.ui.appLabels
 import org.btcmap.ui.formatBytes
@@ -592,7 +591,9 @@ private class WebServices(
                     // register it explicitly.
                     add(SvgDecoder.Factory())
                 }
-                .withImageDiskCacheLimit()
+                // Keep Coil's default empty disk cache: the browser has no
+                // okio FileSystem, and configuring one makes every image load
+                // fail with UnsupportedOperationException.
                 .eventListenerFactory(ImageStatsEventListener.Factory)
                 .build()
             // AsyncImage resolves through Coil's singleton, not through the
