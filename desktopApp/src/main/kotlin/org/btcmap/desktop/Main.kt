@@ -1,5 +1,6 @@
 package org.btcmap.desktop
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -14,10 +15,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.ui.window.application
 import kotlinx.io.files.Path
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -30,6 +30,7 @@ import org.maplibre.compose.map.rememberDesktopAwtMapPresentationHost
 import org.maplibre.compose.map.DefaultMapRuntime
 import org.maplibre.compose.ExperimentalMaplibreComposeApi
 import java.awt.Color as AwtColor
+import java.awt.GraphicsEnvironment
 import androidx.compose.ui.graphics.Color
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.compose.foundation.Image
@@ -59,7 +60,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
@@ -350,6 +350,26 @@ fun main(args: Array<String>) {
     runApp(home, services)
 }
 
+/** The insets AWT reports for a default decorated frame, e.g. 5/5 by 25/5. */
+private fun awtFrameInsets(): java.awt.Insets = runCatching {
+    var result: java.awt.Insets? = null
+    val read = {
+        val frame = javax.swing.JFrame()
+        frame.addNotify()
+        try {
+            result = frame.insets
+        } finally {
+            frame.dispose()
+        }
+    }
+    if (java.awt.EventQueue.isDispatchThread()) {
+        read()
+    } else {
+        java.awt.EventQueue.invokeAndWait { read() }
+    }
+    result ?: java.awt.Insets(0, 0, 0, 0)
+}.getOrDefault(java.awt.Insets(0, 0, 0, 0))
+
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaplibreComposeApi::class)
 private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServices>) = application {
     // Compose Desktop only polls the OS theme for changes on Windows and macOS;
@@ -368,6 +388,27 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         plugins = listOf(LocationPuckPlugin)
     }
 
+    // WindowState sizes are multiplied by AWT's density, which on Linux is 1
+    // even on a fractional-scaled Wayland session (see waylandUiScale). KWin
+    // still interprets the resulting XWayland pixels in compositor units, so
+    // scale the requested default by the ratio to get 800x600 logical pixels.
+    val toolkitScale = GraphicsEnvironment.getLocalGraphicsEnvironment()
+        .defaultScreenDevice
+        .defaultConfiguration
+        .defaultTransform
+        .scaleX
+        .toFloat()
+    val unitScale = toolkitScale.takeIf { it > 0f } ?: 1f
+    val displayScale = remember(unitScale) { waylandUiScale(unitScale) }
+    val windowScale = displayScale / unitScale
+    // ComposeWindow subtracts its AWT frame insets from the requested size;
+    // account for them so 800x600 is the visible client area, as in Ghostty.
+    val frameInsets = remember { awtFrameInsets() }
+    val initialWindowSize = DpSize(
+        (800f * windowScale + (frameInsets.left + frameInsets.right) / unitScale).dp,
+        (600f * windowScale + (frameInsets.top + frameInsets.bottom) / unitScale).dp,
+    )
+
     Window(
         // Halting rather than exiting: AWT tears the window down from a shutdown
         // hook, which un-maximizes it for a frame (the resize flash on quit) and
@@ -378,30 +419,14 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         title = "BTC Map",
         // Without this the frame falls back to AWT's Java mascot on Linux.
         icon = painterResource("btc-map.png"),
-        state = rememberWindowState(placement = WindowPlacement.Maximized),
+        // The window manager stays free to remember and restore whatever size
+        // the user last chose. The initial default matches Ghostty's 800x600
+        // logical pixels and starts centered on the screen.
+        state = rememberWindowState(
+            size = initialWindowSize,
+            position = WindowPosition(Alignment.Center),
+        ),
     ) {
-        // Compose composes its first frame at the window's pre-maximize size, so
-        // anything drawn before the window manager has maximized it lands in the
-        // corner of the screen. Hold the content back until the window reports
-        // the maximized state, painting only the window background meanwhile.
-        var windowMaximized by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            val deadline = System.nanoTime() + 800_000_000L
-            while (
-                System.nanoTime() < deadline &&
-                window.extendedState and java.awt.Frame.MAXIMIZED_BOTH != java.awt.Frame.MAXIMIZED_BOTH
-            ) {
-                delay(10)
-            }
-            // One frame for the resize to reach the composition.
-            withFrameNanos { }
-            windowMaximized = true
-        }
-        if (!windowMaximized) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF1B1B1F)))
-            return@Window
-        }
-
         // Skiko's surface stays black until it presents its first frame, and AWT
         // paints the window itself before that. The window is painted in the app
         // background, not the toolkit's default light colour, so the moment
@@ -427,10 +452,11 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                 startupError = t.message ?: t.toString()
                 null
             }
-            // Give the splash frame time to reach the surface before switching to
-            // the full UI: the composition of that UI takes close to a second, so
-            // without this the splash would never be the window's first frame.
-            delay(100)
+            // Keep the splash on screen long enough for the window to map and
+            // its first frame to reach the surface before composing the full
+            // UI, which takes close to a second and blocks the frame dispatcher.
+            while (!window.isShowing) withFrameNanos { }
+            delay(800)
             value = loaded
         }
         val app = services
@@ -459,16 +485,13 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         // Outside a Wayland session, and on the other platforms, the helper
         // returns the toolkit's value unchanged.
         val toolkitDensity = LocalDensity.current
-        val uiScale = remember(toolkitDensity.density) {
-            waylandUiScale(toolkitDensity.density)
-        }
-        val uiDensity = remember(uiScale, toolkitDensity.fontScale) {
-            Density(uiScale, toolkitDensity.fontScale)
+        val uiDensity = remember(displayScale, toolkitDensity.fontScale) {
+            Density(displayScale, toolkitDensity.fontScale)
         }
 
         // One offline manager per window, mirroring Android's app-scoped one: a
         // download continues across screens and is torn down with the window.
-        val pixelRatio = uiScale
+        val pixelRatio = displayScale
         val offlinePacks = remember { MapLibreOfflinePacks(pixelRatio) }
         DisposableEffect(offlinePacks) { onDispose { offlinePacks.dispose() } }
         val mapHost = rememberDesktopAwtMapPresentationHost(window)
