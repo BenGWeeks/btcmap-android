@@ -51,7 +51,7 @@ class SettingsModelTest {
         val items = settingsItems(
             strings().copy(
                 accountAvatarName = "tester",
-                accountAvatarUrl = "https://api.example/v4/users/1/avatar?w=320&h=320&v=1",
+                accountAvatarUrl = "https://api.example/v4/users/1/avatar?w=320&h=320",
             ),
             showAttribution = true,
             mapRotationEnabled = false,
@@ -61,7 +61,7 @@ class SettingsModelTest {
         val account = items.first() as SettingsItem.Action
         assertEquals("tester", account.avatarName)
         assertEquals(
-            "https://api.example/v4/users/1/avatar?w=320&h=320&v=1",
+            "https://api.example/v4/users/1/avatar?w=320&h=320",
             account.avatarUrl,
         )
     }

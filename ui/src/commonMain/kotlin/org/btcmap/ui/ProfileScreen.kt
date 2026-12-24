@@ -26,10 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
 import org.btcmap.platform.ioDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.random.Random
 import org.btcmap.account.AccountSession
 import org.btcmap.account.canManageEvents
 import org.btcmap.api.Api
@@ -177,12 +178,13 @@ fun ProfileScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     // Unknown until the header's image loads; false hides the image after a delete.
     var hasAvatar by remember { mutableStateOf<Boolean?>(null) }
-    // A nonce so a fresh profile screen never reuses a cached missing-avatar
-    // response from before the picture was uploaded.
-    var avatarRevision by remember { mutableStateOf(Random.nextInt(1, Int.MAX_VALUE)) }
+    // Bumped after the picture is uploaded or removed so the stable avatar URL
+    // reloads, since its cached copies were just evicted.
+    var avatarReloadKey by remember { mutableStateOf(0) }
     // The picked photo waiting for the user to crop and confirm the upload.
     var pendingAvatarPhoto by remember { mutableStateOf<ByteArray?>(null) }
     val scope = rememberCoroutineScope()
+    val imageLoader = SingletonImageLoader.get(LocalPlatformContext.current)
 
     suspend fun reload() {
         account = withContext(ioDispatcher) { db.user.select() }
@@ -213,7 +215,7 @@ fun ProfileScreen(
                 userId = user.id,
                 width = USER_AVATAR_IMAGE_SIZE,
                 height = USER_AVATAR_IMAGE_SIZE,
-            ) + "&v=$avatarRevision"
+            )
         }
     }
     when {
@@ -410,8 +412,9 @@ fun ProfileScreen(
                     outputSize = AVATAR_UPLOAD_SIZE,
                 )
                 api.setMyAvatar(cropped)
+                imageLoader.evictUserAvatar(api, current.id)
                 hasAvatar = true
-                avatarRevision++
+                avatarReloadKey++
                 message = formLabels.photoChanged
                 pendingAvatarPhoto = null
             },
@@ -454,6 +457,7 @@ fun ProfileScreen(
                 password = formLabels.passwordMask,
                 labels = profileLabels,
                 avatarUrl = avatarUrl,
+                avatarReloadKey = avatarReloadKey,
                 hasAvatar = hasAvatar == true,
                 displayName = current.displayName,
                 osmId = current.osmId,
@@ -501,8 +505,9 @@ fun ProfileScreen(
                             // is the state the user asked for.
                             if (e.code != 404) throw e
                         }
+                        imageLoader.evictUserAvatar(api, current.id)
                         hasAvatar = false
-                        avatarRevision++
+                        avatarReloadKey++
                         message = formLabels.photoRemoved
                     } catch (t: Throwable) {
                         errorMessage = t.message ?: t.toString()

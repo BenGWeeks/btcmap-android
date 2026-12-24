@@ -77,6 +77,8 @@ data class UserProfileUiState(
     val password: String,
     val labels: UserProfileLabels,
     val avatarUrl: String? = null,
+    /** Bumped to reload [avatarUrl] after its cached copies were evicted. */
+    val avatarReloadKey: Int = 0,
     val hasAvatar: Boolean = false,
     /** The optional public display name; null shows the username publicly. */
     val displayName: String? = null,
@@ -230,6 +232,8 @@ private fun ProfileHeader(
                 textStyle = MaterialTheme.typography.headlineMedium,
                 size = 80.dp,
                 onImageAvailability = onAvatarAvailability,
+                reloadKey = state.avatarReloadKey,
+                revalidate = true,
             )
             Surface(
                 shape = CircleShape,
