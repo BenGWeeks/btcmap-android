@@ -800,7 +800,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 Notes.delete(api, db, id)
                                 reloadKey++
                             },
-                            attributionText = "© OpenStreetMap contributors",
+                            attributionText = LABELS.osmAttribution,
                             attributionTextColor = attributionColor,
                             searchActions = SearchActions(onSettings = { nav.push(Route.Settings) }),
                             onAddPlace = { lat, lon ->
