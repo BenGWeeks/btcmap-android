@@ -185,50 +185,71 @@ fun PlaceSheet(
         expanded != null && sheetState.currentValue == SheetValue.Expanded -> firstExpandFraction
         else -> 0f
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
-        BoxWithConstraints {
-            val minHeight = if (maxHeight.value.isFinite()) maxHeight else 0.dp
-            val animatedPreviewMap: (@Composable () -> Unit)? = previewMap?.let { map ->
-                {
-                    PlaceSheetPreviewMap(fraction = mapFraction) { map() }
+    BoxWithConstraints {
+        val screenWidth = maxWidth
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+        ) {
+            BoxWithConstraints {
+                val minHeight = if (maxHeight.value.isFinite()) maxHeight else 0.dp
+                // The mini map is for narrow mobile screens where the sheet spans
+                // the window. On a wider window Material caps and centres the sheet
+                // at SheetMaxWidth, leaving the map visible behind it, so the preview
+                // would only repeat it inside a panel narrower than the screen.
+                val sheetSpansScreen = maxWidth >= screenWidth
+                // On a wide window the sheet is a narrow panel, so dragging it
+                // fully open hands off to the full-screen place page instead of
+                // growing a tall panel that leaves the map visible beside it.
+                LaunchedEffect(sheetSpansScreen, sheetState.currentValue) {
+                    if (!sheetSpansScreen && sheetState.currentValue == SheetValue.Expanded) {
+                        onOpenFullScreen?.invoke()
+                    }
                 }
+                val animatedPreviewMap: (@Composable () -> Unit)? =
+                    if (sheetSpansScreen) {
+                        previewMap?.let { map ->
+                            {
+                                PlaceSheetPreviewMap(fraction = mapFraction) { map() }
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                PlaceDetails(
+                    place = place,
+                    comments = comments,
+                    photos = photos,
+                    bookmarked = bookmarked,
+                    strings = strings,
+                    onAction = onAction,
+                    onDeletePhoto = onDeletePhoto,
+                    previewMap = animatedPreviewMap,
+                    onOpenFullScreen = onOpenFullScreen,
+                    showHeader = true,
+                    addingPhoto = addingPhoto,
+                    shareConfirmation = shareConfirmation,
+                    showComments = false,
+                    footer = {
+                        PlaceTabsPanel(
+                            comments = comments,
+                            history = history,
+                            historyUserNames = historyUserNames,
+                            historyOsmAvatarUrls = historyOsmAvatarUrls,
+                            historyFailed = historyFailed,
+                            onRetryHistory = onRetryHistory,
+                            strings = strings,
+                            onOpenUrl = onOpenUrl,
+                            userAvatarUrl = userAvatarUrl,
+                            scrollable = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = minHeight),
+                )
             }
-            PlaceDetails(
-                place = place,
-                comments = comments,
-                photos = photos,
-                bookmarked = bookmarked,
-                strings = strings,
-                onAction = onAction,
-                onDeletePhoto = onDeletePhoto,
-                previewMap = animatedPreviewMap,
-                onOpenFullScreen = onOpenFullScreen,
-                showHeader = true,
-                addingPhoto = addingPhoto,
-                shareConfirmation = shareConfirmation,
-                showComments = false,
-                footer = {
-                    PlaceTabsPanel(
-                        comments = comments,
-                        history = history,
-                        historyUserNames = historyUserNames,
-                        historyOsmAvatarUrls = historyOsmAvatarUrls,
-                        historyFailed = historyFailed,
-                        onRetryHistory = onRetryHistory,
-                        strings = strings,
-                        onOpenUrl = onOpenUrl,
-                        userAvatarUrl = userAvatarUrl,
-                        scrollable = false,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                    )
-                },
-                modifier = Modifier.heightIn(min = minHeight),
-            )
         }
     }
 }
