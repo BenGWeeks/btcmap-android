@@ -31,6 +31,9 @@ import org.maplibre.compose.map.DefaultMapRuntime
 import org.maplibre.compose.ExperimentalMaplibreComposeApi
 import java.awt.Color as AwtColor
 import java.awt.GraphicsEnvironment
+import java.awt.Image as AwtImage
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 import androidx.compose.ui.graphics.Color
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.compose.foundation.Image
@@ -71,6 +74,7 @@ import org.btcmap.account.isAdmin
 import org.btcmap.account.isRoot
 import org.btcmap.api.AreaActivityItem
 import org.btcmap.api.PlaceHistoryItem
+import org.btcmap.api.getOsmUserAvatarUrl
 import org.btcmap.api.getPlaceHistory
 import org.btcmap.api.getDashboard
 import org.btcmap.api.getPendingEvents
@@ -419,11 +423,19 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         // background, not the toolkit's default light colour, so the moment
         // before the surface is up looks like the app rather than a glitch.
         val windowBackground = Color(0xFF1B1B1F)
+        val windowIcons = remember { windowIconImages() }
         androidx.compose.runtime.SideEffect {
             val awtBackground = java.awt.Color(windowBackground.red, windowBackground.green, windowBackground.blue)
             window.background = awtBackground
             window.contentPane.background = awtBackground
             window.contentPane.components.forEach { it.background = awtBackground }
+        }
+        // AWT's default single 192 px icon is scaled poorly by some window
+        // managers; hand it pre-filtered images for the common titlebar sizes
+        // after Compose's own icon update has run.
+        LaunchedEffect(window, windowIcons) {
+            withFrameNanos { }
+            window.setIconImages(windowIcons)
         }
 
         // The load is already running (see [main]); this only picks up its
@@ -763,12 +775,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             reloadKey = reloadKey,
                             iconFont = iconFont,
                             placeSheetStrings = PLACE_SHEET_STRINGS,
-                            // The sheet is a dialog on the desktop: its overflow
-                            // is laid out inline rather than as a mispositioned
-                            // dropdown, and the share action confirms the copy
-                            // under the header (a snackbar would sit behind it).
+                            // The sheet is a dialog on the desktop, so the share
+                            // action confirms the copy under the header (a
+                            // snackbar would sit behind it).
                             placeShareConfirmation = STRINGS["place_link_copied"],
-                            placeOverflowInline = true,
                             placeSheetActive = route == Route.Map,
                             noteSheetLabels = LABELS.noteSheet,
                             poiSheetLabels = LABELS.poiSheet,
@@ -883,6 +893,14 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             },
                             loadCommentAuthor = { id -> api.getPublicUser(id).preferredName },
                             loadCommentAvatarUrl = { id -> api.commentAuthorAvatarUrl(id) },
+                            loadPlaceHistory = { id ->
+                                api.getPlaceHistory(
+                                    placeId = id.toString(),
+                                    days = 3650,
+                                    limit = 1000,
+                                )
+                            },
+                            loadOsmUserAvatar = { id -> api.getOsmUserAvatarUrl(id) },
                             onPlaceAction = { place, action ->
                                 when (action) {
                                     // Verify and Report are the same form, one
@@ -2198,6 +2216,21 @@ private fun createAppServices(home: DesktopHome): AppServices {
     )
 }
 
+
+/** Renders the app mark at the sizes window managers request for the titlebar. */
+private fun windowIconImages(): List<BufferedImage> {
+    val source = ImageIO.read(object {}.javaClass.getResourceAsStream("/btc-map.png"))
+        ?: return emptyList()
+    val sizes = listOf(16, 22, 24, 32, 48, 64, 128, 256, 512)
+    return sizes.map { size ->
+        val scaled = source.getScaledInstance(size, size, AwtImage.SCALE_SMOOTH)
+        val target = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
+        val graphics = target.createGraphics()
+        graphics.drawImage(scaled, 0, 0, null)
+        graphics.dispose()
+        target
+    }
+}
 
 /**
  * What the window draws until [createAppServices] finishes. It has to stay cheap

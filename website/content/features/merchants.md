@@ -30,7 +30,7 @@ The overflow menu on a place has:
 
 - **Directions** — hand the coordinates to your maps app.
 - **Share** — share a `btcmap.org/merchant/...` link.
-- **View on btcmap.org** — open the place on the website.
+- **Open in browser** — open the place on the website.
 - **Save** — bookmark the place. Signing in is required the first time; saved
   places are listed in your profile. See
   [BTC Map account](accounts.md).

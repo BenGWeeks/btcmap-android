@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,6 +53,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import org.btcmap.api.PlaceHistoryItem
 import org.btcmap.comment.CommentsAdapterItem
 import org.btcmap.comment.commentDateFormatter
 import org.btcmap.comment.resolveAuthorNames
@@ -64,6 +66,7 @@ import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.event.soonestPerLocation
 import org.btcmap.db.table.note.Note as DbNote
 import org.btcmap.db.table.place.Place
+import org.btcmap.db.table.place.toMarker
 import org.btcmap.map.EMPTY_GEOJSON
 import org.btcmap.map.EVENT_ICON
 import org.btcmap.map.MAP_OBJECT_KIND_EXCHANGE
@@ -74,6 +77,7 @@ import org.btcmap.search.NominatimSearch
 import org.btcmap.search.SearchAdapterItem
 import org.btcmap.map.toMarkerGeoJson
 import org.btcmap.place.isMerchant
+import org.btcmap.util.rethrowIfCancellation
 import org.btcmap.ui.map.AREA_CHIP_SIZE
 import org.btcmap.ui.map.AddLocationAction
 import org.btcmap.ui.map.AddLocationLabels
@@ -100,6 +104,7 @@ import org.btcmap.ui.map.mapSearchBarMargin
 import org.btcmap.ui.map.MarkerPalette
 import org.btcmap.ui.map.noteMarkerImageName
 import org.btcmap.ui.map.POI_LAYER_IDS
+import org.btcmap.ui.map.PlacePreviewMap
 import org.btcmap.ui.map.PoiInfo
 import org.btcmap.ui.map.matchesName
 import org.btcmap.ui.map.toPoiInfo
@@ -354,13 +359,6 @@ fun MapScreen(
      */
     placeShareConfirmation: String? = null,
     /**
-     * Whether the place sheet lays its overflow actions out inline instead of in
-     * a dropdown. The desktop needs this because a popup inside the sheet's
-     * dialog layer is positioned against the window, not the sheet, so the menu
-     * opens at the sheet's edge.
-     */
-    placeOverflowInline: Boolean = false,
-    /**
      * A point the host wants the map to move to, as latitude to longitude, for
      * a place that is not in the local cache or a note tapped in the profile.
      */
@@ -396,6 +394,13 @@ fun MapScreen(
     loadCommentAuthor: (suspend (Long) -> String?)? = null,
     /** Builds a public comment author's avatar URL by user id. */
     loadCommentAvatarUrl: ((Long) -> String?)? = null,
+    /**
+     * Loads the selected place's merged activity history; null leaves the
+     * activity tab empty.
+     */
+    loadPlaceHistory: (suspend (Long) -> List<PlaceHistoryItem>)? = null,
+    /** Resolves an OpenStreetMap user's avatar URL; null leaves initials only. */
+    loadOsmUserAvatar: (suspend (Long) -> String?)? = null,
     /**
      * Called when the map closes its own place sheet, so a host that remembers
      * the selection (to reopen it after the view is recreated) can forget it.
@@ -461,6 +466,70 @@ fun MapScreen(
     // selected copy is re-read whenever the host bumps the reload key.
     val shownPlace = rememberReloadedPlace(selectedPlace, db, reloadKey)
     var selectedComments by remember { mutableStateOf<List<CommentsAdapterItem>>(emptyList()) }
+    var selectedHistory by remember { mutableStateOf<List<PlaceHistoryItem>?>(null) }
+    var selectedHistoryUserNames by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var selectedHistoryOsmAvatarUrls by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var selectedHistoryFailed by remember { mutableStateOf(false) }
+    var selectedHistoryRetryKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(shownPlace?.id, selectedHistoryRetryKey) {
+        val place = shownPlace
+        if (place == null) {
+            selectedHistory = null
+            selectedHistoryUserNames = emptyMap()
+            selectedHistoryOsmAvatarUrls = emptyMap()
+            selectedHistoryFailed = false
+            return@LaunchedEffect
+        }
+        val loadHistory = loadPlaceHistory
+        if (loadHistory == null) {
+            selectedHistory = emptyList()
+            selectedHistoryUserNames = emptyMap()
+            selectedHistoryOsmAvatarUrls = emptyMap()
+            selectedHistoryFailed = false
+            return@LaunchedEffect
+        }
+        selectedHistory = null
+        selectedHistoryUserNames = emptyMap()
+        selectedHistoryOsmAvatarUrls = emptyMap()
+        selectedHistoryFailed = false
+        try {
+            val loaded = loadHistory(place.id)
+            selectedHistory = loaded
+            val loadAuthor = loadCommentAuthor
+            if (loadAuthor != null) {
+                launch {
+                    loaded.mapNotNull { it.userId }.resolveAuthorNames(loadAuthor) { id, name ->
+                        selectedHistoryUserNames = selectedHistoryUserNames + (id to name)
+                    }
+                }
+            }
+            val loadOsmAvatar = loadOsmUserAvatar
+            if (loadOsmAvatar != null) {
+                launch {
+                    loaded
+                        .filter { it.userId == null }
+                        .mapNotNull { it.osmUserId }
+                        .distinct()
+                        .forEach { id ->
+                            val avatarUrl = try {
+                                loadOsmAvatar(id)
+                            } catch (t: Throwable) {
+                                t.rethrowIfCancellation()
+                                null
+                            }
+                            if (avatarUrl != null) {
+                                selectedHistoryOsmAvatarUrls =
+                                    selectedHistoryOsmAvatarUrls + (id to avatarUrl)
+                            }
+                        }
+                }
+            }
+        } catch (t: Throwable) {
+            t.rethrowIfCancellation()
+            selectedHistoryFailed = true
+        }
+    }
 
     LaunchedEffect(shownPlace) {
         val place = shownPlace
@@ -1286,9 +1355,28 @@ fun MapScreen(
                     onAction = { onPlaceAction(place, it) },
                     onOpenFullScreen = onOpenPlaceFullScreen?.let { open -> { open(place) } },
                     onDeletePhoto = onDeletePhoto,
+                    previewMap = {
+                        PlacePreviewMap(
+                            lat = place.lat,
+                            lon = place.lon,
+                            marker = place.toMarker(),
+                            styleUrl = styleUrl,
+                            styleJson = styleJson,
+                            palette = palette,
+                            usingOpenFreeMap = usingOpenFreeMap,
+                            iconFont = iconFont,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    },
                     addingPhoto = addingPhoto,
                     shareConfirmation = placeShareConfirmation,
-                    overflowInline = placeOverflowInline,
+                    history = selectedHistory,
+                    historyUserNames = selectedHistoryUserNames,
+                    historyOsmAvatarUrls = selectedHistoryOsmAvatarUrls,
+                    historyFailed = selectedHistoryFailed,
+                    onRetryHistory = { selectedHistoryRetryKey++ },
+                    onOpenUrl = { url -> onOpenUrl?.invoke(url) },
+                    userAvatarUrl = { id -> loadCommentAvatarUrl?.invoke(id) },
                     onDismiss = {
                         selectedPlace = null
                         onPlaceDismissed()

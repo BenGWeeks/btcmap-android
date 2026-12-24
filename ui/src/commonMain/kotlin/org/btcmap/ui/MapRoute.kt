@@ -18,8 +18,10 @@ import org.btcmap.account.isAdmin
 import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deleteEvent
 import org.btcmap.api.deletePlaceImage
+import org.btcmap.api.getOsmUserAvatarUrl
 import org.btcmap.api.getPendingEvents
 import org.btcmap.api.getPlaceCoordinates
+import org.btcmap.api.getPlaceHistory
 import org.btcmap.api.getPlaceImages
 import org.btcmap.api.getPublicUser
 import org.btcmap.api.preferredName
@@ -371,6 +373,14 @@ internal fun MapRoute(
         },
         loadCommentAuthor = { id -> services.api.getPublicUser(id).preferredName },
         loadCommentAvatarUrl = { id -> services.api.commentAuthorAvatarUrl(id) },
+        loadPlaceHistory = { id ->
+            services.api.getPlaceHistory(
+                placeId = id.toString(),
+                days = 3650,
+                limit = 1000,
+            )
+        },
+        loadOsmUserAvatar = { id -> services.api.getOsmUserAvatarUrl(id) },
         onPlaceDismissed = {
             onSelectedPlaceIdChange(null)
             currentOpenPlaceId = null

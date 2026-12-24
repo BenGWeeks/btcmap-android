@@ -1,6 +1,7 @@
 package org.btcmap.ui.map
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,12 +40,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
+import coil3.compose.SubcomposeAsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Size
 import org.btcmap.search.SearchAdapterItem
 import org.btcmap.ui.MaterialSymbol
+import org.btcmap.ui.rasterizeIcon
 
 /**
  * The map search field and its results, ported from the `SearchView` in
@@ -264,6 +273,9 @@ private val SEARCH_RESULTS_MAX_HEIGHT = 480.dp
 /** The height of the placeholder shown while the OpenStreetMap group loads. */
 private val SEARCH_GROUP_LOADING_HEIGHT = 48.dp
 
+/** The tile size of a search result's area mark. */
+private val AREA_ICON_SIZE = 24.dp
+
 @Composable
 private fun SearchResultRow(
     result: SearchAdapterItem,
@@ -272,6 +284,21 @@ private fun SearchResultRow(
 ) {
     val boosted = (result as? SearchAdapterItem.Place)?.boosted == true
     val areaIconUrl = (result as? SearchAdapterItem.Area)?.iconUrl
+    val platformContext = LocalPlatformContext.current
+    val density = LocalDensity.current
+    val iconPx = remember(density) { with(density) { AREA_ICON_SIZE.roundToPx() } }
+    // Keep Coil from resampling the mark while decoding: its desktop Skia
+    // decoder uses nearest-neighbour sampling, which leaves the small logo
+    // jagged. Decode the original and let rasterizeIcon halve it down smoothly
+    // into the 24 dp slot.
+    val areaIconRequest = remember(areaIconUrl, platformContext) {
+        areaIconUrl?.let {
+            ImageRequest.Builder(platformContext)
+                .data(it)
+                .size(Size.ORIGINAL)
+                .build()
+        }
+    }
     // A boosted row wears the boosted marker colour from settings, on both the
     // glyph and the name, matching its pin.
     val boostedColor = boostedMarkerColor ?: MaterialTheme.colorScheme.primary
@@ -286,16 +313,55 @@ private fun SearchResultRow(
             )
         },
         leadingContent = {
-            if (areaIconUrl != null) {
-                AsyncImage(
-                    model = areaIconUrl,
+            if (areaIconRequest != null) {
+                SubcomposeAsyncImage(
+                    model = areaIconRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     filterQuality = FilterQuality.High,
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(AREA_ICON_SIZE)
                         .circleMask(),
-                )
+                ) {
+                    val imageState = painter.state.collectAsState().value
+                    when (imageState) {
+                        is AsyncImagePainter.State.Empty,
+                        is AsyncImagePainter.State.Loading,
+                        -> Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+
+                        is AsyncImagePainter.State.Error -> Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            MaterialSymbol(
+                                glyph = result.icon,
+                                contentDescription = null,
+                                tint = LocalContentColor.current,
+                            )
+                        }
+
+                        is AsyncImagePainter.State.Success -> {
+                            val bitmap = remember(imageState.painter, iconPx) {
+                                rasterizeIcon(imageState.painter, iconPx)
+                            }
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+
+                        else -> Unit
+                    }
+                }
             } else {
                 MaterialSymbol(
                     glyph = result.icon,
