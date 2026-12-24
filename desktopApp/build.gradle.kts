@@ -38,7 +38,7 @@ version = appVersionName
 
 // The desktop updater's view of the running build. `devtools deploy-beta --linux`
 // passes btcmapBuildTime and btcmapChannel=beta so a rebuilt beta can tell
-// itself apart from the one it replaces; local runs and prepare-release leave
+// itself apart from the one it replaces; local runs and build leave
 // the defaults, which disable update checks. Kept as a resource so it lands in
 // the AppImage without generating source or disturbing incremental compilation.
 private val desktopBuildInfoDir = layout.buildDirectory.dir("generated/build-info")

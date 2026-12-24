@@ -21,7 +21,7 @@ signing.properties
 # Build output directory
 build/
 
-# Release binaries staged by ./devtools app prepare-release
+# Release binaries staged by ./devtools build
 /release/
 
 # Gradle cache

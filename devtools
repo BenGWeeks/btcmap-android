@@ -8,8 +8,8 @@ devtools — manage the BTC Map Android dev environment.
 
 Usage:
   ./devtools run                   Run the desktop app (--hot for hot reload)
+  ./devtools build                 Build the release binaries for every supported platform
   ./devtools deploy-beta           Build and deploy the named platforms
-  ./devtools app prepare-release   Build the release binaries for every supported platform
   ./devtools app bundle-data       Download latest places, areas, comments and events snapshots
   ./devtools app bundle-map-styles Bundle MapLibre styles, sprites and glyphs (--force re-downloads)
   ./devtools app bundle-icons      Extract the icon-name list from the bundled font
@@ -27,8 +27,6 @@ Usage: ./devtools app <command>
 Run the app with: ./devtools run
 
 Commands:
-  prepare-release    Build the release binaries for every supported platform
-                     and stage them in the repository's release/ directory
   bundle-data        Download latest places, areas, comments and events
                      snapshots (always refreshes)
   bundle-map-styles  Bundle MapLibre styles, sprites and glyphs (--force
@@ -1390,7 +1388,7 @@ JSON
 # the Linux AppImage and the Windows and macOS packages — and stages them in a
 # `release/` directory in the repository root. Nothing is uploaded; this only
 # prepares the files.
-cmd_app_prepare_release() {
+cmd_build() {
   load_team_secrets android-keystore-password android-key-password || return 1
 
   # Resolve the signing key before Gradle runs: the generated Conveyor config
@@ -1443,7 +1441,6 @@ cmd_app() {
   local target="${1:-help}"
   shift || true
   case "$target" in
-    prepare-release) cmd_app_prepare_release "$@" ;;
     bundle-data) cmd_app_bundle_data "$@" ;;
     bundle-map-styles) cmd_app_bundle_map_styles "$@" ;;
     bundle-icons) cmd_app_bundle_icons "$@" ;;
@@ -1460,6 +1457,7 @@ main() {
   shift || true
   case "$cmd" in
     run) cmd_app_run "$@" ;;
+    build) cmd_build "$@" ;;
     deploy-beta) cmd_app_deploy_beta "$@" ;;
     app) cmd_app "$@" ;;
     help|-h|--help) print_usage ;;
