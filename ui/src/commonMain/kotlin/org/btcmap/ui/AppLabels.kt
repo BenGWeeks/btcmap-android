@@ -111,6 +111,8 @@ data class AppLabels(
     val geofenceNoMatches: String,
     /** The area screen's edit action, opening the area admin screen. */
     val editArea: String,
+    /** A translated display name for a stored area type. */
+    val areaTypeName: (String) -> String,
     /** The area admin screen's verify action. */
     val verifyArea: String,
     /** The area admin screen's name edit action and dialog title. */
@@ -143,8 +145,12 @@ data class AppLabels(
     val addLocation: org.btcmap.ui.map.AddLocationLabels,
     /** The dialog the map shows when its location button cannot produce a fix. */
     val mapLocationError: LocationErrorLabels,
+    /** The labels of the map's right-click context menu. */
+    val mapContextMenu: org.btcmap.ui.map.MapContextMenuLabels,
     /** The placeholder in the map's search field. */
     val searchHint: String,
+    /** Shown when a map search has no matches. */
+    val searchNoResults: String,
     /** The heading above the map search's OpenStreetMap results group. */
     val searchOpenStreetMap: String,
     /** The map's OpenStreetMap attribution line. */

@@ -77,9 +77,9 @@ fun AuthFormContent(
     ),
     fieldSpacing: Dp = 16.dp,
     /** Announced by a hidden password's toggle; it turns the field visible. */
-    showPassword: String = "Show password",
+    showPassword: String = org.btcmap.i18n.Strings.current()["show_password"],
     /** Announced by a visible password's toggle; it masks the field again. */
-    hidePassword: String = "Hide password",
+    hidePassword: String = org.btcmap.i18n.Strings.current()["hide_password"],
 ) {
     Column(modifier = modifier.padding(contentPadding)) {
         fields.forEachIndexed { index, field ->

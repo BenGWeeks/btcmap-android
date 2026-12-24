@@ -242,51 +242,14 @@ fun MapScreen(
      */
     onOpenUrl: ((String) -> Unit)? = null,
     /** The strings of the sheet a note pin opens. */
-    noteSheetLabels: NoteSheetLabels = NoteSheetLabels(
-        title = "Note",
-        public = "Public",
-        private = "Private",
-        created = { "Created $it" },
-        edit = "Edit note",
-        editTitle = "Edit note",
-        editFailed = "Couldn't save the note",
-        save = "Save",
-        changeIcon = "Change icon",
-        iconSearchHint = "Search icons",
-        iconFailed = "Couldn't change the icon",
-        delete = "Delete",
-        deleteConfirmTitle = "Delete this note?",
-        deleteConfirmMessage = "This note will be permanently removed.",
-        deleteFailed = "Couldn't delete the note",
-        cancel = "Cancel",
-    ),
+    noteSheetLabels: NoteSheetLabels,
     /** The strings of the sheet a tapped basemap POI opens. */
-    poiSheetLabels: PoiSheetLabels = PoiSheetLabels(
-        copied = "Copied to clipboard",
-        addAsMerchant = "It accepts bitcoins",
-        addAsNote = "Save as note",
-        viewOnOsm = "View on openstreetmap.org",
-        editOnOsm = "Edit on openstreetmap.org",
-    ),
+    poiSheetLabels: PoiSheetLabels,
     /**
      * The strings of the dialog the location button shows when it cannot
      * produce a fix, whose reasons are the map's own guess at why.
      */
-    locationErrorLabels: LocationErrorLabels = LocationErrorLabels(
-        title = "Location unavailable",
-        ok = "OK",
-        denied = "Access to your location was denied. Grant it in the system settings and try again.",
-        disabled = "Location services are turned off. Turn them on and try again.",
-        serviceUnavailable = "The system's location service did not answer.",
-        unsupported = "This device has no location provider that the app can use.",
-        noFix = "No location fix arrived.",
-        reasons = "Possible reasons:\n" +
-            "• the device has no working location source (no GPS, and WiFi scanning " +
-            "is off), so only an approximate network location may be available;\n" +
-            "• the system's location service is not running or has stopped responding;\n" +
-            "• access to your location is blocked in the system settings.",
-        other = { detail -> "Location failed: $detail" },
-    ),
+    locationErrorLabels: LocationErrorLabels,
     /**
      * Edits the body of the note the sheet is showing, given its id. Null hides
      * the sheet's edit action, as when the host cannot edit notes.
@@ -303,15 +266,9 @@ fun MapScreen(
      */
     onDeleteNote: (suspend (Long) -> Unit)? = null,
     /** The labels of the add-location chooser. */
-    addLocationLabels: AddLocationLabels = AddLocationLabels(
-        addPlace = "Add a place",
-        addEvent = "Add an event",
-        addNote = "Add a note",
-    ),
+    addLocationLabels: AddLocationLabels,
     /** The labels of the map's right-click context menu. */
-    mapContextMenuLabels: MapContextMenuLabels = MapContextMenuLabels(
-        copyCoordinates = "Copy coordinates",
-    ),
+    mapContextMenuLabels: MapContextMenuLabels,
     /**
      * Copies the coordinates of the point a secondary (right) click opened the
      * context menu at, formatted as `lat,lon`. Null leaves the action out, as on
@@ -333,11 +290,15 @@ fun MapScreen(
      * an admin or root role, so the button is only drawn for them.
      */
     onOpenInfra: (() -> Unit)? = null,
+    /** The accessible name of the infrastructure dashboard button. */
+    infraContentDescription: String,
     /**
      * Opens the event review queue. Null unless the signed-in user holds an
      * event manager, admin or root role, so the button is only drawn for them.
      */
     onOpenEventReview: (() -> Unit)? = null,
+    /** The accessible name of the event review button. */
+    eventReviewContentDescription: String,
     /**
      * The number of events awaiting review. It is the button's badge, and the
      * button is only drawn while it is non-zero, so an empty queue hides it.
@@ -363,7 +324,7 @@ fun MapScreen(
      * The attribution line, shown centred at the bottom of the map. The host
      * supplies it because the string is localized there.
      */
-    attributionText: String = "© OpenStreetMap contributors",
+    attributionText: String,
     /** The colour of [attributionText], which the host resolves from its theme. */
     attributionTextColor: Color = Color.Black.copy(alpha = 0.8f),
     /** Reports where the camera came to rest, so the host can remember it. */
@@ -458,9 +419,11 @@ fun MapScreen(
      */
     nominatimSearch: NominatimSearch? = null,
     /** The placeholder in the map's search field. */
-    searchPlaceholder: String = "Places, events, areas",
+    searchPlaceholder: String,
+    /** Shown when the map search matches nothing. */
+    searchEmptyMessage: String,
     /** The heading above the OpenStreetMap group. */
-    nominatimHeader: String = "OpenStreetMap",
+    nominatimHeader: String,
     modifier: Modifier = Modifier,
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -1235,7 +1198,7 @@ fun MapScreen(
                         colors = controlColors,
                         modifier = Modifier.size(AREA_CHIP_SIZE),
                     ) {
-                        MaterialSymbol(glyph = "host", contentDescription = "Infra dashboard")
+                        MaterialSymbol(glyph = "host", contentDescription = infraContentDescription)
                     }
                 }
                 val openReview = onOpenEventReview
@@ -1270,7 +1233,7 @@ fun MapScreen(
                             colors = controlColors,
                             modifier = Modifier.size(AREA_CHIP_SIZE),
                         ) {
-                            MaterialSymbol(glyph = "event_upcoming", contentDescription = "Review events")
+                            MaterialSymbol(glyph = "event_upcoming", contentDescription = eventReviewContentDescription)
                         }
                     }
                 }
@@ -1411,6 +1374,7 @@ fun MapScreen(
                 actions = mapSearchActions,
                 addLocationLabels = addLocationLabels,
                 placeholder = searchPlaceholder,
+                emptyMessage = searchEmptyMessage,
                 nominatimResults = searchResults.nominatim,
                 nominatimLoading = searchResults.nominatimLoading,
                 nominatimHeader = nominatimHeader,

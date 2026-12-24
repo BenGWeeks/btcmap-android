@@ -59,16 +59,12 @@ fun SearchOverlay(
     results: List<SearchAdapterItem>,
     onResultClick: (SearchAdapterItem) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Places, events, areas",
+    placeholder: String,
     actions: SearchActions? = null,
-    addLocationLabels: AddLocationLabels = AddLocationLabels(
-        addPlace = "Add a place",
-        addEvent = "Add an event",
-        addNote = "Add a note",
-    ),
+    addLocationLabels: AddLocationLabels,
     loading: Boolean = false,
     active: Boolean = false,
-    emptyMessage: String = "No results",
+    emptyMessage: String,
     /** The boosted marker colour from settings, tinting boosted results. */
     boostedMarkerColor: Color? = null,
     /** The rows of the OpenStreetMap group, shown under the local [results]. */
@@ -76,7 +72,7 @@ fun SearchOverlay(
     /** Whether the OpenStreetMap group is still being fetched. */
     nominatimLoading: Boolean = false,
     /** The heading above the OpenStreetMap group. */
-    nominatimHeader: String = "OpenStreetMap",
+    nominatimHeader: String,
     /**
      * The heading above the local group, shown only when the OpenStreetMap
      * group sits under it. The app's own name, so it is not translated.

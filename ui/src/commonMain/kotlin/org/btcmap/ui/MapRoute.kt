@@ -308,6 +308,7 @@ internal fun MapRoute(
         onOpenUrl = { platform.openUrl(it) },
         addLocationLabels = labels.addLocation,
         locationErrorLabels = labels.mapLocationError,
+        mapContextMenuLabels = labels.mapContextMenu,
         noteSheetLabels = labels.noteSheet,
         poiSheetLabels = labels.poiSheet,
         onEditNote = { id, text ->
@@ -334,6 +335,8 @@ internal fun MapRoute(
         } else {
             null
         },
+        infraContentDescription = labels.infraTitle,
+        eventReviewContentDescription = labels.eventReviewTitle,
         pendingEventCount = pendingEventCount,
         reloadKey = reloadKey,
         showAttribution = services.settings.showAttribution,
@@ -462,6 +465,7 @@ internal fun MapRoute(
         formatDistance = labels.formatDistance,
         nominatimSearch = services.nominatimSearch,
         searchPlaceholder = labels.searchHint,
+        searchEmptyMessage = labels.searchNoResults,
         nominatimHeader = labels.searchOpenStreetMap,
         modifier = modifier,
     )

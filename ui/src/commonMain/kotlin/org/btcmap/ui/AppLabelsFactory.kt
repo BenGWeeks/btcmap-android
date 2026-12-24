@@ -13,6 +13,7 @@ import org.btcmap.settings.MapColor
 import org.btcmap.settings.MapStyle
 import org.btcmap.sync.SyncState
 import org.btcmap.ui.map.AddLocationLabels
+import org.btcmap.ui.map.MapContextMenuLabels
 
 /**
  * Builds the shared [AppLabels] from the cross-platform [strings], so the Android
@@ -339,6 +340,8 @@ fun appLabels(
         failed = strings["manage_areas_failed"],
         retry = strings["retry"],
         notVerified = strings["not_verified"],
+        earth = strings["earth"],
+        areaTypeName = { type -> localizedAreaTypeName(type, strings) },
     ),
     manageCommentsTitle = strings["manage_comments"],
     manageComments = ManageCommentsLabels(
@@ -384,6 +387,7 @@ fun appLabels(
     geofenceSearch = strings["geofence_search"],
     geofenceNoMatches = strings["geofence_no_matches"],
     editArea = strings["edit_area"],
+    areaTypeName = { type -> localizedAreaTypeName(type, strings) },
     verifyArea = strings["btn_verify"],
     editName = strings["edit_name"],
     nameField = strings["name"],
@@ -556,7 +560,11 @@ fun appLabels(
         reasons = strings["map_location_error_reasons"],
         other = { detail -> strings.format("map_location_error_other", detail) },
     ),
+    mapContextMenu = MapContextMenuLabels(
+        copyCoordinates = strings["copy_coordinates"],
+    ),
     searchHint = strings["search_hint"],
+    searchNoResults = strings["no_results"],
     searchOpenStreetMap = strings["search_openstreetmap"],
     osmAttribution = strings["osm_attribution"],
     formatDistance = { meters ->

@@ -54,22 +54,22 @@ data class UserProfileLabels(
     val myEvents: String,
     val myNotes: String,
     val myComments: String,
-    val profilePhoto: String = "Profile photo",
-    val deletePhoto: String = "Delete photo",
+    val profilePhoto: String = org.btcmap.i18n.Strings.current()["profile_photo"],
+    val deletePhoto: String = org.btcmap.i18n.Strings.current()["delete_photo"],
     /** The account card's display-name edit row. */
-    val editDisplayName: String = "Change display name",
+    val editDisplayName: String = org.btcmap.i18n.Strings.current()["change_display_name"],
     /** The profile header's label when a display name is set. */
-    val displayName: String = "Display name",
+    val displayName: String = org.btcmap.i18n.Strings.current()["display_name"],
     /** The account card's OpenStreetMap row once an OSM account is linked. */
-    val openStreetMap: String = "OpenStreetMap",
+    val openStreetMap: String = org.btcmap.i18n.Strings.current()["openstreetmap"],
     /** The account card's call to action while no OSM account is linked. */
-    val linkOpenStreetMap: String = "Link OpenStreetMap",
+    val linkOpenStreetMap: String = org.btcmap.i18n.Strings.current()["link_openstreetmap"],
     /** The supporting text under [linkOpenStreetMap]. */
-    val osmNotLinked: String = "Not linked",
+    val osmNotLinked: String = org.btcmap.i18n.Strings.current()["osm_not_linked"],
     /** The linked-row text when OpenStreetMap returned no display name. */
-    val osmLinked: String = "Linked",
+    val osmLinked: String = org.btcmap.i18n.Strings.current()["osm_linked"],
     /** Formats the linked OpenStreetMap display name. */
-    val osmLinkedAs: (String) -> String = { "Linked as $it" },
+    val osmLinkedAs: (String) -> String = { username -> org.btcmap.i18n.Strings.current().format("osm_linked_as", username) },
 )
 
 data class UserProfileUiState(

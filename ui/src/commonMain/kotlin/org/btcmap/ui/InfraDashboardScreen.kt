@@ -43,10 +43,12 @@ import org.btcmap.api.Dashboard
 import org.btcmap.api.DashboardImport
 import org.btcmap.api.DashboardSyncRun
 import org.btcmap.api.DashboardWindow
+import org.btcmap.i18n.Strings
 import org.btcmap.platform.formatInteger
 import org.btcmap.stats.StatsEntry
 import org.btcmap.stats.StatsSection
 import org.btcmap.util.rethrowIfCancellation
+import org.btcmap.util.userFacingMessage
 
 /** Test tag on the retry shown after the dashboard fails to load. */
 const val INFRA_DASHBOARD_RETRY_TAG = "infra-dashboard-retry"
@@ -56,6 +58,67 @@ private const val LND_BALANCE_ALERT_SAT = 500_000L
 
 /** How old the OSM replication tip's state time can be before it is flagged. */
 private val OSM_SYNC_STALE_AFTER = 5.minutes
+
+/** The translated strings the infrastructure dashboard renders. */
+data class InfraDashboardStrings(
+    val retry: String,
+    val website: String,
+    val webApp: String,
+    val desktop: String,
+    val android: String,
+    val ios: String,
+    val otherApps: String,
+    val uniqueIps24h: String,
+    val otherHumans: String,
+    val bots: String,
+    val scripts: String,
+    val places: String,
+    val addedWindow: String,
+    val updatedWindow: String,
+    val deletedWindow: String,
+    val events: String,
+    val createdWindow: String,
+    val pendingApproval: String,
+    val imports: String,
+    val origins: String,
+    val none: String,
+    val totalWindow: String,
+    val pendingWindow: String,
+    val revokedWindow: String,
+    val requestLogs: String,
+    val logFileSize: String,
+    val requestsWindow: String,
+    val apiCalls24h: String,
+    val rpcTop10: String,
+    val restTop10: String,
+    val topUsers24h: String,
+    val users: String,
+    val lightningNode: String,
+    val status: String,
+    val unavailable: String,
+    val onchainTotal: String,
+    val confirmed: String,
+    val unconfirmed: String,
+    val inboundLiquidity: String,
+    val pendingInbound: String,
+    val outboundLiquidity: String,
+    val pendingOutbound: String,
+    val totalBalance: String,
+    val overpassSync: String,
+    val runs: String,
+    val successRate: String,
+    val osmReplication: String,
+    val tip: String,
+    val feed: String,
+    val sequence: String,
+    val stateTime: String,
+    val updated: String,
+    val wallets: String,
+    val cached: String,
+    val failed: (String) -> String,
+    val unknown: String,
+    val loadFailed: String,
+)
 
 /**
  * What the host's action bar should show for the infrastructure dashboard.
@@ -197,6 +260,8 @@ fun InfraDashboardScreen(
     onOpenUrl: ((String) -> Unit)? = null,
     /** Reports which action the host's action bar should show. */
     onActionStateChange: (InfraDashboardActionState) -> Unit = {},
+    /** The screen's strings; defaults to the current catalog. */
+    strings: InfraDashboardStrings = infraDashboardStrings(Strings.current()),
 ) {
     var dashboard by remember { mutableStateOf<Dashboard?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -231,7 +296,7 @@ fun InfraDashboardScreen(
         } catch (t: Throwable) {
             t.rethrowIfCancellation()
             if (dashboard == null) {
-                error = t.message ?: t.toString()
+                error = t.userFacingMessage(strings.loadFailed)
             }
         } finally {
             currentOnActionStateChange(
@@ -284,7 +349,7 @@ fun InfraDashboardScreen(
                     onClick = { retryKey++ },
                     modifier = Modifier.testTag(INFRA_DASHBOARD_RETRY_TAG),
                 ) {
-                    Text("Retry")
+                    Text(strings.retry)
                 }
             }
         }
@@ -294,7 +359,7 @@ fun InfraDashboardScreen(
         }
 
         else -> StatsGrid(
-            sections = infraDashboardSections(current, onOpenUrl),
+            sections = infraDashboardSections(current, onOpenUrl, strings = strings),
             modifier = modifier,
             // The action bar sits directly above the grid; the 12dp the stats
             // screens use would read as an empty band under it.
@@ -314,21 +379,22 @@ internal fun infraDashboardSections(
     d: Dashboard,
     onOpenUrl: ((String) -> Unit)? = null,
     now: Instant = Clock.System.now(),
+    strings: InfraDashboardStrings = infraDashboardStrings(Strings.current()),
 ): List<StatsSection> = buildList {
     // The official clients are ranked by count so the busiest one is easiest
     // to spot; the catch-all groups stay at the bottom, with scripts last.
     val platformEntries = listOf(
-        Triple("Website", d.uniqueIps24h.web, "public"),
-        Triple("Web app", d.uniqueIps24h.webApp, "web"),
-        Triple("Desktop", d.uniqueIps24h.desktop, "desktop_windows"),
-        Triple("Android", d.uniqueIps24h.android, "android"),
-        Triple("iOS", d.uniqueIps24h.ios, "ios"),
-        Triple("Other apps", d.uniqueIps24h.otherApps, "apps"),
+        Triple(strings.website, d.uniqueIps24h.web, "public"),
+        Triple(strings.webApp, d.uniqueIps24h.webApp, "web"),
+        Triple(strings.desktop, d.uniqueIps24h.desktop, "desktop_windows"),
+        Triple(strings.android, d.uniqueIps24h.android, "android"),
+        Triple(strings.ios, d.uniqueIps24h.ios, "ios"),
+        Triple(strings.otherApps, d.uniqueIps24h.otherApps, "apps"),
     )
     add(
         StatsSection(
             key = "unique-ips",
-            title = "Unique IPs (24h)",
+            title = strings.uniqueIps24h,
             icon = "group",
             entries = platformEntries
                 .sortedByDescending { it.second }
@@ -336,13 +402,13 @@ internal fun infraDashboardSections(
                     StatsEntry(label, formatInteger(count), icon = icon)
                 } + listOf(
                     StatsEntry(
-                        "Other humans",
+                        strings.otherHumans,
                         formatInteger(d.uniqueIps24h.otherHumans),
                         icon = "person",
                     ),
-                    StatsEntry("Bots", formatInteger(d.uniqueIps24h.bots), icon = "smart_toy"),
+                    StatsEntry(strings.bots, formatInteger(d.uniqueIps24h.bots), icon = "smart_toy"),
                     StatsEntry(
-                        "Scripts",
+                        strings.scripts,
                         formatInteger(d.uniqueIps24h.scripts),
                         icon = "terminal",
                     ),
@@ -353,12 +419,12 @@ internal fun infraDashboardSections(
     add(
         StatsSection(
             key = "places",
-            title = "Places",
+            title = strings.places,
             icon = "storefront",
             entries = listOf(
-                StatsEntry("Added (1d / 7d / 30d)", formatWindow(d.places.added)),
-                StatsEntry("Updated (1d / 7d / 30d)", formatWindow(d.places.updated)),
-                StatsEntry("Deleted (1d / 7d / 30d)", formatWindow(d.places.deleted)),
+                StatsEntry(strings.addedWindow, formatWindow(d.places.added)),
+                StatsEntry(strings.updatedWindow, formatWindow(d.places.updated)),
+                StatsEntry(strings.deletedWindow, formatWindow(d.places.deleted)),
             ),
         )
     )
@@ -367,12 +433,12 @@ internal fun infraDashboardSections(
     add(
         StatsSection(
             key = "events",
-            title = "Events",
+            title = strings.events,
             icon = "event",
             isError = pendingEvents > 0,
             entries = listOf(
                 StatsEntry(
-                    "Created (1d / 7d / 30d)",
+                    strings.createdWindow,
                     formatWindow(
                         DashboardWindow(
                             d1 = d.events.d1,
@@ -382,7 +448,7 @@ internal fun infraDashboardSections(
                     ),
                 ),
                 StatsEntry(
-                    "Pending approval",
+                    strings.pendingApproval,
                     formatInteger(pendingEvents),
                     isError = pendingEvents > 0,
                 ),
@@ -394,9 +460,9 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "imports",
-                title = "Imports",
+                title = strings.imports,
                 icon = "download",
-                entries = listOf(StatsEntry("Origins", "None")),
+                entries = listOf(StatsEntry(strings.origins, strings.none)),
             )
         )
     } else {
@@ -405,21 +471,21 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "imports",
-                title = "Imports",
+                title = strings.imports,
                 icon = "download",
                 entries = listOf(
                     StatsEntry(
-                        "Total (1d / 7d / 30d)",
+                        strings.totalWindow,
                         formatWindow(d.imports.sumWindows { it.total }),
                         details = d.imports.map { StatsEntry(it.origin, formatWindow(it.total)) },
                     ),
                     StatsEntry(
-                        "Pending (1d / 7d / 30d)",
+                        strings.pendingWindow,
                         formatWindow(d.imports.sumWindows { it.pending }),
                         details = d.imports.map { StatsEntry(it.origin, formatWindow(it.pending)) },
                     ),
                     StatsEntry(
-                        "Revoked (1d / 7d / 30d)",
+                        strings.revokedWindow,
                         formatWindow(d.imports.sumWindows { it.revoked }),
                         details = d.imports.map { StatsEntry(it.origin, formatWindow(it.revoked)) },
                     ),
@@ -431,11 +497,11 @@ internal fun infraDashboardSections(
     add(
         StatsSection(
             key = "logs",
-            title = "Request logs",
+            title = strings.requestLogs,
             icon = "receipt_long",
             entries = listOf(
-                StatsEntry("Log file size", formatBytes(d.logs.fileSizeBytes)),
-                StatsEntry("Requests (1d / 7d / 30d)", formatWindow(d.logs.requests)),
+                StatsEntry(strings.logFileSize, formatBytes(d.logs.fileSizeBytes)),
+                StatsEntry(strings.requestsWindow, formatWindow(d.logs.requests)),
             ),
         )
     )
@@ -447,16 +513,16 @@ internal fun infraDashboardSections(
     add(
         StatsSection(
             key = "api-calls",
-            title = "API calls (24h)",
+            title = strings.apiCalls24h,
             icon = "api",
             entries = listOf(
                 StatsEntry(
-                    "RPC (top 10)",
+                    strings.rpcTop10,
                     formatInteger(rpcCalls.sumOf { it.count }),
                     details = rpcCalls.map { StatsEntry(it.method, formatInteger(it.count)) },
                 ),
                 StatsEntry(
-                    "REST (top 10)",
+                    strings.restTop10,
                     formatInteger(restCalls.sumOf { it.count }),
                     details = restCalls.map {
                         StatsEntry("${it.method} ${it.path}".trim(), formatInteger(it.count))
@@ -471,9 +537,9 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "top-users",
-                title = "Top users (24h)",
+                title = strings.topUsers24h,
                 icon = "person",
-                entries = listOf(StatsEntry("Users", "None")),
+                entries = listOf(StatsEntry(strings.users, strings.none)),
             )
         )
     } else {
@@ -482,7 +548,7 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "top-users",
-                title = "Top users (24h)",
+                title = strings.topUsers24h,
                 icon = "person",
                 entries = topUsers.map { user ->
                     val label = user.name?.takeIf { it.isNotBlank() } ?: "#${user.userId}"
@@ -497,9 +563,9 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "lnd",
-                title = "Lightning node",
+                title = strings.lightningNode,
                 icon = "bolt",
-                entries = listOf(StatsEntry("Status", "Unavailable")),
+                entries = listOf(StatsEntry(strings.status, strings.unavailable)),
             )
         )
     } else {
@@ -509,34 +575,34 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "lnd",
-                title = "Lightning node",
+                title = strings.lightningNode,
                 icon = "bolt",
                 isError = lnd.totalBalanceSat > LND_BALANCE_ALERT_SAT,
                 entries = listOf(
                     StatsEntry(
-                        "On-chain total",
+                        strings.onchainTotal,
                         formatSats(lnd.onchainTotalSat),
                         details = listOf(
-                            StatsEntry("Confirmed", formatSats(lnd.onchainConfirmedSat)),
-                            StatsEntry("Unconfirmed", formatSats(lnd.onchainUnconfirmedSat)),
+                            StatsEntry(strings.confirmed, formatSats(lnd.onchainConfirmedSat)),
+                            StatsEntry(strings.unconfirmed, formatSats(lnd.onchainUnconfirmedSat)),
                         ),
                     ),
                     StatsEntry(
-                        "Inbound liquidity",
+                        strings.inboundLiquidity,
                         formatSats(lnd.inboundLiquiditySat),
                         details = listOf(
-                            StatsEntry("Pending inbound", formatSats(lnd.pendingInboundLiquiditySat)),
+                            StatsEntry(strings.pendingInbound, formatSats(lnd.pendingInboundLiquiditySat)),
                         ),
                     ),
                     StatsEntry(
-                        "Outbound liquidity",
+                        strings.outboundLiquidity,
                         formatSats(lnd.outboundLiquiditySat),
                         details = listOf(
-                            StatsEntry("Pending outbound", formatSats(lnd.pendingOutboundLiquiditySat)),
+                            StatsEntry(strings.pendingOutbound, formatSats(lnd.pendingOutboundLiquiditySat)),
                         ),
                     ),
                     StatsEntry(
-                        "Total balance",
+                        strings.totalBalance,
                         formatSats(lnd.totalBalanceSat),
                         isError = lnd.totalBalanceSat > LND_BALANCE_ALERT_SAT,
                     ),
@@ -549,9 +615,9 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "sync-runs",
-                title = "Overpass sync",
+                title = strings.overpassSync,
                 icon = "sync",
-                entries = listOf(StatsEntry("Runs", "None")),
+                entries = listOf(StatsEntry(strings.runs, strings.none)),
             )
         )
     } else {
@@ -560,14 +626,14 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "sync-runs",
-                title = "Overpass sync",
+                title = strings.overpassSync,
                 icon = "sync",
                 entries = listOf(
                     StatsEntry(
-                        "Success rate",
+                        strings.successRate,
                         "$succeeded/${d.syncRuns.size}",
                         details = d.syncRuns.map {
-                            StatsEntry("#${it.id} · ${formatTime(it.startedAt)}", syncRunValue(it))
+                            StatsEntry("#${it.id} · ${formatTime(it.startedAt)}", syncRunValue(it, strings))
                         },
                     ),
                 ),
@@ -580,9 +646,9 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "osm-sync-tip",
-                title = "OSM replication",
+                title = strings.osmReplication,
                 icon = "update",
-                entries = listOf(StatsEntry("Tip", "None")),
+                entries = listOf(StatsEntry(strings.tip, strings.none)),
             )
         )
     } else {
@@ -593,17 +659,17 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "osm-sync-tip",
-                title = "OSM replication",
+                title = strings.osmReplication,
                 icon = "update",
                 entries = listOf(
-                    StatsEntry("Feed", tip.feed),
-                    StatsEntry("Sequence", formatInteger(tip.sequence)),
+                    StatsEntry(strings.feed, tip.feed),
+                    StatsEntry(strings.sequence, formatInteger(tip.sequence)),
                     StatsEntry(
-                        "State time",
+                        strings.stateTime,
                         formatTime(tip.stateTime),
                         isError = isStale(tip.stateTime, now, OSM_SYNC_STALE_AFTER),
                     ),
-                    StatsEntry("Updated", formatTime(tip.updatedAt)),
+                    StatsEntry(strings.updated, formatTime(tip.updatedAt)),
                 ),
             )
         )
@@ -613,9 +679,9 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "wallets",
-                title = "Wallets",
+                title = strings.wallets,
                 icon = "account_balance_wallet",
-                entries = listOf(StatsEntry("Wallets", "None")),
+                entries = listOf(StatsEntry(strings.wallets, strings.none)),
             )
         )
     } else {
@@ -624,14 +690,14 @@ internal fun infraDashboardSections(
         add(
             StatsSection(
                 key = "wallets",
-                title = "Wallets",
+                title = strings.wallets,
                 icon = "account_balance_wallet",
                 entries = d.wallets.wallets.map { wallet ->
                     StatsEntry(
                         wallet.name,
                         formatSats(wallet.cachedBalanceSats),
                         details = buildList {
-                            add(StatsEntry("Cached", formatTime(wallet.cachedAt)))
+                            add(StatsEntry(strings.cached, formatTime(wallet.cachedAt)))
                             wallet.cachedTx.forEach { tx ->
                                 add(
                                     StatsEntry(
@@ -670,9 +736,9 @@ private fun formatSats(satoshi: Long): String = "${formatInteger(satoshi)} sat"
 private fun signedSats(satoshi: Long): String =
     (if (satoshi >= 0) "+" else "") + formatSats(satoshi)
 
-private fun syncRunValue(run: DashboardSyncRun): String =
+private fun syncRunValue(run: DashboardSyncRun, strings: InfraDashboardStrings): String =
     if (run.failedAt != null) {
-        "Failed: ${run.failReason ?: "unknown"}"
+        strings.failed(run.failReason ?: strings.unknown)
     } else {
         "${formatDuration(run.durationS)} · " +
             "+${formatInteger(run.elementsCreated)} " +

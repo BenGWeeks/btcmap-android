@@ -1057,7 +1057,7 @@ private fun UserAdminRoute(
                 services.db.area.selectAll().map {
                     GeofenceAreaUi(
                         id = it.id,
-                        name = it.getLocalizedName().ifBlank { EARTH_NAME },
+                        name = it.getLocalizedName().ifBlank { org.btcmap.i18n.Strings.current()["earth"] },
                         type = it.type,
                     )
                 }

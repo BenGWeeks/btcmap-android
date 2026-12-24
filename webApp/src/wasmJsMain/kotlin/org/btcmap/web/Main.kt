@@ -175,7 +175,7 @@ private fun WebApp() {
     }
 
     var loaded by remember { mutableStateOf<WebServices?>(null) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var openPlaceId by remember { mutableStateOf<Long?>(null) }
     // The event a link opened, resolved before the root renders so the app
@@ -266,7 +266,7 @@ private fun WebApp() {
             performanceMark("btcmap:deep-link-resolved")
             loaded = web
         } catch (t: Throwable) {
-            failure = t.message ?: t.toString()
+            failure = true
         }
     }
 
@@ -328,7 +328,10 @@ private fun WebApp() {
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             val web = loaded
             when {
-                failure != null -> StartupMessage(title = "BTC Map", body = failure.orEmpty())
+                failure -> StartupMessage(
+                    title = Strings.current()["could_not_start"],
+                    body = Strings.current()["could_not_start_message"],
+                )
                 web == null -> Loading()
                 else -> {
                     val labels = remember(labelsVersion, web) {
@@ -400,7 +403,7 @@ private fun Loading() {
     ) {
         CircularProgressIndicator()
         Text(
-            text = "Loading BTC Map…",
+            text = Strings.current()["loading_app"],
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 16.dp),
         )

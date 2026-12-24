@@ -120,7 +120,6 @@ import org.btcmap.ui.map.AreaPreviewMap
 import org.btcmap.ui.map.CommentMapPoint
 import org.btcmap.ui.map.CommentsMap
 import org.btcmap.ui.map.EventMiniMap
-import org.btcmap.ui.map.MapContextMenuLabels
 import org.btcmap.ui.map.PlacePreviewMap
 import org.btcmap.ui.map.MarkerKind
 import org.btcmap.ui.map.MapLibreOfflinePacks
@@ -244,7 +243,6 @@ import org.btcmap.ui.ManageCommentsScreen
 import org.btcmap.ui.ManagePlaceImageUi
 import org.btcmap.ui.ManagePlaceImagesScreen
 import org.btcmap.ui.CallerRoles
-import org.btcmap.ui.EARTH_NAME
 import org.btcmap.ui.GeofenceAreaUi
 import org.btcmap.ui.ManageUserUi
 import org.btcmap.ui.ManageUsersScreen
@@ -452,6 +450,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                 startupError = t.message ?: t.toString()
                 null
             }
+            loaded?.let { refreshDesktopLabels(it.settings) }
             // Keep the splash on screen long enough for the window to map and
             // its first frame to reach the surface before composing the full
             // UI, which takes close to a second and blocks the frame dispatcher.
@@ -856,7 +855,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             onOpenUrl = { openUrl(it) },
                             addLocationLabels = ADD_LOCATION_LABELS,
                             locationErrorLabels = LABELS.mapLocationError,
-                            mapContextMenuLabels = MAP_CONTEXT_MENU_LABELS,
+                            mapContextMenuLabels = LABELS.mapContextMenu,
                             onCopyCoordinates = { copyToClipboard(it) },
                             // A right-click offers the same add-location choices
                             // as the search field's action, plus copying the
@@ -873,6 +872,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             } else {
                                 null
                             },
+                            infraContentDescription = LABELS.infraTitle,
+                            eventReviewContentDescription = LABELS.eventReviewTitle,
                             pendingEventCount = pendingEventCount,
                             bookmarked = bookmarked,
                             photos = selectedPhotos,
@@ -1012,6 +1013,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             formatDistance = LABELS.formatDistance,
                             nominatimSearch = nominatimSearch,
                             searchPlaceholder = LABELS.searchHint,
+                            searchEmptyMessage = LABELS.searchNoResults,
                             nominatimHeader = STRINGS["search_openstreetmap"],
                         )
                     }
@@ -1432,6 +1434,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 onOpenManageAreas = { nav.push(Route.ManageAreas) },
                                 onOpenManageComments = { nav.push(Route.ManageComments) },
                                 onOpenManagePlaceImages = { nav.push(Route.ManagePlaceImages) },
+                                onLanguageChanged = { refreshDesktopLabels(settings) },
                             )
                         }
 
@@ -1479,7 +1482,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             db.area.selectAll().map {
                                                 GeofenceAreaUi(
                                                     id = it.id,
-                                                    name = it.getLocalizedName().ifBlank { EARTH_NAME },
+                                                    name = it.getLocalizedName().ifBlank { STRINGS["earth"] },
                                                     type = it.type,
                                                 )
                                             }
@@ -2199,8 +2202,8 @@ private class AppServices(
 private fun createAppServices(home: DesktopHome): AppServices {
     val db = home.database()
     val settings = runBlocking { home.settings(db).apply { preload() } }
-    // Resolve the shared strings against the user's chosen language: the label
-    // values below are built lazily, so they pick this up on first use.
+    // Apply the stored language override before the UI is composed; the label
+    // state is refreshed on the UI side once these services are ready.
     settings.applyLanguage()
 
     // A fresh install starts from the prebuilt database copied before opening,
@@ -2252,12 +2255,16 @@ private fun StartupScreen(error: String?) {
                 modifier = Modifier.size(192.dp),
             )
         } else {
+            val strings = Strings.current()
             Column(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("BTC Map could not start", color = foreground)
-                Text(error, color = foreground.copy(alpha = 0.7f))
+                Text(strings["could_not_start"], color = foreground)
+                Text(
+                    strings["could_not_start_message"],
+                    color = foreground.copy(alpha = 0.7f),
+                )
             }
         }
     }
@@ -2753,10 +2760,10 @@ private fun DesktopAreaScreen(
                 .padding(8.dp),
         ) {
             IconButton(onClick = onBack) {
-                MaterialSymbol(glyph = "arrow_back", contentDescription = "Back")
+                MaterialSymbol(glyph = "arrow_back", contentDescription = LABELS.back)
             }
             Text(
-                text = area?.getLocalizedName() ?: "Area",
+                text = area?.getLocalizedName() ?: STRINGS["area"],
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )
@@ -3457,19 +3464,23 @@ private fun bundledAsset(fileName: String): Source? =
     Thread.currentThread().contextClassLoader.getResourceAsStream(fileName)?.source()
 
 /**
- * The string catalog, shared with Android. Built lazily so it is created after
- * the host applies the stored language override, not at class initialization.
+ * The string catalog and shared labels, kept in snapshot state so changing the
+ * language in settings re-renders every desktop screen immediately. Both are
+ * refreshed after the stored language override is applied and whenever the
+ * settings screen changes it.
  */
-private val STRINGS: Strings by lazy { Strings.current() }
+private val desktopStrings = mutableStateOf(Strings.current())
+private val desktopLabels = mutableStateOf<AppLabels?>(null)
 
-/**
- * The shared labels, built from the cross-platform catalog so the desktop and
- * Android render the same text. Only formatting (byte sizes, distances, dates)
- * stays platform-specific. Lazy for the same reason as [STRINGS].
- */
-private val LABELS: AppLabels by lazy {
-    appLabels(
-        strings = STRINGS,
+private val STRINGS: Strings get() = desktopStrings.value
+private val LABELS: AppLabels get() = desktopLabels.value ?: error("Desktop labels are not loaded")
+
+private fun refreshDesktopLabels(settings: Settings) {
+    settings.applyLanguage()
+    val strings = Strings.current()
+    desktopStrings.value = strings
+    desktopLabels.value = appLabels(
+        strings = strings,
         currentStyle = MapStyle.Auto,
         formatNumber = ::defaultFormatNumber,
         formatBytes = ::formatBytes,
@@ -3503,9 +3514,6 @@ private val MY_COMMENTS_LABELS get() = LABELS.myComments
 private val SAVED_PLACES_LABELS get() = LABELS.savedPlaces
 private val SAVED_AREAS_LABELS get() = LABELS.savedAreas
 private val ADD_LOCATION_LABELS get() = LABELS.addLocation
-private val MAP_CONTEXT_MENU_LABELS get() = MapContextMenuLabels(
-    copyCoordinates = STRINGS["copy_coordinates"],
-)
 private val PLACE_SHEET_STRINGS get() = LABELS.placeStrings
 private val DESKTOP_AREA_STRINGS get() = LABELS.area
 private val EVENT_SCREEN_LABELS get() = LABELS.eventScreen

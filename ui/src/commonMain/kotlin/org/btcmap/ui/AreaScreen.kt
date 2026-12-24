@@ -166,6 +166,7 @@ data class AreaStrings(
     val offlineDialogTooLarge: (size: String) -> String,
     val offlineDialogEstimateNote: String,
     val formatBytes: (Long) -> String,
+    val activityText: ActivityTextLabels = defaultActivityTextLabels(),
 )
 
 /** The region and labels the offline download dialog needs. */
@@ -674,7 +675,7 @@ private fun AreaActivityCard(
                             .padding(start = 16.dp),
                     ) {
                         Text(
-                            text = item.activityText(),
+                            text = item.activityText(labels = strings.activityText),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )

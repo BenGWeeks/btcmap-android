@@ -63,6 +63,7 @@ fun areaStrings(
     offlineDialogTooLarge = { size -> strings.format("offline_map_too_large", size) },
     offlineDialogEstimateNote = strings["offline_map_estimate_note"],
     formatBytes = formatBytes,
+    activityText = activityTextLabels(strings),
 )
 
 /** The shared strings for the area issues screen. */
@@ -154,6 +155,54 @@ fun placeSheetStrings(
     ),
     activityTime = { date -> relativeTime(strings, date, formatDate) },
     boostLabel = { days -> strings.plural("activity_boosted_for_days", days.toInt()) },
+    activityText = activityTextLabels(strings),
+)
+
+/** Builds the activity-sentence labels from the shared string catalog. */
+fun activityTextLabels(strings: Strings): ActivityTextLabels = ActivityTextLabels(
+    someone = strings["activity_text_someone"],
+    unknownPlace = strings["activity_text_unknown_place"],
+    forPlace = { place -> strings.format("activity_text_for_place", place) },
+    added = { user, place -> strings.format("activity_text_added", user, place) },
+    verified = { user, place -> strings.format("activity_text_verified", user, place) },
+    moved = { user, place -> strings.format("activity_text_moved", user, place) },
+    updatedTags = { user, count -> strings.format("activity_text_updated_tags", user, count) },
+    userAddedTag = { user, key, value ->
+        strings.format("activity_text_user_added_tag", user, key, value)
+    },
+    userRemovedTag = { user, key, oldValue ->
+        strings.format("activity_text_user_removed_tag", user, key, oldValue)
+    },
+    userChangedTag = { user, key, oldValue, newValue ->
+        strings.format("activity_text_user_changed_tag", user, key, oldValue, newValue)
+    },
+    userDeletedPlace = { user -> strings.format("activity_text_user_deleted_place", user) },
+    userRestoredPlace = { user -> strings.format("activity_text_user_restored_place", user) },
+    userMovedPlace = { user, oldValue, newValue ->
+        strings.format("activity_text_user_moved_place", user, oldValue, newValue)
+    },
+    userDescription = { user, description ->
+        strings.format("activity_text_user_description", user, description)
+    },
+    tagAdded = { key, value -> strings.format("activity_text_tag_added", key, value) },
+    tagRemoved = { key, oldValue -> strings.format("activity_text_tag_removed", key, oldValue) },
+    tagChanged = { key, oldValue, newValue ->
+        strings.format("activity_text_tag_changed", key, oldValue, newValue)
+    },
+    deletedPlace = strings["activity_text_deleted_place"],
+    restoredPlace = strings["activity_text_restored_place"],
+    movedPlace = { oldValue, newValue ->
+        strings.format("activity_text_moved_place", oldValue, newValue)
+    },
+    verbAdded = strings["activity_text_verb_added"],
+    verbRemoved = strings["activity_text_verb_removed"],
+    verbUpdated = strings["activity_text_verb_updated"],
+    twoSameVerb = { user, verb, firstKey, secondKey ->
+        strings.format("activity_text_two_same_verb", user, verb, firstKey, secondKey)
+    },
+    twoDifferentVerbs = { user, firstVerb, firstKey, secondVerb, secondKey ->
+        strings.format("activity_text_two_different_verbs", user, firstVerb, firstKey, secondVerb, secondKey)
+    },
 )
 
 /**
@@ -207,4 +256,73 @@ internal fun relativeTime(strings: Strings, dateString: String, formatDate: (Str
         days < 7 -> strings.plural("activity_days_ago", days.toInt())
         else -> formatDate(dateString)
     }
+}
+
+/** Builds the infrastructure dashboard labels from the shared string catalog. */
+fun infraDashboardStrings(strings: Strings): InfraDashboardStrings = InfraDashboardStrings(
+    retry = strings["retry"],
+    website = strings["infra_website"],
+    webApp = strings["infra_web_app"],
+    desktop = strings["infra_desktop"],
+    android = strings["infra_android"],
+    ios = strings["infra_ios"],
+    otherApps = strings["infra_other_apps"],
+    uniqueIps24h = strings["infra_unique_ips_24h"],
+    otherHumans = strings["infra_other_humans"],
+    bots = strings["infra_bots"],
+    scripts = strings["infra_scripts"],
+    places = strings["infra_places"],
+    addedWindow = strings["infra_added_window"],
+    updatedWindow = strings["infra_updated_window"],
+    deletedWindow = strings["infra_deleted_window"],
+    events = strings["events"],
+    createdWindow = strings["infra_created_window"],
+    pendingApproval = strings["infra_pending_approval"],
+    imports = strings["infra_imports"],
+    origins = strings["infra_origins"],
+    none = strings["infra_none"],
+    totalWindow = strings["infra_total_window"],
+    pendingWindow = strings["infra_pending_window"],
+    revokedWindow = strings["infra_revoked_window"],
+    requestLogs = strings["infra_request_logs"],
+    logFileSize = strings["infra_log_file_size"],
+    requestsWindow = strings["infra_requests_window"],
+    apiCalls24h = strings["infra_api_calls_24h"],
+    rpcTop10 = strings["infra_rpc_top_10"],
+    restTop10 = strings["infra_rest_top_10"],
+    topUsers24h = strings["infra_top_users_24h"],
+    users = strings["infra_users"],
+    lightningNode = strings["infra_lightning_node"],
+    status = strings["infra_status"],
+    unavailable = strings["infra_unavailable"],
+    onchainTotal = strings["infra_onchain_total"],
+    confirmed = strings["infra_confirmed"],
+    unconfirmed = strings["infra_unconfirmed"],
+    inboundLiquidity = strings["infra_inbound_liquidity"],
+    pendingInbound = strings["infra_pending_inbound"],
+    outboundLiquidity = strings["infra_outbound_liquidity"],
+    pendingOutbound = strings["infra_pending_outbound"],
+    totalBalance = strings["infra_total_balance"],
+    overpassSync = strings["infra_overpass_sync"],
+    runs = strings["infra_runs"],
+    successRate = strings["infra_success_rate"],
+    osmReplication = strings["infra_osm_replication"],
+    tip = strings["infra_tip"],
+    feed = strings["infra_feed"],
+    sequence = strings["infra_sequence"],
+    stateTime = strings["infra_state_time"],
+    updated = strings["infra_updated"],
+    wallets = strings["infra_wallets"],
+    cached = strings["infra_cached"],
+    failed = { reason -> strings.format("infra_failed", reason) },
+    unknown = strings["infra_unknown"],
+    loadFailed = strings["failed_to_load"],
+)
+
+/** A translated display name for a stored area type, or its capitalized id. */
+fun localizedAreaTypeName(type: String, strings: Strings = Strings.current()): String = when (type) {
+    "community" -> strings["area_type_community"]
+    "country" -> strings["area_type_country"]
+    "city" -> strings["area_type_city"]
+    else -> type.replaceFirstChar { it.uppercase() }
 }

@@ -15,6 +15,44 @@ internal enum class ActivityTextContext {
     Area,
 }
 
+/** The translated pieces used to build an OpenStreetMap edit sentence. */
+data class ActivityTextLabels(
+    val someone: String,
+    val unknownPlace: String,
+    val forPlace: (place: String) -> String,
+    val added: (user: String, place: String) -> String,
+    val verified: (user: String, place: String) -> String,
+    val moved: (user: String, place: String) -> String,
+    val updatedTags: (user: String, count: Long) -> String,
+    val userAddedTag: (user: String, key: String, value: String) -> String,
+    val userRemovedTag: (user: String, key: String, oldValue: String) -> String,
+    val userChangedTag: (user: String, key: String, oldValue: String, newValue: String) -> String,
+    val userDeletedPlace: (user: String) -> String,
+    val userRestoredPlace: (user: String) -> String,
+    val userMovedPlace: (user: String, oldValue: String, newValue: String) -> String,
+    val userDescription: (user: String, description: String) -> String,
+    val tagAdded: (key: String, value: String) -> String,
+    val tagRemoved: (key: String, oldValue: String) -> String,
+    val tagChanged: (key: String, oldValue: String, newValue: String) -> String,
+    val deletedPlace: String,
+    val restoredPlace: String,
+    val movedPlace: (oldValue: String, newValue: String) -> String,
+    val verbAdded: String,
+    val verbRemoved: String,
+    val verbUpdated: String,
+    val twoSameVerb: (user: String, verb: String, firstKey: String, secondKey: String) -> String,
+    val twoDifferentVerbs: (
+        user: String,
+        firstVerb: String,
+        firstKey: String,
+        secondVerb: String,
+        secondKey: String,
+    ) -> String,
+)
+
+/** The catalog-backed activity labels for the current locale. */
+fun defaultActivityTextLabels(): ActivityTextLabels = activityTextLabels(org.btcmap.i18n.Strings.current())
+
 /**
  * Generates the human-readable text for one OpenStreetMap edit from its
  * structured fields and exact changes instead of the server-provided summary.
@@ -28,41 +66,48 @@ internal fun activityText(
     osmId: Long?,
     changes: List<AreaActivityChange>,
     isFirstOsmEvent: Boolean = false,
+    labels: ActivityTextLabels = defaultActivityTextLabels(),
 ): String {
-    val user = osmUserName?.takeIf { it.isNotBlank() } ?: "Someone"
+    val user = osmUserName?.takeIf { it.isNotBlank() } ?: labels.someone
     val place = placeName?.takeIf { it.isNotBlank() }
-        ?: listOfNotNull(osmType, osmId?.toString()).joinToString(" ").ifBlank { "place" }
-    val placeSuffix = if (context == ActivityTextContext.Area) " for $place" else ""
+        ?: listOfNotNull(osmType, osmId?.toString()).joinToString(" ").ifBlank { labels.unknownPlace }
+    val placeSuffix = if (context == ActivityTextContext.Area) labels.forPlace(place) else ""
 
     if (isFirstOsmEvent && changes.none { it.type == AreaActivityChange.TYPE_DELETED }) {
-        return "$user added $place"
+        return labels.added(user, place)
     }
     if (changes.isNotEmpty() && changes.all { it.isVerification }) {
-        return "$user verified $place"
+        return labels.verified(user, place)
     }
     if (changes.size == 1 && changes[0].type == AreaActivityChange.TYPE_MOVED) {
-        return "$user moved $place"
+        return labels.moved(user, place)
     }
     if (changes.any { it.key == null }) {
-        return changes.joinToString("; ") { it.text() }
+        return changes.joinToString("; ") { it.text(labels) }
     }
 
     return when (changes.size) {
         0 -> ""
-        1 -> "$user ${changes[0].text().lowerFirst()}$placeSuffix"
+        1 -> changeSentence(changes[0], user, labels) + placeSuffix
         2 -> {
             val first = changes[0]
             val second = changes[1]
-            val firstVerb = first.verb()
-            val secondVerb = second.verb()
+            val firstVerb = first.verb(labels)
+            val secondVerb = second.verb(labels)
             if (firstVerb == secondVerb) {
-                "$user $firstVerb ${first.key} and ${second.key}$placeSuffix"
+                labels.twoSameVerb(user, firstVerb, first.key.orEmpty(), second.key.orEmpty()) + placeSuffix
             } else {
-                "$user $firstVerb ${first.key} and $secondVerb ${second.key}$placeSuffix"
+                labels.twoDifferentVerbs(
+                    user,
+                    firstVerb,
+                    first.key.orEmpty(),
+                    secondVerb,
+                    second.key.orEmpty(),
+                ) + placeSuffix
             }
         }
 
-        else -> "$user updated ${changes.size} tags$placeSuffix"
+        else -> labels.updatedTags(user, changes.size.toLong()) + placeSuffix
     }
 }
 
@@ -87,6 +132,7 @@ internal fun PlaceHistoryItem.activityTabText(
         osmId = osmId,
         changes = changes,
         isFirstOsmEvent = isFirstOsmEvent,
+        labels = strings.activityText,
     )
 
     else -> summary.orEmpty()
@@ -95,6 +141,7 @@ internal fun PlaceHistoryItem.activityTabText(
 /** The text an area activity row shows for [this] OpenStreetMap edit. */
 internal fun AreaActivityItem.activityText(
     context: ActivityTextContext = ActivityTextContext.Area,
+    labels: ActivityTextLabels = defaultActivityTextLabels(),
 ): String = activityText(
     context = context,
     osmUserName = osmUserName,
@@ -103,6 +150,7 @@ internal fun AreaActivityItem.activityText(
     osmId = osmId,
     changes = changes,
     isFirstOsmEvent = version == 1L,
+    labels = labels,
 )
 
 private val AreaActivityChange.isVerification: Boolean
@@ -111,41 +159,83 @@ private val AreaActivityChange.isVerification: Boolean
         AreaActivityChange.TYPE_TAG_CHANGED,
     ) && key in VERIFICATION_KEYS
 
-private fun AreaActivityChange.verb(): String = when (type) {
-    AreaActivityChange.TYPE_TAG_ADDED -> "added"
-    AreaActivityChange.TYPE_TAG_REMOVED -> "deleted"
-    else -> "updated"
+private fun AreaActivityChange.verb(labels: ActivityTextLabels): String = when (type) {
+    AreaActivityChange.TYPE_TAG_ADDED -> labels.verbAdded
+    AreaActivityChange.TYPE_TAG_REMOVED -> labels.verbRemoved
+    else -> labels.verbUpdated
 }
 
-private fun AreaActivityChange.text(): String = when (type) {
-    AreaActivityChange.TYPE_TAG_ADDED -> if (key != null && newValue != null) {
-        "Added $key = $newValue"
-    } else {
-        description
-    }
+private fun AreaActivityChange.text(labels: ActivityTextLabels): String {
+    val key = this.key
+    val oldValue = this.oldValue
+    val newValue = this.newValue
+    return when (type) {
+        AreaActivityChange.TYPE_TAG_ADDED -> if (key != null && newValue != null) {
+            labels.tagAdded(key, newValue)
+        } else {
+            description
+        }
 
-    AreaActivityChange.TYPE_TAG_REMOVED -> if (key != null && oldValue != null) {
-        "Removed $key (was $oldValue)"
-    } else {
-        description
-    }
+        AreaActivityChange.TYPE_TAG_REMOVED -> if (key != null && oldValue != null) {
+            labels.tagRemoved(key, oldValue)
+        } else {
+            description
+        }
 
-    AreaActivityChange.TYPE_TAG_CHANGED -> if (key != null && oldValue != null && newValue != null) {
-        "Changed $key from $oldValue to $newValue"
-    } else {
-        description
-    }
+        AreaActivityChange.TYPE_TAG_CHANGED -> if (key != null && oldValue != null && newValue != null) {
+            labels.tagChanged(key, oldValue, newValue)
+        } else {
+            description
+        }
 
-    AreaActivityChange.TYPE_DELETED -> "Deleted place from OpenStreetMap"
-    AreaActivityChange.TYPE_RESTORED -> "Restored place to OpenStreetMap"
-    AreaActivityChange.TYPE_MOVED -> if (oldValue != null && newValue != null) {
-        "Moved place from $oldValue to $newValue"
-    } else {
-        description
-    }
+        AreaActivityChange.TYPE_DELETED -> labels.deletedPlace
+        AreaActivityChange.TYPE_RESTORED -> labels.restoredPlace
+        AreaActivityChange.TYPE_MOVED -> if (oldValue != null && newValue != null) {
+            labels.movedPlace(oldValue, newValue)
+        } else {
+            description
+        }
 
-    else -> description
+        else -> description
+    }
 }
 
-private fun String.lowerFirst(): String =
-    replaceFirstChar { it.lowercase() }
+private fun changeSentence(
+    change: AreaActivityChange,
+    user: String,
+    labels: ActivityTextLabels,
+): String {
+    val key = change.key
+    val oldValue = change.oldValue
+    val newValue = change.newValue
+    return when (change.type) {
+        AreaActivityChange.TYPE_TAG_ADDED -> if (key != null && newValue != null) {
+            labels.userAddedTag(user, key, newValue)
+        } else {
+            labels.userDescription(user, change.description)
+        }
+
+        AreaActivityChange.TYPE_TAG_REMOVED -> if (key != null && oldValue != null) {
+            labels.userRemovedTag(user, key, oldValue)
+        } else {
+            labels.userDescription(user, change.description)
+        }
+
+        AreaActivityChange.TYPE_TAG_CHANGED ->
+            if (key != null && oldValue != null && newValue != null) {
+                labels.userChangedTag(user, key, oldValue, newValue)
+            } else {
+                labels.userDescription(user, change.description)
+            }
+
+        AreaActivityChange.TYPE_DELETED -> labels.userDeletedPlace(user)
+        AreaActivityChange.TYPE_RESTORED -> labels.userRestoredPlace(user)
+        AreaActivityChange.TYPE_MOVED -> if (oldValue != null && newValue != null) {
+            labels.userMovedPlace(user, oldValue, newValue)
+        } else {
+            labels.userDescription(user, change.description)
+        }
+
+        else -> labels.userDescription(user, change.description)
+    }
+}
