@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Move the map's add action out of the search bar into its own FAB just above the location button, expanding the place, event and note actions in an animated Material 3-style FAB menu
+
+- Give the map's search bar, results panel and overlay controls a matching shadow and outline so they stand out from both light and dark map tiles, show OpenStreetMap search results with icons for the kind of feature they are, and hide OpenStreetMap results already shown in the BTC Map group
+
+- Tint the icons of the map's enabled marker toggles with the configurable button accent colour
+
 - Serve the web database worker and SQLite wasm runtime under a content-addressed directory generated at build time, so a cached old `sqlite3.wasm` can no longer be paired with a newer SQLite JS module after a deploy and fail with "Expecting WasmDisposalNotifier to have been exported"
 
 - Show an event's creator ("Created by") on its details screen and sheet and on the event review queue card, resolving the API's `submitted_by` attribution when present, with the submitter's avatar and letter initials as the fallback when no picture is set or it fails to load and preferring the account's public display name over the cached username

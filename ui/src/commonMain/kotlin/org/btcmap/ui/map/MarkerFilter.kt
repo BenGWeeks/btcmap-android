@@ -53,8 +53,8 @@ const val MARKER_FILTER_NOTES_TAG = "marker-filter-notes"
  * The map's marker-kind toggles: one button per kind, each showing whether that
  * kind is drawn and flipping it on tap. Any combination can be visible; every
  * kind starts on except exchanges (ATMs), which start hidden. A visible kind
- * carries a ring in the same colour as its icon; a hidden one fades to 60% and
- * has no ring.
+ * tints its icon with the button accent and keeps a button-icon ring; a hidden
+ * one fades to 60% and has no ring.
  *
  * Ported from the Views button group the map swap dropped, whose buttons shared
  * the app's button background and marked the selected one with a border.
@@ -121,12 +121,12 @@ private fun MarkerFilterButton(
         checked = visible,
         onCheckedChange = { onToggle(kind) },
         colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-            // The active kind keeps the full button colour; an inactive one
+            // The active kind is tinted with the button accent; an inactive one
             // fades to 60% and is not ringed.
             containerColor = palette.buttonBackground,
             contentColor = palette.buttonIcon.copy(alpha = 0.6f),
             checkedContainerColor = palette.buttonBackground,
-            checkedContentColor = palette.buttonIcon,
+            checkedContentColor = palette.buttonAccent,
         ),
         shape = CircleShape,
         modifier = Modifier
@@ -147,7 +147,8 @@ private fun MarkerFilterButton(
                 } else {
                     Modifier
                 },
-            ),
+            )
+            .mapCircleControlChrome(FILTER_BUTTON_INSET),
     ) {
         MaterialSymbol(glyph = glyph, contentDescription = null)
     }

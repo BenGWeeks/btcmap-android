@@ -75,8 +75,8 @@ import org.btcmap.search.SearchAdapterItem
 import org.btcmap.map.toMarkerGeoJson
 import org.btcmap.place.isMerchant
 import org.btcmap.ui.map.AREA_CHIP_SIZE
+import org.btcmap.ui.map.AddLocationAction
 import org.btcmap.ui.map.AddLocationLabels
-import org.btcmap.ui.map.addLocationItems
 import org.btcmap.ui.map.formatCoordinates
 import org.btcmap.ui.map.MapContextMenu
 import org.btcmap.ui.map.MapContextMenuItem
@@ -88,12 +88,14 @@ import org.btcmap.ui.map.DEFAULT_VISIBLE_MARKER_KINDS
 import org.btcmap.ui.map.FILTER_BUTTON_INSET
 import org.btcmap.ui.map.MAP_BADGE_OFFSET
 import org.btcmap.ui.map.MAP_CONTROLS_GAP
+import org.btcmap.ui.map.MAP_OVERLAY_SHADOW
 import org.btcmap.ui.map.MapCameraState
 import org.btcmap.ui.map.MapObjectLayers
 import org.btcmap.ui.map.MarkerBitmapFactory
 import org.btcmap.ui.map.MarkerClickHandler
 import org.btcmap.ui.map.MarkerFilterButtons
 import org.btcmap.ui.map.MarkerKind
+import org.btcmap.ui.map.mapCircleControlChrome
 import org.btcmap.ui.map.mapSearchBarMargin
 import org.btcmap.ui.map.MarkerPalette
 import org.btcmap.ui.map.noteMarkerImageName
@@ -210,7 +212,8 @@ fun MapScreen(
     searchActions: SearchActions? = null,
     /**
      * Creates a place at the map centre, if the host can. The map supplies the
-     * coordinates because only it knows where the user is looking.
+     * coordinates because only it knows where the user is looking. Offered by
+     * the add FAB and the right-click context menu.
      */
     onAddPlace: ((Double, Double) -> Unit)? = null,
     /**
@@ -276,9 +279,8 @@ fun MapScreen(
     onCopyCoordinates: ((String) -> Unit)? = null,
     /**
      * Whether a secondary (right) click on the map opens its context menu: the
-     * add-location choices the search field's action offers, plus the host's
-     * copy-coordinates action when it supplies one, all acting at the clicked
-     * point. False by default, because Android has no secondary click; only the
+     * add-location choices the add FAB offers, plus the host's copy-coordinates
+     * action when it supplies one, all acting at the clicked point. False by default, because Android has no secondary click; only the
      * desktop host enables it. With exactly one action offered the click acts
      * directly; with none it does nothing.
      */
@@ -726,8 +728,8 @@ fun MapScreen(
             // A right-click is the library's secondary click, which it routes
             // to the long-press callback; a touch long press arrives here too,
             // so the button is checked. It opens the map's context menu at the
-            // clicked point, with the add-location kinds the search field's
-            // action offers and the copy-coordinates action. With one action
+            // clicked point, with the add-location kinds the add FAB offers and
+            // the copy-coordinates action. With one action
             // it acts directly; with none it leaves the click alone.
             if (contextMenuOnSecondaryClick) {
                 onLongClick { event ->
@@ -822,39 +824,6 @@ fun MapScreen(
         selectedPlace = place
         onPlaceSelected(place)
         state.animateCamera(sheetCameraUpdate(place.lat, place.lon, state.cameraPosition.zoom))
-    }
-
-    // The host supplies what it can do, but only the map knows where it is
-    // looking, so the add-location actions are handed the map centre.
-    val mapSearchActions = if (
-        searchActions == null && onAddPlace == null && onAddEvent == null && onAddNote == null
-    ) {
-        null
-    } else {
-        SearchActions(
-            onAddPlace = onAddPlace?.let { createPlace ->
-                {
-                    state.cameraPosition.center.let { centre ->
-                        createPlace(centre.latitude, centre.longitude)
-                    }
-                }
-            },
-            onAddEvent = onAddEvent?.let { createEvent ->
-                {
-                    state.cameraPosition.center.let { centre ->
-                        createEvent(centre.latitude, centre.longitude)
-                    }
-                }
-            },
-            onAddNote = onAddNote?.let { createNote ->
-                {
-                    state.cameraPosition.center.let { centre ->
-                        createNote(centre.latitude, centre.longitude)
-                    }
-                }
-            },
-            onSettings = searchActions?.onSettings,
-        )
     }
 
     var searchQuery by remember { mutableStateOf("") }
@@ -1162,6 +1131,8 @@ fun MapScreen(
                         size = AREA_CHIP_SIZE,
                         style = CompassButtonStyle(
                             containerColor = areaChipPalette.buttonBackground,
+                            shadowElevation = MAP_OVERLAY_SHADOW,
+                            hoveredShadowElevation = MAP_OVERLAY_SHADOW,
                         ),
                         // The compass points north, so only the bearing defines
                         // home: a tap straightens the map without flattening a
@@ -1183,7 +1154,9 @@ fun MapScreen(
                     FilledTonalIconButton(
                         onClick = openInfra,
                         colors = controlColors,
-                        modifier = Modifier.size(AREA_CHIP_SIZE),
+                        modifier = Modifier
+                            .size(AREA_CHIP_SIZE)
+                            .mapCircleControlChrome(),
                     ) {
                         MaterialSymbol(glyph = "host", contentDescription = infraContentDescription)
                     }
@@ -1218,12 +1191,41 @@ fun MapScreen(
                         FilledTonalIconButton(
                             onClick = openReview,
                             colors = controlColors,
-                            modifier = Modifier.size(AREA_CHIP_SIZE),
+                            modifier = Modifier
+                                .size(AREA_CHIP_SIZE)
+                                .mapCircleControlChrome(),
                         ) {
                             MaterialSymbol(glyph = "event_upcoming", contentDescription = eventReviewContentDescription)
                         }
                     }
                 }
+                AddLocationAction(
+                    onAddPlace = currentOnAddPlace?.let { createPlace ->
+                        {
+                            state.cameraPosition.center.let { centre ->
+                                createPlace(centre.latitude, centre.longitude)
+                            }
+                        }
+                    },
+                    onAddEvent = currentOnAddEvent?.let { createEvent ->
+                        {
+                            state.cameraPosition.center.let { centre ->
+                                createEvent(centre.latitude, centre.longitude)
+                            }
+                        }
+                    },
+                    onAddNote = currentOnAddNote?.let { createNote ->
+                        {
+                            state.cameraPosition.center.let { centre ->
+                                createNote(centre.latitude, centre.longitude)
+                            }
+                        }
+                    },
+                    labels = currentAddLocationLabels,
+                    containerColor = areaChipPalette.buttonBackground,
+                    contentColor = areaChipPalette.buttonIcon,
+                    modifier = Modifier.size(AREA_CHIP_SIZE),
+                )
                 FilledTonalIconButton(
                     onClick = {
                         locationError = null
@@ -1257,7 +1259,9 @@ fun MapScreen(
                         }
                     },
                     colors = controlColors,
-                    modifier = Modifier.size(AREA_CHIP_SIZE),
+                    modifier = Modifier
+                        .size(AREA_CHIP_SIZE)
+                        .mapCircleControlChrome(),
                 ) {
                     MaterialSymbol(glyph = "my_location", contentDescription = null)
                 }
@@ -1323,7 +1327,9 @@ fun MapScreen(
                         colors = controlColors,
                         // The sync indicator is dimmed, as the Views button was,
                         // so it reads as a status rather than a control.
-                        modifier = Modifier.alpha(0.3f),
+                        modifier = Modifier
+                            .alpha(0.3f)
+                            .mapCircleControlChrome(FILTER_BUTTON_INSET),
                     ) {
                         MaterialSymbol(
                             glyph = "sync",
@@ -1336,6 +1342,7 @@ fun MapScreen(
                     FilledTonalIconButton(
                         onClick = onUpdateClick,
                         colors = controlColors,
+                        modifier = Modifier.mapCircleControlChrome(FILTER_BUTTON_INSET),
                     ) {
                         MaterialSymbol(
                             glyph = "warning",
@@ -1358,8 +1365,7 @@ fun MapScreen(
                 active = searchResults.active,
                 boostedMarkerColor = palette.boostedMarkerBackground,
                 onResultClick = onSearchResultClick,
-                actions = mapSearchActions,
-                addLocationLabels = addLocationLabels,
+                actions = searchActions,
                 placeholder = searchPlaceholder,
                 emptyMessage = searchEmptyMessage,
                 nominatimResults = searchResults.nominatim,
