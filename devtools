@@ -13,7 +13,6 @@ Usage:
   ./devtools app bundle-data       Download latest places, areas, comments and events snapshots
   ./devtools app bundle-map-styles Bundle MapLibre styles, sprites and glyphs (--force re-downloads)
   ./devtools app bundle-icons      Extract the icon-name list from the bundled font
-  ./devtools website deploy        Build the Hugo site and rsync it to android.btcmap.org
 EOF
 }
 
@@ -62,15 +61,6 @@ automatically when source files change.
 
 Remaining arguments go to Gradle. Running while the app is already running stops
 the running copy first, so there is only ever one.
-EOF
-}
-
-print_usage_website() {
-  cat <<EOF
-Usage: ./devtools website <command>
-
-Commands:
-  deploy    Build the Hugo site and rsync it to btcmap-api:/srv/http/android.btcmap.org
 EOF
 }
 
@@ -307,38 +297,6 @@ assert_apk_signed() {
 }
 
 # END signing section
-
-# START website section
-
-cmd_website_deploy() {
-  if ! command -v hugo >/dev/null 2>&1; then
-    err "hugo is not installed; install Hugo to build the site."
-    return 1
-  fi
-
-  local dest="btcmap-api:/srv/http/android.btcmap.org/"
-
-  # Hugo does not prune its output, so clear it to avoid shipping stale pages
-  # from earlier builds.
-  echo "Building the Hugo site..."
-  rm -rf website/public
-  (cd website && hugo)
-
-  echo "Deploying to $dest..."
-  rsync -avz --delete --chmod=D755,F644 website/public/ "$dest"
-}
-
-cmd_website() {
-  local target="${1:-help}"
-  shift || true
-  case "$target" in
-    deploy) cmd_website_deploy "$@" ;;
-    help|-h|--help) print_usage_website ;;
-    *) err "Unknown website command: $target"; print_usage_website; return 1 ;;
-  esac
-}
-
-# END website section
 
 # START cdn section
 
@@ -1504,7 +1462,6 @@ main() {
     run) cmd_app_run "$@" ;;
     deploy-beta) cmd_app_deploy_beta "$@" ;;
     app) cmd_app "$@" ;;
-    website) cmd_website "$@" ;;
     help|-h|--help) print_usage ;;
     *) err "Unknown command: $cmd"; print_usage; return 1 ;;
   esac
