@@ -36,7 +36,7 @@ private val appVersionCode = Regex("""versionCode\s*=\s*(\d+)""")
 
 version = appVersionName
 
-// The desktop updater's view of the running build. `devtools deploy --linux`
+// The desktop updater's view of the running build. `devtools deploy-beta --linux`
 // passes btcmapBuildTime and btcmapChannel=beta so a rebuilt beta can tell
 // itself apart from the one it replaces; local runs and prepare-release leave
 // the defaults, which disable update checks. Kept as a resource so it lands in

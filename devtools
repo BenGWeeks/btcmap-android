@@ -9,9 +9,8 @@ devtools — manage the BTC Map Android dev environment.
 Usage:
   ./devtools run                   Run the app (desktop by default; --android for
                                    Waydroid, which boots it first if needed)
-  ./devtools deploy                Build and deploy beta packages for the named platforms
+  ./devtools deploy-beta           Build and deploy the named platforms
   ./devtools app prepare-release   Build the release binaries for every supported platform
-  ./devtools app deploy-web        Build the wasm app and deploy it to app.btcmap.org
   ./devtools app bundle-data       Download latest places, areas, comments and events snapshots
   ./devtools app bundle-map-styles Bundle MapLibre styles, sprites and glyphs (--force re-downloads)
   ./devtools app bundle-icons      Extract the icon-name list from the bundled font
@@ -32,10 +31,6 @@ Run the app with: ./devtools run
 Commands:
   prepare-release    Build the release binaries for every supported platform
                      and stage them in the repository's release/ directory
-  deploy-web         Build the wasm web app and rsync it to app.btcmap.org,
-                     purge its pull zone cache, and install the event page
-                     renderer and Caddy config that fill in their OpenGraph
-                     tags
   bundle-data        Download latest places, areas, comments and events
                      snapshots (always refreshes)
   bundle-map-styles  Bundle MapLibre styles, sprites and glyphs (--force
@@ -46,16 +41,16 @@ Commands:
 EOF
 }
 
-print_usage_deploy() {
+print_usage_deploy_beta() {
   cat <<EOF
-Usage: ./devtools deploy <platform>...
+Usage: ./devtools deploy-beta <platform>...
 
-Build and deploy beta packages for the named platforms. At least one platform
-is required:
-  --android          The APKs and update manifest
-  --linux            The AppImage
-  --windows          The Conveyor package
-  --macos            The Conveyor package
+Build and deploy for the named platforms. At least one platform is required:
+  --android          The beta APKs and update manifest
+  --linux            The beta AppImage
+  --windows          The beta Conveyor package
+  --macos            The beta Conveyor package
+  --web              The wasm web app (app.btcmap.org)
 EOF
 }
 
@@ -1108,9 +1103,7 @@ cmd_app_bundle_web_font() {
 # files are immutable, but the entry point, loader, worker, SQLite wasm and the
 # offline snapshots keep stable names, so the pull zone is purged after the
 # upload.
-cmd_app_deploy_web() {
-  load_team_secrets bunny-api-key || return 1
-  assert_bunny_api_key
+cmd_deploy_web() {
   if [ -z "$(pull_zone_id_for_hostname "app.btcmap.org")" ]; then
     err "the app.btcmap.org pull zone is not visible to the Bunny API key"
     return 1
@@ -1120,7 +1113,7 @@ cmd_app_deploy_web() {
   python3 bundle_db.py
 
   echo "Building the web app..."
-  ./gradlew :webApp:wasmJsBrowserDistribution "$@"
+  ./gradlew :webApp:wasmJsBrowserDistribution
 
   local dist="webApp/build/dist/wasmJs/productionExecutable"
   if [ ! -f "$dist/index.html" ]; then
@@ -1454,21 +1447,23 @@ cmd_app_run() {
   esac
 }
 
-# The platforms `deploy` can publish, each selectable on its own: the
-# Android APKs and update manifest (--android), the Linux AppImage (--linux) and
+# The platforms `deploy-beta` can publish, each selectable on its own: the
+# Android APKs and update manifest (--android), the Linux AppImage (--linux),
 # the packages Conveyor builds for Windows (--windows) and Apple Silicon macOS
-# (--macos). At least one has to be named; naming several narrows neither the
-# build nor the upload, it just does each.
+# (--macos), and the wasm web app (--web). At least one has to be named; naming
+# several narrows neither the build nor the upload, it just does each.
 deploy_android=""
 deploy_linux=""
 deploy_windows=""
 deploy_macos=""
+deploy_web=""
 
-parse_deploy_platforms() {
+parse_deploy_beta_platforms() {
   deploy_android=""
   deploy_linux=""
   deploy_windows=""
   deploy_macos=""
+  deploy_web=""
   local arg
   for arg in "$@"; do
     case "$arg" in
@@ -1476,13 +1471,14 @@ parse_deploy_platforms() {
       --linux) deploy_linux=1 ;;
       --windows) deploy_windows=1 ;;
       --macos) deploy_macos=1 ;;
-      help|-h|--help) print_usage_deploy; return 1 ;;
-      *) err "Unknown deploy parameter: $arg"; print_usage_deploy; return 1 ;;
+      --web) deploy_web=1 ;;
+      help|-h|--help) print_usage_deploy_beta; return 1 ;;
+      *) err "Unknown deploy-beta parameter: $arg"; print_usage_deploy_beta; return 1 ;;
     esac
   done
-  if [ -z "$deploy_android$deploy_linux$deploy_windows$deploy_macos" ]; then
-    err "deploy needs at least one platform: --android, --linux, --windows or --macos."
-    print_usage_deploy
+  if [ -z "$deploy_android$deploy_linux$deploy_windows$deploy_macos$deploy_web" ]; then
+    err "deploy-beta needs at least one platform: --android, --linux, --windows, --macos or --web."
+    print_usage_deploy_beta
     return 1
   fi
 }
@@ -1528,14 +1524,21 @@ PY
   purge_cdn "$builds_cdn_base/metadata.json"
 }
 
-cmd_app_deploy() {
-  parse_deploy_platforms "$@" || return 1
+cmd_app_deploy_beta() {
+  parse_deploy_beta_platforms "$@" || return 1
   local secret_names=(bunny-api-key)
   if [ -n "$deploy_android" ]; then
     secret_names+=(android-keystore-password android-key-password)
   fi
   load_team_secrets "${secret_names[@]}" || return 1
   assert_bunny_api_key
+
+  # The web app has nothing in common with the binary packages, so a web-only
+  # deploy skips the Gradle package build and upload below.
+  if [ -z "$deploy_android$deploy_linux$deploy_windows$deploy_macos" ]; then
+    cmd_deploy_web
+    return
+  fi
 
   # Windows and macOS come from Conveyor, but their download sites are separate:
   # the Windows beta lives under /builds with the other betas, while macOS keeps
@@ -1715,6 +1718,10 @@ JSON
     purge_site_dir "$desktop_cdn_base/beta" "$mac_site/site"
     purge_cdn "$builds_cdn_base/btcmap-beta-mac.zip"
   fi
+
+  if [ -n "$deploy_web" ]; then
+    cmd_deploy_web
+  fi
 }
 
 # Builds the release binaries for every supported platform — the Android APKs,
@@ -1775,7 +1782,6 @@ cmd_app() {
   shift || true
   case "$target" in
     prepare-release) cmd_app_prepare_release "$@" ;;
-    deploy-web) cmd_app_deploy_web "$@" ;;
     bundle-data) cmd_app_bundle_data "$@" ;;
     bundle-map-styles) cmd_app_bundle_map_styles "$@" ;;
     bundle-icons) cmd_app_bundle_icons "$@" ;;
@@ -1792,7 +1798,7 @@ main() {
   shift || true
   case "$cmd" in
     run) cmd_app_run "$@" ;;
-    deploy) cmd_app_deploy "$@" ;;
+    deploy-beta) cmd_app_deploy_beta "$@" ;;
     app) cmd_app "$@" ;;
     website) cmd_website "$@" ;;
     help|-h|--help) print_usage ;;

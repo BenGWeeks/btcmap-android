@@ -34,7 +34,7 @@ for tracking performance over time.
 | Static shell | `webApp/src/wasmJsMain/resources/index.html` (startup screen, Wasm-feature preflight, error UI, touch/pointer shims) |
 | Build | `./gradlew :webApp:wasmJsBrowserDistribution` → `webApp/build/dist/wasmJs/productionExecutable/` |
 | Origin / CDN | Caddy origin (`deploy/app.btcmap.org.caddy`) behind the BunnyCDN pull zone for `app.btcmap.org`; `deploy/app_pages.py` + `btcmap-app-pages.service` render link previews |
-| Deploy | `./devtools app deploy-web` (builds, installs renderer/Caddy config, rsyncs the distribution excluding `*.map`, purges the whole pull zone) |
+| Deploy | `./devtools deploy-beta --web` (builds, installs renderer/Caddy config, rsyncs the distribution excluding `*.map`, purges the whole pull zone) |
 
 ### Notable build guards
 
@@ -121,7 +121,7 @@ the cached object without contacting the origin.
   content-addressed `/<hash>/` directory whose hash covers all of its files, so
   a deploy always changes the whole directory URL and a browser or CDN can never
   mix a cached `sqlite3.wasm` with a newer SQLite JS module.
-- Every deploy replaces non-hashed files in place, so `./devtools app deploy-web`
+- Every deploy replaces non-hashed files in place, so `./devtools deploy-beta --web`
   **purges the whole pull zone** after rsyncing. The first requests after a
   deploy are edge misses; the pull zone is populated again on demand.
 - Link pages `/events?/<id>`, `/merchant/<id>` and `/areas?/<alias>` are
@@ -301,7 +301,7 @@ Additional headers/behavior:
 
 - Caddy responds with `X-Content-Type-Options: nosniff` and negotiates zstd/gzip
   compression (`encode zstd gzip`).
-- `./devtools app deploy-web` refuses to deploy without a Bunny API key and a
+- `./devtools deploy-beta --web` refuses to deploy without a Bunny API key and a
   visible pull zone, because every deploy needs a full pull-zone purge. Per-URL
   purges were not reliable for the custom hostname.
 - Post-deploy freshness: changed wasm/font hashes get new URLs; the shell,
