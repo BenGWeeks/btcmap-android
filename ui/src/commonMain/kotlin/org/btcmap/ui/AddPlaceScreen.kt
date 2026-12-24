@@ -13,18 +13,22 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,14 +51,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.btcmap.map.normalizeLongitude
 import org.btcmap.ui.map.LocationPickerMap
 import org.btcmap.ui.map.MarkerPalette
+import org.btcmap.ui.map.zoomMapBy
+import org.maplibre.compose.map.MapState
 
 /** Test tags so a test can drive the add-place form. */
 const val ADD_PLACE_NAME_TAG = "add-place-name"
 const val ADD_PLACE_CATEGORY_TAG = "add-place-category"
 const val ADD_PLACE_ADDRESS_TAG = "add-place-address"
 const val ADD_PLACE_SUBMIT_TAG = "add-place-submit"
+const val ADD_PLACE_ZOOM_IN_TAG = "add-place-zoom-in"
+const val ADD_PLACE_ZOOM_OUT_TAG = "add-place-zoom-out"
 
 /** The fields a new place is submitted with, positioned at the map centre. */
 data class AddPlaceDraft(
@@ -82,8 +91,14 @@ data class AddPlaceLabels(
     val websitePlaceholder: String,
     val description: String,
     val descriptionPlaceholder: String,
+    /** Explains that volunteers will contact the merchant and what details they need. */
+    val verificationNote: String = org.btcmap.i18n.Strings.current()["add_place_verification_note"],
     /** The helper caption over the positioning map. */
     val dragMap: String,
+    /** The content description of the map's zoom-in control. */
+    val zoomIn: String = org.btcmap.i18n.Strings.current()["zoom_in"],
+    /** The content description of the map's zoom-out control. */
+    val zoomOut: String = org.btcmap.i18n.Strings.current()["zoom_out"],
     val required: String,
     val submit: String,
     val submitted: String,
@@ -128,7 +143,10 @@ fun AddPlaceScreen(
     /** Pre-fills the form when the place is submitted from a basemap POI. */
     initialName: String = "",
     initialCategory: String = "",
-    map: @Composable ((Double, Double) -> Unit) -> Unit = { onCenterChanged ->
+    map: @Composable (
+        onCenterChanged: (Double, Double) -> Unit,
+        onState: (MapState) -> Unit,
+    ) -> Unit = { onCenterChanged, onState ->
         LocationPickerMap(
             lat = lat,
             lon = lon,
@@ -136,10 +154,12 @@ fun AddPlaceScreen(
             styleJson = styleJson,
             palette = palette,
             onCenterChanged = onCenterChanged,
+            onState = onState,
         )
     },
 ) {
-    var center by remember { mutableStateOf(lat to lon) }
+    var center by remember { mutableStateOf(lat to normalizeLongitude(lon)) }
+    var mapState by remember { mutableStateOf<MapState?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var submitted by remember { mutableStateOf(false) }
@@ -183,7 +203,32 @@ fun AddPlaceScreen(
                                 .height(240.dp)
                                 .clip(MaterialTheme.shapes.medium),
                         ) {
-                            map { newLat, newLon -> center = newLat to newLon }
+                            map(
+                                { newLat, newLon -> center = newLat to newLon },
+                                { mapState = it },
+                            )
+                            // The zoom controls sit on a tonal container so they
+                            // stay legible over the map imagery, matching the
+                            // event screen's map controls.
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp),
+                            ) {
+                                FilledTonalIconButton(
+                                    onClick = { mapState?.zoomMapBy(1.0) },
+                                    modifier = Modifier.testTag(ADD_PLACE_ZOOM_IN_TAG),
+                                ) {
+                                    MaterialSymbol(glyph = "add", contentDescription = labels.zoomIn)
+                                }
+                                FilledTonalIconButton(
+                                    onClick = { mapState?.zoomMapBy(-1.0) },
+                                    modifier = Modifier.testTag(ADD_PLACE_ZOOM_OUT_TAG),
+                                ) {
+                                    MaterialSymbol(glyph = "remove", contentDescription = labels.zoomOut)
+                                }
+                            }
                             // The hint floats on the map so it reads as
                             // belonging to it, in the inverse-surface role M3
                             // reserves for content over imagery.
@@ -213,7 +258,7 @@ fun AddPlaceScreen(
                             busy = true
                             val draft = AddPlaceDraft(
                                 lat = center.first,
-                                lon = center.second,
+                                lon = normalizeLongitude(center.second),
                                 name = name,
                                 category = category,
                                 address = address,
@@ -263,15 +308,22 @@ fun AddPlaceForm(
     initialName: String = "",
     initialCategory: String = "",
 ) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
-    var category by rememberSaveable { mutableStateOf(initialCategory) }
-    var address by rememberSaveable { mutableStateOf("") }
-    var website by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
+    val nameState = rememberTextFieldState(initialText = initialName)
+    val name = nameState.text.toString()
+    val categoryState = rememberTextFieldState(initialText = initialCategory)
+    val category = categoryState.text.toString()
+    val addressState = rememberTextFieldState()
+    val address = addressState.text.toString()
+    val websiteState = rememberTextFieldState()
+    val website = websiteState.text.toString()
+    val descriptionState = rememberTextFieldState()
+    val description = descriptionState.text.toString()
     var attempted by rememberSaveable { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    // Muted placeholder colour so hints read as examples, not entered text.
+    val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     val nameRequester = remember { BringIntoViewRequester() }
     val categoryRequester = remember { BringIntoViewRequester() }
     val addressRequester = remember { BringIntoViewRequester() }
@@ -288,10 +340,12 @@ fun AddPlaceForm(
             .padding(16.dp),
     ) {
         OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text(requiredLabel(labels.name)) },
-            placeholder = { Text(labels.namePlaceholder) },
+            state = nameState,
+            // Keep the label floated from the start, like a focused field, so
+            // both the field name and its hint stay visible.
+            labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
+            label = { Text(labels.name) },
+            placeholder = { Text(labels.namePlaceholder, color = hintColor) },
             isError = attempted && name.isBlank(),
             supportingText = if (attempted && name.isBlank()) {
                 { Text(labels.required) }
@@ -299,22 +353,23 @@ fun AddPlaceForm(
                 null
             },
             enabled = !busy,
-            singleLine = true,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Words,
                 imeAction = ImeAction.Next,
             ),
-            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+            onKeyboardAction = KeyboardActionHandler {
+                focusManager.moveFocus(FocusDirection.Down)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .bringIntoViewRequester(nameRequester)
                 .testTag(ADD_PLACE_NAME_TAG),
         )
         OutlinedTextField(
-            value = category,
-            onValueChange = { category = it },
-            label = { Text(requiredLabel(labels.category)) },
-            placeholder = { Text(labels.categoryPlaceholder) },
+            state = categoryState,
+            labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
+            label = { Text(labels.category) },
+            placeholder = { Text(labels.categoryPlaceholder, color = hintColor) },
             isError = attempted && category.isBlank(),
             supportingText = if (attempted && category.isBlank()) {
                 { Text(labels.required) }
@@ -322,9 +377,10 @@ fun AddPlaceForm(
                 null
             },
             enabled = !busy,
-            singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+            onKeyboardAction = KeyboardActionHandler {
+                focusManager.moveFocus(FocusDirection.Down)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp)
@@ -332,10 +388,10 @@ fun AddPlaceForm(
                 .testTag(ADD_PLACE_CATEGORY_TAG),
         )
         OutlinedTextField(
-            value = address,
-            onValueChange = { address = it },
-            label = { Text(requiredLabel(labels.address)) },
-            placeholder = { Text(labels.addressPlaceholder) },
+            state = addressState,
+            labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
+            label = { Text(labels.address) },
+            placeholder = { Text(labels.addressPlaceholder, color = hintColor) },
             isError = attempted && address.isBlank(),
             supportingText = if (attempted && address.isBlank()) {
                 { Text(labels.required) }
@@ -344,7 +400,9 @@ fun AddPlaceForm(
             },
             enabled = !busy,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+            onKeyboardAction = KeyboardActionHandler {
+                focusManager.moveFocus(FocusDirection.Down)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp)
@@ -352,28 +410,37 @@ fun AddPlaceForm(
                 .testTag(ADD_PLACE_ADDRESS_TAG),
         )
         OutlinedTextField(
-            value = website,
-            onValueChange = { website = it },
+            state = websiteState,
+            labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
             label = { Text(labels.website) },
-            placeholder = { Text(labels.websitePlaceholder) },
+            placeholder = { Text(labels.websitePlaceholder, color = hintColor) },
             enabled = !busy,
-            singleLine = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Uri,
                 imeAction = ImeAction.Next,
             ),
-            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+            onKeyboardAction = KeyboardActionHandler {
+                focusManager.moveFocus(FocusDirection.Down)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp),
         )
         OutlinedTextField(
-            value = description,
-            onValueChange = { description = it },
+            state = descriptionState,
+            labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true),
             label = { Text(labels.description) },
-            placeholder = { Text(labels.descriptionPlaceholder) },
+            placeholder = { Text(labels.descriptionPlaceholder, color = hintColor) },
+            supportingText = {
+                Text(
+                    text = labels.verificationNote,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
             enabled = !busy,
-            minLines = 3,
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp),
@@ -446,11 +513,4 @@ private fun AddPlaceSubmitted(
         }
     }
 }
-
-/**
- * Marks a required field's label. The screen's optional fields say so in their
- * own label, so a lone asterisk on the required ones keeps the two conventions
- * symmetric without a new translatable string.
- */
-private fun requiredLabel(label: String): String = "$label *"
 

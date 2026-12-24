@@ -93,6 +93,7 @@ import org.btcmap.ui.map.FILTER_BUTTON_INSET
 import org.btcmap.ui.map.MAP_BADGE_OFFSET
 import org.btcmap.ui.map.MAP_CONTROLS_GAP
 import org.btcmap.ui.map.MAP_OVERLAY_SHADOW
+import org.btcmap.map.normalizeLongitude
 import org.btcmap.ui.map.MapCameraState
 import org.btcmap.ui.map.MapObjectLayers
 import org.btcmap.ui.map.MarkerBitmapFactory
@@ -762,7 +763,7 @@ fun MapScreen(
                             mapContextMenu = MapContextMenuState(
                                 offset = event.screenOffset,
                                 lat = position.latitude,
-                                lon = position.longitude,
+                                lon = normalizeLongitude(position.longitude),
                             )
                             ClickResult.Consume
                         }
@@ -791,7 +792,7 @@ fun MapScreen(
             val camera = state.cameraPosition
             val next = MapCameraState(
                 lat = camera.center.latitude,
-                lon = camera.center.longitude,
+                lon = normalizeLongitude(camera.center.longitude),
                 zoom = camera.zoom,
                 bearing = camera.bearing,
                 tilt = camera.pitch,
@@ -1216,21 +1217,21 @@ fun MapScreen(
                     onAddPlace = currentOnAddPlace?.let { createPlace ->
                         {
                             state.cameraPosition.center.let { centre ->
-                                createPlace(centre.latitude, centre.longitude)
+                                createPlace(centre.latitude, normalizeLongitude(centre.longitude))
                             }
                         }
                     },
                     onAddEvent = currentOnAddEvent?.let { createEvent ->
                         {
                             state.cameraPosition.center.let { centre ->
-                                createEvent(centre.latitude, centre.longitude)
+                                createEvent(centre.latitude, normalizeLongitude(centre.longitude))
                             }
                         }
                     },
                     onAddNote = currentOnAddNote?.let { createNote ->
                         {
                             state.cameraPosition.center.let { centre ->
-                                createNote(centre.latitude, centre.longitude)
+                                createNote(centre.latitude, normalizeLongitude(centre.longitude))
                             }
                         }
                     },

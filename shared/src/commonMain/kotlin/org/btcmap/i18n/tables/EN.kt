@@ -48,6 +48,7 @@ internal val EN: Map<String, String> = mapOf(
         "add_note_title" to "Add a note",
         "add_photo" to "Add photo",
         "add_place_title" to "Add a place",
+        "add_place_verification_note" to "Our volunteers will contact the merchant to verify its location and Bitcoin acceptance. Make sure you provide all the data required to contact the merchant.",
         "address" to "Address or directions",
         "address_placeholder" to "1 HODL Lane, Block 21",
         "allow_install_updates" to "Allow this app to install updates, then tap Update again.",
