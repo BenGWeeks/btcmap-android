@@ -242,6 +242,8 @@ import org.btcmap.ui.GeofenceAreaUi
 import org.btcmap.ui.ManageUserUi
 import org.btcmap.ui.ManageUsersScreen
 import org.btcmap.ui.UserAdminPage
+import org.btcmap.ui.rememberPlaceHistory
+import org.btcmap.ui.resolveActivityParticipants
 import org.btcmap.ui.toManageUserUi
 import org.btcmap.ui.withImageDiskCacheLimit
 import okio.Path.Companion.toPath
@@ -2341,9 +2343,6 @@ private fun DesktopPlaceScreen(
     var place by remember(placeId) { mutableStateOf<Place?>(null) }
     var comments by remember(placeId) { mutableStateOf<List<org.btcmap.comment.CommentsAdapterItem>>(emptyList()) }
     var photos by remember(placeId) { mutableStateOf<List<PlacePhoto>>(emptyList()) }
-    var history by remember(placeId) { mutableStateOf<List<PlaceHistoryItem>?>(null) }
-    var historyUserNames by remember(placeId) { mutableStateOf<Map<Long, String>>(emptyMap()) }
-    var historyFailed by remember(placeId) { mutableStateOf(false) }
     var historyRetryKey by remember(placeId) { mutableIntStateOf(0) }
     var bookmarked by remember(placeId) { mutableStateOf(false) }
     var addingPhoto by remember { mutableStateOf(false) }
@@ -2390,25 +2389,13 @@ private fun DesktopPlaceScreen(
         bookmarked = SavedItems.isPlaceSaved(db, loaded.id)
     }
 
-    LaunchedEffect(placeId, historyRetryKey) {
-        history = null
-        historyUserNames = emptyMap()
-        historyFailed = false
-        try {
-            val loadedHistory = api.getPlaceHistory(placeId.toString(), days = 3650, limit = 1000)
-            history = loadedHistory
-            launch {
-                loadedHistory.mapNotNull { it.userId }.resolveAuthorNames(
-                    loadAuthorName = { id -> api.getPublicUser(id).preferredName },
-                ) { id, name ->
-                    historyUserNames = historyUserNames + (id to name)
-                }
-            }
-        } catch (t: Throwable) {
-            t.rethrowIfCancellation()
-            historyFailed = true
-        }
-    }
+    val history = rememberPlaceHistory(
+        placeId = placeId,
+        loadHistory = { id -> api.getPlaceHistory(id.toString(), days = 3650, limit = 1000) },
+        loadAuthorName = { id -> api.getPublicUser(id).preferredName },
+        loadOsmAvatar = { id -> api.getOsmUserAvatarUrl(id) },
+        retryKey = historyRetryKey,
+    )
 
     LaunchedEffect(placeId) {
         syncManager.events.collect { event ->
@@ -2528,9 +2515,10 @@ private fun DesktopPlaceScreen(
     val tabsPanel: @Composable (Modifier, Boolean) -> Unit = { panelModifier, scrollable ->
         PlaceTabsPanel(
             comments = comments,
-            history = history,
-            historyUserNames = historyUserNames,
-            historyFailed = historyFailed,
+            history = history.history,
+            historyUserNames = history.userNames,
+            historyOsmAvatarUrls = history.osmAvatarUrls,
+            historyFailed = history.failed,
             onRetryHistory = { historyRetryKey++ },
             strings = PLACE_SHEET_STRINGS,
             onOpenUrl = { url -> openUrl(url) },
@@ -2750,6 +2738,7 @@ private fun DesktopAreaScreen(
     var maintainerAvatarUrls by remember(areaId) { mutableStateOf(emptyMap<Long, String>()) }
     var activity by remember(areaId) { mutableStateOf(emptyList<AreaActivityItem>()) }
     var activityUserNames by remember(areaId) { mutableStateOf(emptyMap<Long, String>()) }
+    var activityOsmAvatarUrls by remember(areaId) { mutableStateOf(emptyMap<Long, String>()) }
     var packed by remember(areaId) { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember(areaId) { mutableStateOf(false) }
     var showDeleteConfirm by remember(areaId) { mutableStateOf(false) }
@@ -2776,11 +2765,18 @@ private fun DesktopAreaScreen(
         val loadedActivity = loadSection { AreaSections.activity(api, areaId) } ?: emptyList()
         activity = loadedActivity
         launch {
-            loadedActivity.mapNotNull { it.userId }.resolveAuthorNames(
+            resolveActivityParticipants(
+                userIds = loadedActivity.mapNotNull { it.userId },
+                osmUserIds = loadedActivity.mapNotNull { it.osmUserId },
                 loadAuthorName = { id -> api.getPublicUser(id).preferredName },
-            ) { id, name ->
-                activityUserNames = activityUserNames + (id to name)
-            }
+                loadOsmAvatar = { id -> api.getOsmUserAvatarUrl(id) },
+                onUserName = { id, name ->
+                    activityUserNames = activityUserNames + (id to name)
+                },
+                onOsmAvatarUrl = { id, url ->
+                    activityOsmAvatarUrls = activityOsmAvatarUrls + (id to url)
+                },
+            )
         }
     }
 
@@ -2847,6 +2843,7 @@ private fun DesktopAreaScreen(
                 onOpenActivity = { item -> openUrl(item.osmUrl) },
                 activityUserNames = activityUserNames,
                 userAvatarUrl = { id -> api.commentAuthorAvatarUrl(id) },
+                activityOsmAvatarUrls = activityOsmAvatarUrls,
                 issues = issues,
                 offlineState = packed ?: OfflineAreaState.None,
                 offlineStyleMatches = { downloaded ->

@@ -466,70 +466,14 @@ fun MapScreen(
     // selected copy is re-read whenever the host bumps the reload key.
     val shownPlace = rememberReloadedPlace(selectedPlace, db, reloadKey)
     var selectedComments by remember { mutableStateOf<List<CommentsAdapterItem>>(emptyList()) }
-    var selectedHistory by remember { mutableStateOf<List<PlaceHistoryItem>?>(null) }
-    var selectedHistoryUserNames by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
-    var selectedHistoryOsmAvatarUrls by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
-    var selectedHistoryFailed by remember { mutableStateOf(false) }
     var selectedHistoryRetryKey by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(shownPlace?.id, selectedHistoryRetryKey) {
-        val place = shownPlace
-        if (place == null) {
-            selectedHistory = null
-            selectedHistoryUserNames = emptyMap()
-            selectedHistoryOsmAvatarUrls = emptyMap()
-            selectedHistoryFailed = false
-            return@LaunchedEffect
-        }
-        val loadHistory = loadPlaceHistory
-        if (loadHistory == null) {
-            selectedHistory = emptyList()
-            selectedHistoryUserNames = emptyMap()
-            selectedHistoryOsmAvatarUrls = emptyMap()
-            selectedHistoryFailed = false
-            return@LaunchedEffect
-        }
-        selectedHistory = null
-        selectedHistoryUserNames = emptyMap()
-        selectedHistoryOsmAvatarUrls = emptyMap()
-        selectedHistoryFailed = false
-        try {
-            val loaded = loadHistory(place.id)
-            selectedHistory = loaded
-            val loadAuthor = loadCommentAuthor
-            if (loadAuthor != null) {
-                launch {
-                    loaded.mapNotNull { it.userId }.resolveAuthorNames(loadAuthor) { id, name ->
-                        selectedHistoryUserNames = selectedHistoryUserNames + (id to name)
-                    }
-                }
-            }
-            val loadOsmAvatar = loadOsmUserAvatar
-            if (loadOsmAvatar != null) {
-                launch {
-                    loaded
-                        .filter { it.userId == null }
-                        .mapNotNull { it.osmUserId }
-                        .distinct()
-                        .forEach { id ->
-                            val avatarUrl = try {
-                                loadOsmAvatar(id)
-                            } catch (t: Throwable) {
-                                t.rethrowIfCancellation()
-                                null
-                            }
-                            if (avatarUrl != null) {
-                                selectedHistoryOsmAvatarUrls =
-                                    selectedHistoryOsmAvatarUrls + (id to avatarUrl)
-                            }
-                        }
-                }
-            }
-        } catch (t: Throwable) {
-            t.rethrowIfCancellation()
-            selectedHistoryFailed = true
-        }
-    }
+    val selectedHistory = rememberPlaceHistory(
+        placeId = shownPlace?.id,
+        loadHistory = loadPlaceHistory,
+        loadAuthorName = loadCommentAuthor,
+        loadOsmAvatar = loadOsmUserAvatar,
+        retryKey = selectedHistoryRetryKey,
+    )
 
     LaunchedEffect(shownPlace) {
         val place = shownPlace
@@ -1370,10 +1314,10 @@ fun MapScreen(
                     },
                     addingPhoto = addingPhoto,
                     shareConfirmation = placeShareConfirmation,
-                    history = selectedHistory,
-                    historyUserNames = selectedHistoryUserNames,
-                    historyOsmAvatarUrls = selectedHistoryOsmAvatarUrls,
-                    historyFailed = selectedHistoryFailed,
+                    history = selectedHistory.history,
+                    historyUserNames = selectedHistory.userNames,
+                    historyOsmAvatarUrls = selectedHistory.osmAvatarUrls,
+                    historyFailed = selectedHistory.failed,
                     onRetryHistory = { selectedHistoryRetryKey++ },
                     onOpenUrl = { url -> onOpenUrl?.invoke(url) },
                     userAvatarUrl = { id -> loadCommentAvatarUrl?.invoke(id) },

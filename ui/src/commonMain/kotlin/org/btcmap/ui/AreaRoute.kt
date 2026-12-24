@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.btcmap.api.AreaActivityItem
 import org.btcmap.api.GetEventsItem
+import org.btcmap.api.getOsmUserAvatarUrl
 import org.btcmap.api.getPublicUser
 import org.btcmap.api.preferredName
 import org.btcmap.api.PublicUser
@@ -78,6 +79,7 @@ internal fun AreaRoute(
     var maintainerAvatarUrls by remember { mutableStateOf(emptyMap<Long, String>()) }
     var activity by remember { mutableStateOf(emptyList<AreaActivityItem>()) }
     var activityUserNames by remember { mutableStateOf(emptyMap<Long, String>()) }
+    var activityOsmAvatarUrls by remember { mutableStateOf(emptyMap<Long, String>()) }
     var saved by remember { mutableStateOf(false) }
     var packed by remember { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember { mutableStateOf(false) }
@@ -104,15 +106,23 @@ internal fun AreaRoute(
             maintainer.id to services.api.avatarThumbnailUrl(maintainer.id)
         }
         activityUserNames = emptyMap()
+        activityOsmAvatarUrls = emptyMap()
         val loadedActivity = loadSection { AreaSections.activity(services.api, loaded.id) }
             ?: emptyList()
         activity = loadedActivity
         launch {
-            loadedActivity.mapNotNull { it.userId }.resolveAuthorNames(
+            resolveActivityParticipants(
+                userIds = loadedActivity.mapNotNull { it.userId },
+                osmUserIds = loadedActivity.mapNotNull { it.osmUserId },
                 loadAuthorName = { id -> services.api.getPublicUser(id).preferredName },
-            ) { id, name ->
-                activityUserNames = activityUserNames + (id to name)
-            }
+                loadOsmAvatar = { id -> services.api.getOsmUserAvatarUrl(id) },
+                onUserName = { id, name ->
+                    activityUserNames = activityUserNames + (id to name)
+                },
+                onOsmAvatarUrl = { id, url ->
+                    activityOsmAvatarUrls = activityOsmAvatarUrls + (id to url)
+                },
+            )
         }
     }
 
@@ -230,6 +240,7 @@ internal fun AreaRoute(
             onOpenActivity = { item -> platform.openUrl(item.osmUrl) },
             activityUserNames = activityUserNames,
             userAvatarUrl = { id -> services.api.commentAuthorAvatarUrl(id) },
+            activityOsmAvatarUrls = activityOsmAvatarUrls,
             issues = issues,
             offlineState = packed ?: OfflineAreaState.None,
             offlineStyleMatches = { downloaded ->

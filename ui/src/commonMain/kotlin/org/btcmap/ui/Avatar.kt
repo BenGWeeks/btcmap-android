@@ -113,6 +113,8 @@ internal fun avatarInitials(username: String): String {
  * [onImageAvailability] reports whether the picture loaded, so the account
  * screen can offer deleting it only when one is actually set. Changing
  * [reloadKey] restarts the load even though [imageUrl] is unchanged.
+ * [fallbackImageUrl] is tried when [imageUrl] is null or fails to load, so a
+ * linked account without a picture can still fall back to an OSM avatar.
  *
  * When [revalidate] is true and [imageUrl] is already cached, the cached copy
  * is drawn immediately while a background request checks the server; a fresh
@@ -124,15 +126,18 @@ internal fun UserAvatar(
     textStyle: TextStyle,
     modifier: Modifier = Modifier,
     imageUrl: String? = null,
+    fallbackImageUrl: String? = null,
     size: Dp = 40.dp,
     onImageAvailability: ((Boolean) -> Unit)? = null,
     reloadKey: Any? = null,
     revalidate: Boolean = false,
 ) {
-    var failed by remember(imageUrl, reloadKey) { mutableStateOf(false) }
+    var usingFallback by remember(imageUrl, fallbackImageUrl, reloadKey) { mutableStateOf(false) }
+    var failed by remember(imageUrl, fallbackImageUrl, reloadKey) { mutableStateOf(false) }
     // Bumped after a background revalidation stores a fresh image, restarting
     // the AsyncImage even though its URL did not change.
     var refreshedKey by remember(imageUrl, reloadKey) { mutableStateOf(0) }
+    val activeUrl = if (usingFallback) fallbackImageUrl else imageUrl ?: fallbackImageUrl
     val context = LocalPlatformContext.current
     LaunchedEffect(imageUrl, reloadKey, revalidate) {
         if (!revalidate || imageUrl == null) return@LaunchedEffect
@@ -174,16 +179,20 @@ internal fun UserAvatar(
                 )
             }
         }
-        if (imageUrl != null && !failed) {
-            key(imageUrl, reloadKey, refreshedKey) {
+        if (activeUrl != null && !failed) {
+            key(activeUrl, reloadKey, refreshedKey) {
                 AsyncImage(
-                    model = imageUrl,
+                    model = activeUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     onSuccess = { onImageAvailability?.invoke(true) },
                     onError = {
-                        failed = true
-                        onImageAvailability?.invoke(false)
+                        if (!usingFallback && imageUrl != null && fallbackImageUrl != null) {
+                            usingFallback = true
+                        } else {
+                            failed = true
+                            onImageAvailability?.invoke(false)
+                        }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
