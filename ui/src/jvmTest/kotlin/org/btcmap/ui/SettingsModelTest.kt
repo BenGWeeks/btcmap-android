@@ -199,36 +199,6 @@ class SettingsModelTest {
     }
 
     @Test
-    fun settingsItems_omitImageStatsForTheDesktop() {
-        val items = settingsItems(
-            strings(),
-            showAttribution = true,
-            mapRotationEnabled = false,
-            mapTiltEnabled = false,
-            includeImageStats = false,
-        )
-
-        assertEquals(
-            listOf(
-                "account",
-                "headerGeneral",
-                "language",
-                "headerMap",
-                "mapStyle",
-                "customizeColors",
-                "verifiedFilter",
-                "showAttribution",
-                "mapRotation",
-                "mapTilt",
-                "globeMode",
-                "headerData",
-                "dbStats",
-            ),
-            items.map { it.key },
-        )
-    }
-
-    @Test
     fun settingsItems_giveEveryRowAnIcon() {
         val items = settingsItems(
             strings(),

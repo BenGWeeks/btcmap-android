@@ -66,11 +66,9 @@ data class SettingsStrings(
  * account row is passed in already resolved because its text depends on the
  * cached user, which is read off the main thread.
  *
- * [includeImageStats] is false on the desktop, which has no image-cache
- * telemetry to show. [includeManageUsers], [includeManageAreas],
- * [includeManageComments] and [includeManagePlaceImages] are set by the page
- * from the cached user's roles; the shared "Admin" header is added only when
- * at least one of their rows is.
+ * [includeManageUsers], [includeManageAreas], [includeManageComments] and
+ * [includeManagePlaceImages] are set by the page from the cached user's roles;
+ * the shared "Admin" header is added only when at least one of their rows is.
  * [includeAbout] adds the "About" group with the running version and a manual
  * update check; only a host with an update channel (the Android beta) sets it.
  */
@@ -80,7 +78,6 @@ fun settingsItems(
     mapRotationEnabled: Boolean,
     mapTiltEnabled: Boolean,
     globeModeEnabled: Boolean = true,
-    includeImageStats: Boolean = true,
     includeManageUsers: Boolean = false,
     includeManageAreas: Boolean = false,
     includeManageComments: Boolean = false,
@@ -176,16 +173,14 @@ fun settingsItems(
             icon = "database",
         )
     )
-    if (includeImageStats) {
-        add(
-            SettingsItem.Action(
-                "imageStats",
-                strings.imageStats,
-                strings.imageStatsSecondary,
-                icon = "image",
-            )
+    add(
+        SettingsItem.Action(
+            "imageStats",
+            strings.imageStats,
+            strings.imageStatsSecondary,
+            icon = "image",
         )
-    }
+    )
     if (
         includeManageUsers ||
         includeManageAreas ||

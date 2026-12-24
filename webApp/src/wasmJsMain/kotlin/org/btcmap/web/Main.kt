@@ -72,7 +72,9 @@ import org.btcmap.ui.AppRoot
 import org.btcmap.ui.AppTheme
 import org.btcmap.ui.AppRoute
 import org.btcmap.ui.AppServices
+import org.btcmap.ui.ImageStatsEventListener
 import org.btcmap.ui.MapStyleSpec
+import org.btcmap.ui.withImageDiskCacheLimit
 import org.btcmap.ui.map.configureWebMapRuntime
 import org.btcmap.ui.appLabels
 import org.btcmap.ui.formatBytes
@@ -502,6 +504,7 @@ private class WebServices(
     }
 
     companion object {
+        @OptIn(coil3.annotation.ExperimentalCoilApi::class)
         suspend fun create(
             onMessage: (String) -> Unit,
             onOpenPlace: (Long) -> Unit,
@@ -589,6 +592,8 @@ private class WebServices(
                     // register it explicitly.
                     add(SvgDecoder.Factory())
                 }
+                .withImageDiskCacheLimit()
+                .eventListenerFactory(ImageStatsEventListener.Factory)
                 .build()
             // AsyncImage resolves through Coil's singleton, not through the
             // loader passed to AppServices, so make them the same instance.

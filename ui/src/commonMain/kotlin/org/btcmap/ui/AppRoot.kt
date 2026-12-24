@@ -569,7 +569,6 @@ fun AppRoot(
                     settings = services.settings,
                     db = services.db,
                     labels = labels.settings,
-                    includeImageStats = true,
                     api = services.api,
                     onOpenAccount = {
                         if (services.settings.authorized) {

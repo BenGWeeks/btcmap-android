@@ -225,6 +225,8 @@ import org.btcmap.ui.EventReviewScreen
 import org.btcmap.ui.InfraDashboardActionState
 import org.btcmap.ui.InfraDashboardActions
 import org.btcmap.ui.InfraDashboardScreen
+import org.btcmap.ui.ImageStatsEventListener
+import org.btcmap.ui.ImageStatsPage
 import org.btcmap.ui.InfraRefreshInterval
 import org.btcmap.ui.InvoicePaymentLabels
 import org.btcmap.ui.InvoicePaymentSection
@@ -241,6 +243,8 @@ import org.btcmap.ui.ManageUserUi
 import org.btcmap.ui.ManageUsersScreen
 import org.btcmap.ui.UserAdminPage
 import org.btcmap.ui.toManageUserUi
+import org.btcmap.ui.withImageDiskCacheLimit
+import okio.Path.Companion.toPath
 import org.btcmap.ui.ProfileFormLabels
 import org.btcmap.ui.MyEventsLabels
 import org.btcmap.ui.ProfileScreen
@@ -253,7 +257,6 @@ import org.btcmap.ui.ReportPlaceScreen
 import org.btcmap.ui.ScreenPage
 import org.btcmap.ui.SettingsPage
 import org.btcmap.ui.SettingsPageLabels
-import org.btcmap.ui.StatsScreen
 import org.btcmap.ui.UserProfileLabels
 import org.btcmap.ui.AreaAdminPage
 import org.btcmap.ui.AreaClaimScreen
@@ -320,7 +323,8 @@ import okio.source
  * follow.
  */
 fun main(args: Array<String>) {
-    configureImageLoader()
+    val home = DesktopHome()
+    configureImageLoader(home.cacheDirectory)
     val screenshot = args.firstOrNull { it.startsWith(SCREENSHOT_ARG) }
     if (screenshot != null) {
         renderScreen(screenshot.removePrefix(SCREENSHOT_ARG))
@@ -336,7 +340,6 @@ fun main(args: Array<String>) {
     // starting up. The window is not created until this has finished (see
     // [runApp]), so it appears with content it can draw right away instead of
     // showing an empty window whose GL surface has not painted yet.
-    val home = DesktopHome()
     val services = CompletableFuture.supplyAsync { createAppServices(home) }
     runApp(home, services)
 }
@@ -471,6 +474,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         val nominatimSearch = app.nominatimSearch
         val syncManager = app.syncManager
         val iconFont = app.iconFont
+        val imageLoader = app.imageLoader
+        val imageHomeDirectory = app.imageHomeDirectory
 
         // Runs once the first composition has been applied — the closest thing
         // to "a window is on screen" this side of the surface can see. It is
@@ -1400,7 +1405,6 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 settings = settings,
                                 db = db,
                                 labels = SETTINGS_PAGE_LABELS,
-                                includeImageStats = false,
                                 api = api,
                                 versionLabel = updater?.versionLabel,
                                 onCheckForUpdates = { onResult ->
@@ -1427,6 +1431,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 },
                                 onOpenColors = { nav.push(Route.Colors) },
                                 onOpenDbStats = { nav.push(Route.DbStats) },
+                                onOpenImageStats = { nav.push(Route.ImageStats) },
                                 onOpenManageUsers = { nav.push(Route.ManageUsers) },
                                 onOpenManageAreas = { nav.push(Route.ManageAreas) },
                                 onOpenManageComments = { nav.push(Route.ManageComments) },
@@ -1681,6 +1686,45 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             onBack = { nav.pop() },
                         ) {
                             ColorsPage(settings = settings, labels = COLORS_PAGE_LABELS)
+                        }
+
+                        Route.ImageStats -> {
+                            var refreshKey by remember { mutableStateOf(0) }
+                            var errorMessage by remember { mutableStateOf<String?>(null) }
+                            ScreenPage(
+                                title = LABELS.imageStatsTitle,
+                                onBack = { nav.pop() },
+                                actions = {
+                                    IconButton(onClick = { refreshKey++ }) {
+                                        MaterialSymbol(
+                                            glyph = "refresh",
+                                            contentDescription = LABELS.refresh,
+                                        )
+                                    }
+                                },
+                            ) {
+                                ImageStatsPage(
+                                    imageLoader = imageLoader,
+                                    homeDirectory = imageHomeDirectory,
+                                    labels = LABELS.imageStats,
+                                    refreshKey = refreshKey,
+                                    onError = { error ->
+                                        errorMessage = error.message ?: error.toString()
+                                    },
+                                )
+                            }
+                            errorMessage?.let { message ->
+                                AlertDialog(
+                                    onDismissRequest = { errorMessage = null },
+                                    confirmButton = {
+                                        TextButton(onClick = { errorMessage = null }) {
+                                            Text(LABELS.ok)
+                                        }
+                                    },
+                                    title = { Text(LABELS.errorTitle) },
+                                    text = { Text(message) },
+                                )
+                            }
                         }
 
                         Route.DbStats -> {
@@ -2173,6 +2217,8 @@ private class AppServices(
     val nominatimSearch: NominatimSearch,
     val syncManager: SyncManager,
     val iconFont: FontFamily?,
+    val imageLoader: ImageLoader,
+    val imageHomeDirectory: String,
 )
 
 /**
@@ -2213,6 +2259,8 @@ private fun createAppServices(home: DesktopHome): AppServices {
         nominatimSearch = nominatimSearch,
         syncManager = syncManager,
         iconFont = loadIconFont(),
+        imageLoader = SingletonImageLoader.get(PlatformContext.INSTANCE),
+        imageHomeDirectory = home.homeDirectory,
     )
 }
 
@@ -2895,7 +2943,7 @@ private fun DesktopAreaScreen(
 private const val JOIN_US_URL = "https://btcmap.org/join-us"
 
 /** The desktop app's full-window pages. */
-private enum class Route { Map, Area, AreaClaim, AreaIssues, AreaAdmin, Place, Event, EditEvent, Settings, Colors, DbStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
+private enum class Route { Map, Area, AreaClaim, AreaIssues, AreaAdmin, Place, Event, EditEvent, Settings, Colors, DbStats, ImageStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
 
 /**
  * What the add-event screen opens with. From the map it is just the centre; from
@@ -2977,7 +3025,6 @@ private fun renderScreen(spec: String) {
                         settings = settings,
                         db = db,
                         labels = SETTINGS_PAGE_LABELS,
-                        includeImageStats = false,
                         onOpenAccount = {},
                         onOpenColors = {},
                         onOpenDbStats = {},
@@ -3154,16 +3201,25 @@ private val imageHttpClient: OkHttpClient by lazy {
         .build()
 }
 
-private fun configureImageLoader() {
-    SingletonImageLoader.setSafe { context -> buildImageLoader(context) }
+private fun configureImageLoader(cacheDirectory: File) {
+    SingletonImageLoader.setSafe { context ->
+        buildImageLoader(context, cacheDirectory)
+    }
 }
 
-internal fun buildImageLoader(context: PlatformContext): ImageLoader =
-    ImageLoader.Builder(context)
+internal fun buildImageLoader(
+    context: PlatformContext,
+    cacheDirectory: File = File(System.getProperty("java.io.tmpdir")),
+): ImageLoader {
+    val imageCacheDirectory = File(cacheDirectory, "coil3_disk_cache").apply { mkdirs() }
+    return ImageLoader.Builder(context)
         .components {
             add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient }))
         }
+        .withImageDiskCacheLimit(imageCacheDirectory.absolutePath.toPath())
+        .eventListenerFactory(ImageStatsEventListener.Factory)
         .build()
+}
 
 private const val DESKTOP_DATABASE_NAME = "btcmap.db"
 private val DESKTOP_DATABASE_SIDECARS = listOf("-wal", "-shm", "-journal")
@@ -3180,9 +3236,11 @@ internal class DesktopHome(
     environment: Map<String, String> = System.getenv(),
     osName: String = System.getProperty("os.name").orEmpty(),
 ) {
+    /** The user's home directory path, for abbreviating cache paths in stats. */
+    val homeDirectory: String = home.path
     private val legacyDirectory = File(home, ".btcmap")
     private val dataDirectory = canonicalDataDirectory(home, environment, osName)
-    private val cacheDirectory = canonicalCacheDirectory(home, environment, osName)
+    val cacheDirectory = canonicalCacheDirectory(home, environment, osName)
 
     init {
         migrateLegacyState()

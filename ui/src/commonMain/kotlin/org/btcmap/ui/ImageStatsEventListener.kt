@@ -5,24 +5,27 @@ import coil3.decode.DataSource
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import kotlin.concurrent.Volatile
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import org.btcmap.imagestats.ImageLoadSource
 import org.btcmap.imagestats.ImageLoadStats
 
 /**
  * Records every Coil load into [ImageLoadStats].
  *
- * The factory creates one listener per request, so [startNanos] belongs to a
+ * The factory creates one listener per request, so [startMark] belongs to a
  * single load and no request correlation is needed.
  */
 class ImageStatsEventListener : EventListener() {
 
     // Written in onStart and read from whichever thread finishes the load, so
-    // mark it volatile to publish the start time across those threads.
+    // mark it volatile to publish the start mark across those threads.
     @Volatile
-    private var startNanos = 0L
+    private var startMark: TimeMark? = null
 
     override fun onStart(request: ImageRequest) {
-        startNanos = System.nanoTime()
+        startMark = TimeSource.Monotonic.markNow()
         ImageLoadStats.recordStart()
     }
 
@@ -39,8 +42,8 @@ class ImageStatsEventListener : EventListener() {
     }
 
     private fun durationNanos(): Long {
-        val start = startNanos
-        return if (start == 0L) 0L else System.nanoTime() - start
+        val start = startMark
+        return start?.elapsedNow()?.inWholeNanoseconds ?: 0L
     }
 
     /**
