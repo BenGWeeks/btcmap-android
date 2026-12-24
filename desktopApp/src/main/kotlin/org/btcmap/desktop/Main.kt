@@ -69,10 +69,8 @@ import org.btcmap.account.canManageArea
 import org.btcmap.account.canManageEvents
 import org.btcmap.account.isAdmin
 import org.btcmap.account.isRoot
-import org.btcmap.api.ActivityFeedItem
 import org.btcmap.api.AreaActivityItem
 import org.btcmap.api.PlaceHistoryItem
-import org.btcmap.api.getActivity
 import org.btcmap.api.getPlaceHistory
 import org.btcmap.api.getDashboard
 import org.btcmap.api.getPendingEvents
@@ -95,9 +93,6 @@ import org.btcmap.api.searchComments
 import org.btcmap.api.placeImageUrl
 import org.btcmap.api.searchUsers
 import org.btcmap.api.updateUser
-import org.btcmap.feed.feedKey
-import org.btcmap.feed.iconGlyph
-import org.btcmap.map.MapAreasController
 import org.btcmap.comment.commentDateFormatter
 import org.btcmap.comment.resolveAuthorNames
 import org.btcmap.comment.toAdapterItems
@@ -108,12 +103,8 @@ import org.btcmap.place.osmEditUrl as placeOsmEditUrl
 import org.btcmap.place.osmUrl as placeOsmUrl
 import org.btcmap.i18n.Strings
 import org.btcmap.platform.currentLocale
-import org.btcmap.ui.ActivityFeedRow
 import org.btcmap.ui.AppLabels
-import org.btcmap.ui.activityFeedRow
 import org.btcmap.ui.appLabels
-import org.btcmap.ui.ActivityFeedScreen
-import org.btcmap.ui.ActivityFeedState
 import org.btcmap.ui.MaterialSymbol
 import org.btcmap.ui.map.AddLocationLabels
 import org.btcmap.ui.map.AreaPreviewMap
@@ -127,8 +118,6 @@ import org.btcmap.ui.map.OfflinePacks
 import org.btcmap.ui.map.SearchActions
 import org.btcmap.ui.map.categoryToken
 import org.btcmap.ui.map.visibleMarkerKinds
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -577,10 +566,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             }
                         } ?: emptyList()
                     }
-                    // The place a feed row asked the map to show. Leaving the
-                    // map disposes it and coming back rebuilds it, so opening a
-                    // row always lands on the map with that place selected.
-                    var feedPlaceId by remember { mutableStateOf<Long?>(null) }
+                    // The place an area screen asked the map to show. Leaving
+                    // the map disposes it and coming back rebuilds it, so
+                    // opening a place always lands on the map with it selected.
+                    var openPlaceId by remember { mutableStateOf<Long?>(null) }
                     // A coordinate a screen asked the map to centre on (a note's
                     // banner), cleared once the map has moved there.
                     var mapFocus by remember { mutableStateOf<Pair<Double, Double>?>(null) }
@@ -595,11 +584,6 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                         visibleMarkerKinds = kinds
                         settings.visibleMarkerKinds = kinds
                     }
-                    // Where the map is looking, tracked so the feed lists the
-                    // areas the user is actually around rather than a fixed
-                    // point. Starts where the map was last left.
-                    var mapCenterLat by remember { mutableStateOf(settings.mapCenterLat) }
-                    var mapCenterLon by remember { mutableStateOf(settings.mapCenterLon) }
                     // Where the add-place screen was opened from, and what it is
                     // pre-filled with: blank from the map, a basemap POI's name
                     // and category when added as a merchant.
@@ -742,7 +726,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                     if (route == Route.Map || mapShown) {
                         MapScreen(
                             db = db,
-                            openPlaceId = feedPlaceId,
+                            openPlaceId = openPlaceId,
                             // Reopen the place that was selected before leaving
                             // the map, so returning from the report form keeps it.
                             initialPlaceId = selectedPlaceId,
@@ -861,7 +845,6 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             // as the search field's action, plus copying the
                             // point's coordinates, at the clicked point.
                             contextMenuOnSecondaryClick = true,
-                            onOpenFeed = { nav.push(Route.Feed) },
                             onOpenInfra = if (isAdmin) {
                                 { nav.push(Route.Infra) }
                             } else {
@@ -891,9 +874,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             onPlaceSelected = { selectedPlaceId = it.id },
                             onPlaceDismissed = {
                                 selectedPlaceId = null
-                                // The feed row that opened this place has been
-                                // seen; do not reopen it when the map returns.
-                                feedPlaceId = null
+                                openPlaceId = null
                             },
                             onOpenPlaceFullScreen = { place ->
                                 selectedPlaceId = null
@@ -998,8 +979,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 nav.push(Route.Area)
                             },
                             onCameraIdle = { camera ->
-                                // Remember the camera for the feed and for the
-                                // next launch, as Android's map route does.
+                                // Remember the camera for the next launch, as
+                                // Android's map route does.
                                 settings.saveMapCamera(
                                     lat = camera.lat,
                                     lon = camera.lon,
@@ -1007,8 +988,6 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     bearing = camera.bearing,
                                     tilt = camera.tilt,
                                 )
-                                mapCenterLat = camera.lat
-                                mapCenterLon = camera.lon
                             },
                             formatDistance = LABELS.formatDistance,
                             nominatimSearch = nominatimSearch,
@@ -1857,7 +1836,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     boostedMarkerColor = markerPalette(settings).boostedMarkerBackground,
                                     onBack = { nav.pop() },
                                     onOpenPlace = { placeId ->
-                                        feedPlaceId = placeId
+                                        openPlaceId = placeId
                                         nav.reset(Route.Map)
                                     },
                                     onOpenEvent = { event ->
@@ -2090,21 +2069,6 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                         onAddToCalendar = { openEventInCalendar(event) },
                                     )
                                 }
-                            }
-                        }
-
-                        Route.Feed -> ScreenPage(
-                            title = LABELS.feedTitle,
-                            onBack = { nav.pop() },
-                        ) {
-                            DesktopFeedScreen(
-                                api = api,
-                                db = db,
-                                lat = mapCenterLat,
-                                lon = mapCenterLon,
-                            ) { placeId ->
-                                feedPlaceId = placeId
-                                nav.reset(Route.Map)
                             }
                         }
                     }
@@ -2898,7 +2862,7 @@ private fun DesktopAreaScreen(
 private const val JOIN_US_URL = "https://btcmap.org/join-us"
 
 /** The desktop app's full-window pages. */
-private enum class Route { Map, Area, AreaClaim, AreaIssues, AreaAdmin, Place, Event, EditEvent, Feed, Settings, Colors, DbStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
+private enum class Route { Map, Area, AreaClaim, AreaIssues, AreaAdmin, Place, Event, EditEvent, Settings, Colors, DbStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
 
 /**
  * What the add-event screen opens with. From the map it is just the centre; from
@@ -3133,66 +3097,6 @@ private fun renderScreen(spec: String) {
     requireNotNull(bytes) { "could not encode the screenshot" }
     File(path).writeBytes(bytes)
     println("desktop: wrote $path")
-}
-
-/**
- * The shared activity feed for the areas around the map at [lat]/[lon]. A row
- * is about a place, so opening one hands its id back to the map.
- */
-@androidx.compose.runtime.Composable
-private fun DesktopFeedScreen(
-    api: Api,
-    db: Database,
-    lat: Double,
-    lon: Double,
-    onOpenPlace: (Long) -> Unit,
-) {
-    var attempt by remember { mutableStateOf(0) }
-    var state by remember { mutableStateOf<ActivityFeedState>(ActivityFeedState.Loading) }
-
-    LaunchedEffect(attempt, lat, lon) {
-        state = ActivityFeedState.Loading
-        state = loadFeed(api, db, lat, lon)
-    }
-
-    ActivityFeedScreen(
-        state = state,
-        onItemClick = { key -> placeIdOf(key)?.let(onOpenPlace) },
-        onRetry = { attempt++ },
-    )
-}
-
-/** The feed's row keys are "type:placeId:date", so a row names the place it is about. */
-private fun placeIdOf(key: String): Long? = key.split(':').getOrNull(1)?.toLongOrNull()
-
-private suspend fun loadFeed(api: Api, db: Database, lat: Double, lon: Double): ActivityFeedState {
-    val aliases = areaAliases(db, lat, lon)
-    if (aliases.isEmpty()) {
-        return ActivityFeedState.Empty(LABELS.feedEmptyLocal, retryable = true)
-    }
-
-    return try {
-        val items = api.getActivity(areaIds = aliases, days = 7)
-        if (items.isEmpty()) {
-            ActivityFeedState.Empty(LABELS.feedEmptyLocal, retryable = true)
-        } else {
-            ActivityFeedState.Content(items.map { activityFeedRow(STRINGS, it, ::desktopFeedDate) })
-        }
-    } catch (t: Throwable) {
-        ActivityFeedState.Empty(LABELS.feedError, retryable = true)
-    }
-}
-
-private suspend fun areaAliases(db: Database, lat: Double, lon: Double): List<String> {
-    val controller = MapAreasController(db)
-    return try {
-        controller.load(lat, lon)
-        withTimeoutOrNull(5_000) { controller.areas.first { it.isNotEmpty() } }
-            ?.map { it.urlAlias }
-            ?: emptyList()
-    } finally {
-        controller.dispose()
-    }
 }
 
 

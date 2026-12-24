@@ -234,7 +234,7 @@ fun InfraDashboardActions(
  * The infrastructure dashboard: an admin-only snapshot fetched from
  * `GET /v4/dashboard/infra` and rendered as the shared [StatsGrid] cards.
  *
- * The load state machine lives here, like the activity feed's: [load] runs on
+ * The load state machine lives here: [load] runs on
  * first composition, on every retry, on a manual refresh and on each
  * [autoRefreshInterval] tick. A failure is shown with a retry, and a success is
  * mapped to cards by [infraDashboardSections].

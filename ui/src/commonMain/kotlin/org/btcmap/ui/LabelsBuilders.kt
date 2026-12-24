@@ -1,8 +1,5 @@
 package org.btcmap.ui
 
-import org.btcmap.api.ActivityFeedItem
-import org.btcmap.feed.feedKey
-import org.btcmap.feed.iconGlyph
 import org.btcmap.i18n.Strings
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -204,40 +201,6 @@ fun activityTextLabels(strings: Strings): ActivityTextLabels = ActivityTextLabel
         strings.format("activity_text_two_different_verbs", user, firstVerb, firstKey, secondVerb, secondKey)
     },
 )
-
-/**
- * One rendered activity feed row: the icon and key come from `:shared`, the
- * subtitle and relative date are resolved here from [strings]. [formatDate] is
- * the host's medium date format, used once a row is older than a week.
- */
-fun activityFeedRow(
-    strings: Strings,
-    item: ActivityFeedItem,
-    formatDate: (String) -> String,
-): ActivityFeedRow {
-    val subtitle = when (item.type) {
-        ActivityFeedItem.TYPE_PLACE_BOOSTED -> item.durationDays
-            ?.let { strings.plural("activity_boosted_for_days", it.toInt()) }
-            .orEmpty()
-
-        ActivityFeedItem.TYPE_PLACE_COMMENTED -> item.comment.orEmpty()
-        ActivityFeedItem.TYPE_PLACE_ADDED -> item.byUser(strings, "activity_added_by")
-        ActivityFeedItem.TYPE_PLACE_UPDATED -> item.byUser(strings, "activity_updated_by")
-        ActivityFeedItem.TYPE_PLACE_DELETED -> item.byUser(strings, "activity_deleted_by")
-        else -> item.byUser(strings, "activity_by_user")
-    }
-
-    return ActivityFeedRow(
-        key = item.feedKey(),
-        icon = item.iconGlyph(),
-        placeName = item.placeName.orEmpty(),
-        subtitle = subtitle,
-        date = relativeTime(strings, item.date, formatDate),
-    )
-}
-
-private fun ActivityFeedItem.byUser(strings: Strings, key: String): String =
-    osmUserName?.let { strings.format(key, it) }.orEmpty()
 
 internal fun relativeTime(strings: Strings, dateString: String, formatDate: (String) -> String): String {
     val date = try {

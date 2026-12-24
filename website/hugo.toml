@@ -36,7 +36,6 @@ disableKinds = ["taxonomy", "term", "rss"]
     "exchanges",
     "areas",
     "accounts",
-    "activity-feed",
     "boosting",
     "comments",
     "settings",

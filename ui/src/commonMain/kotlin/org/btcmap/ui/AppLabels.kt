@@ -1,9 +1,7 @@
 package org.btcmap.ui
 
 import androidx.compose.ui.text.font.FontFamily
-import org.btcmap.api.ActivityFeedItem
 import org.btcmap.imagestats.ImageStatsLabels
-import org.btcmap.settings.ActivityInterval
 
 /**
  * The host-resolved strings the shared root's screens draw. The Android host
@@ -50,21 +48,7 @@ data class AppLabels(
     val dbStats: DbStatsPageLabels,
     val imageStatsTitle: String,
     val imageStats: ImageStatsLabels,
-    val feedTitle: String,
-    val feedLocalTab: String,
-    val feedSavedTab: String,
-    val feedFilter: String,
-    val feedAreasLabel: String,
-    val feedIntervalLabel: String,
-    val feedIntervalName: (ActivityInterval) -> String,
-    val feedEmptyLocal: String,
-    val feedEmptySavedSignedOut: String,
-    val feedEmptySavedNoItems: String,
-    val feedEmptySavedNoActivity: String,
-    val feedError: String,
-    /** Renders a feed item as a row, resolving the host's strings and date format. */
-    val feedRow: (ActivityFeedItem) -> ActivityFeedRow,
-    /** A generic confirmation label, for the feed filter's OK button. */
+    /** A generic confirmation label, for alert dialogs. */
     val ok: String,
     /** The strings of the sheet a note pin opens (see `NoteSheet`). */
     val noteSheet: NoteSheetLabels,

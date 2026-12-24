@@ -73,7 +73,7 @@ private fun IosApp() {
             app == null -> CircularProgressIndicator()
             else -> {
                 val platform = remember(app) {
-                    IosPlatform(app, scope, { placeId = it }) {
+                    IosPlatform({ placeId = it }) {
                         scope.launch { messages.showSnackbar(it) }
                     }
                 }

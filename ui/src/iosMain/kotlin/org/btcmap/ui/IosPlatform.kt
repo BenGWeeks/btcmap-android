@@ -4,21 +4,15 @@ package org.btcmap.ui
 
 import kotlin.coroutines.resume
 import kotlinx.cinterop.*
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toPath
-import org.btcmap.api.ActivityFeedItem
-import org.btcmap.api.getPlaceOsmId
 import org.btcmap.db.table.event.Event
 import org.btcmap.event.calendarFileName
 import org.btcmap.event.toIcs
-import org.btcmap.place.toOsmUrl
-import org.btcmap.util.rethrowIfCancellation
 import org.btcmap.util.userFacingMessage
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.*
@@ -30,8 +24,6 @@ import platform.darwin.dispatch_get_main_queue
 import platform.posix.memcpy
 
 internal class IosPlatform(
-    private val app: AppServices,
-    private val scope: CoroutineScope,
     private val onPlace: (Long) -> Unit,
     private val notifyUser: (String) -> Unit,
 ) : AppPlatform {
@@ -67,20 +59,6 @@ internal class IosPlatform(
     }
 
     override fun openPlace(placeId: Long) = onPlace(placeId)
-
-    override fun openFeedItem(item: ActivityFeedItem) {
-        if (item.type != ActivityFeedItem.TYPE_PLACE_DELETED) return openPlace(item.placeId)
-        scope.launch {
-            try {
-                val id = app.db.place.selectByIdIncludingDeleted(item.placeId)?.osmId
-                    ?: app.api.getPlaceOsmId(item.placeId)
-                id?.toOsmUrl()?.let(::openUrl)
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                showError(e)
-            }
-        }
-    }
 
     private fun presenter(): UIViewController? {
         var root = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return null

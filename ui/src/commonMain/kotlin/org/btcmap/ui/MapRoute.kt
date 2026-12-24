@@ -28,7 +28,6 @@ import org.btcmap.api.revokeEvent
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.place.Place
 import org.btcmap.i18n.getLocalizedName
-import org.btcmap.map.MapArea
 import org.btcmap.map.toEventGeoJson
 import org.btcmap.note.Notes
 import org.btcmap.place.btcmapUrl
@@ -63,8 +62,8 @@ import org.btcmap.util.rethrowIfCancellation
  * The map route, the app's root screen: the shared [MapScreen] wired to the
  * app services, the sync, the admin-only buttons and the sheets' actions.
  *
- * A place deep link or a feed row sets [openPlaceId], which the map selects and
- * moves to (falling back to the coordinates when the row is not cached yet). A
+ * A place deep link sets [openPlaceId], which the map selects and moves to
+ * (falling back to the coordinates when the place is not cached yet). A
  * selected marker opens the map's own sheet — the place sheet, or the event
  * sheet — rather than pushing a screen.
  */
@@ -324,7 +323,6 @@ internal fun MapRoute(
             Notes.delete(services.api, services.db, id)
             reloadKey++
         },
-        onOpenFeed = { areas -> onNavigate(areas.toFeedRoute()) },
         onOpenInfra = if (isAdmin) {
             { onNavigate(AppRoute.InfraDashboard) }
         } else {
@@ -516,13 +514,6 @@ internal fun MapRoute(
         )
     }
 }
-
-/** The feed route for the areas around the map. */
-private fun List<MapArea>.toFeedRoute(): AppRoute = AppRoute.Feed(
-    areaIds = map { it.urlAlias },
-    areaNames = map { it.name },
-    areaTypes = map { it.type },
-)
 
 /** Loads a place's photos, leaving the strip empty when the fetch fails. */
 private suspend fun loadPhotos(services: AppServices, placeId: Long): List<PlacePhoto> = try {

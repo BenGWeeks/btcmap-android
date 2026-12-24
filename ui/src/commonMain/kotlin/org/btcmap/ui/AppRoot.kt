@@ -96,7 +96,7 @@ fun AppRoot(
     labels: AppLabels,
     startRoute: AppRoute,
     onExit: () -> Unit,
-    /** A place a deep link or feed row wants the map to open. */
+    /** A place a deep link wants the map to open. */
     openPlaceId: Long? = null,
     onOpenPlaceConsumed: () -> Unit = {},
     /** An event a deep link wants the root to open. */
@@ -512,15 +512,6 @@ fun AppRoot(
                 platform = platform,
                 labels = labels,
                 onBack = back,
-            )
-
-            is AppRoute.Feed -> FeedRoute(
-                services = services,
-                platform = platform,
-                labels = labels,
-                route = route,
-                onBack = back,
-                onOpenPlace = { placeId -> nav.push(AppRoute.Place(placeId)) },
             )
 
             is AppRoute.Area -> AreaRoute(

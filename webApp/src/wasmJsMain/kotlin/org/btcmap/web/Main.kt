@@ -34,8 +34,6 @@ import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.browser.document
 import kotlinx.browser.window
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.btcmap.account.AccountSession
@@ -597,9 +595,6 @@ private class WebServices(
             SingletonImageLoader.setSafe { imageLoader }
 
             val platform = WebAppPlatform(
-                db = db,
-                api = api,
-                scope = CoroutineScope(SupervisorJob()),
                 onOpenPlace = onOpenPlace,
                 onMessage = onMessage,
             )

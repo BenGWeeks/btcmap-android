@@ -69,7 +69,6 @@ import org.btcmap.map.EVENT_ICON
 import org.btcmap.map.MAP_OBJECT_KIND_EXCHANGE
 import org.btcmap.map.exchangeMarkerIconImageName
 import org.btcmap.util.isUpcoming
-import org.btcmap.map.MapArea
 import org.btcmap.map.markerImageName
 import org.btcmap.search.NominatimSearch
 import org.btcmap.search.SearchAdapterItem
@@ -284,7 +283,6 @@ fun MapScreen(
      * directly; with none it does nothing.
      */
     contextMenuOnSecondaryClick: Boolean = false,
-    onOpenFeed: ((List<MapArea>) -> Unit)? = null,
     /**
      * Opens the infrastructure dashboard. Null unless the signed-in user holds
      * an admin or root role, so the button is only drawn for them.
@@ -1179,17 +1177,6 @@ fun MapScreen(
                     palette = areaChipPalette,
                     onAreaClick = { onSelectArea(it.id) },
                 )
-                onOpenFeed?.let { openFeed ->
-                    // The feed is about the areas the map is showing, and the
-                    // map is the only one that knows them.
-                    FilledTonalIconButton(
-                        onClick = { openFeed(areas) },
-                        colors = controlColors,
-                        modifier = Modifier.size(AREA_CHIP_SIZE),
-                    ) {
-                        MaterialSymbol(glyph = "vital_signs", contentDescription = null)
-                    }
-                }
                 onOpenInfra?.let { openInfra ->
                     // Shown only to admins and roots; the host decides whether to
                     // supply the callback.

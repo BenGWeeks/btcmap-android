@@ -8,7 +8,6 @@ import org.btcmap.dbstats.DbStatsLabels
 import org.btcmap.i18n.Strings
 import org.btcmap.imagestats.ImageStatsLabels
 import org.btcmap.place.ReportType
-import org.btcmap.settings.ActivityInterval
 import org.btcmap.settings.MapColor
 import org.btcmap.settings.MapStyle
 import org.btcmap.sync.SyncState
@@ -220,23 +219,6 @@ fun appLabels(
             strings.format("image_stats_size_of", formatBytes(used), formatBytes(max))
         },
     ),
-    feedTitle = strings["activity_feed_title"],
-    feedLocalTab = strings["activity_tab_local"],
-    feedSavedTab = strings["activity_tab_saved"],
-    feedFilter = strings["filter"],
-    feedAreasLabel = strings["activity_filter_areas"],
-    feedIntervalLabel = strings["activity_interval"],
-    feedIntervalName = { strings[it.labelKey()] },
-    feedEmptyLocal = strings["activity_empty_local"],
-    feedEmptySavedSignedOut = strings["activity_empty_saved_signed_out"],
-    feedEmptySavedNoItems = strings["activity_empty_saved_no_items"],
-    feedEmptySavedNoActivity = strings["activity_empty_saved_no_activity"],
-    feedError = strings.format(
-        "failed_to_load_tap_to_retry",
-        strings["failed_to_load"],
-        strings["tap_to_retry"],
-    ),
-    feedRow = { item -> activityFeedRow(strings, item, formatFeedDate) },
     ok = strings["ok"],
     noteSheet = NoteSheetLabels(
         title = strings["note_text"],
@@ -710,15 +692,6 @@ private fun SyncState.labelKey(): String = when (this) {
     SyncState.SyncingAreas -> "db_stats_sync_state_syncing_areas"
     SyncState.SyncingData -> "db_stats_sync_state_syncing_data"
     SyncState.SyncingNotes -> "db_stats_sync_state_syncing_notes"
-}
-
-/** The string key for each activity interval. */
-private fun ActivityInterval.labelKey(): String = when (this) {
-    ActivityInterval.Day -> "activity_interval_day"
-    ActivityInterval.Week -> "activity_interval_week"
-    ActivityInterval.Month -> "activity_interval_month"
-    ActivityInterval.HalfYear -> "activity_interval_half_year"
-    ActivityInterval.Year -> "activity_interval_year"
 }
 
 /** The string key for each map style's display name. */
