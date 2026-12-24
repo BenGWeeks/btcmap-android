@@ -9,7 +9,8 @@ devtools — manage the BTC Map Android dev environment.
 Usage:
   ./devtools run                   Run the desktop app (--hot for hot reload)
   ./devtools build                 Build the release binaries for every supported platform
-  ./devtools deploy-beta           Build and deploy the named platforms
+  ./devtools deploy                Build and deploy release packages for the named platforms
+  ./devtools deploy-beta           Build and deploy beta packages for the named platforms
   ./devtools app bundle-data       Download latest places, areas, comments and events snapshots
   ./devtools app bundle-map-styles Bundle MapLibre styles, sprites and glyphs (--force re-downloads)
   ./devtools app bundle-icons      Extract the icon-name list from the bundled font
@@ -37,16 +38,25 @@ Commands:
 EOF
 }
 
+print_usage_deploy() {
+  cat <<EOF
+Usage: ./devtools deploy <platform>...
+
+Build and deploy release packages for the named platforms. At least one platform
+is required:
+  --windows          The Windows Conveyor package
+  --macos            The macOS Conveyor package
+  --web              The wasm web app (app.btcmap.org)
+EOF
+}
+
 print_usage_deploy_beta() {
   cat <<EOF
 Usage: ./devtools deploy-beta <platform>...
 
-Build and deploy for the named platforms. At least one platform is required:
+Build and deploy beta packages for the named platforms. At least one platform is required:
   --android          The beta APKs and update manifest
   --linux            The beta AppImage
-  --windows          The beta Conveyor package
-  --macos            The beta Conveyor package
-  --web              The wasm web app (app.btcmap.org)
 EOF
 }
 
@@ -609,8 +619,8 @@ DESKTOP
 
 # START conveyor section
 
-# Every Windows and macOS package Conveyor builds lives under one directory on
-# the CDN, one per channel.
+# The macOS Conveyor packages live under one directory on the CDN, one per
+# channel. The Windows release lives under /builds with the stable builds below.
 desktop_cdn_base="https://cdn.static.btcmap.org/desktop"
 desktop_dest="btcmap-api:/srv/http/static.btcmap.org/desktop"
 
@@ -765,18 +775,17 @@ purge_site_dir() {
   purge_cdn "${urls[@]}"
 }
 
-# The Windows beta is published beside the APKs and the AppImage under
-# /builds, with the same stable names the other betas use, instead of
-# Conveyor's versioned `btc-map-<version>-<revision>.*` files. Conveyor has no
-# setting for the MSIX name (only the EXE installer's), so this stages the site
-# with the stable name and rewrites the files that refer to the old one.
+# The Windows release is published under /builds with stable names so the
+# download links and update feed never change: btcmap.msix, btcmap.exe,
+# btcmap.appinstaller and btcmap.crt. Conveyor has no setting for the MSIX name
+# (only the EXE installer's), so this stages the site with the stable MSIX name
+# and rewrites the files that refer to the old one.
 #
-# The `.appinstaller` file is the update feed a Windows copy polls, and its own
-# URI is what Windows remembers: it keeps Conveyor's `btc-map.appinstaller`
-# name, which the installer EXE also has baked in, while its MainPackage URI
-# points at the stable `btcmap-beta.msix`. The certificate the installer trusts
-# keeps its Conveyor name too.
-prepare_windows_beta_site() {
+# The `.appinstaller` feed keeps Conveyor's `btcmap.appinstaller` name and the
+# certificate keeps `btcmap.crt`, because the installer EXE has both names baked
+# in. Its MainPackage URI points at the stable `btcmap.msix`, and its own URI
+# at the feed's real address.
+prepare_windows_release_site() {
   local dir="$1"
   local out="$2"
   local msix
@@ -786,31 +795,27 @@ prepare_windows_beta_site() {
     err "could not find the Windows MSIX in $dir"
     return 1
   fi
-  if [ ! -f "$dir/btcmap-beta.exe" ]; then
-    err "the EXE installer was not named btcmap-beta.exe (got: $(ls "$dir"/*.exe 2>/dev/null))"
+  if [ ! -f "$dir/btcmap.exe" ]; then
+    err "the EXE installer was not named btcmap.exe (got: $(ls "$dir"/*.exe 2>/dev/null))"
     return 1
   fi
 
   rm -rf "$out"
   mkdir -p "$out"
 
-  cp "$msix" "$out/btcmap-beta.msix"
-  cp "$dir/btcmap-beta.exe" "$out/btcmap-beta.exe"
+  cp "$msix" "$out/btcmap.msix"
+  cp "$dir/btcmap.exe" "$out/btcmap.exe"
 
-  # Conveyor always writes a download page, an extra copy of its update-check
-  # helper and a PowerShell installer, but none is needed here: the page and the
-  # script were alternatives to the EXE installer, and the MSIX already carries
-  # updatecheck.exe at its root (the manifest's escape hatch points at
-  # `ms-appx:///updatecheck.exe`). Only the package, its installer, the
-  # certificate the installer trusts and the update feed are published.
+  # Only the package, its installer, the certificate the installer trusts, the
+  # update feed and Conveyor's metadata are needed: the MSIX already carries
+  # updatecheck.exe at its root, and the generated download page and PowerShell
+  # installer duplicate the EXE installer.
   local file
-  for file in btc-map.crt metadata.properties; do
+  for file in btcmap.crt metadata.properties; do
     cp "$dir/$file" "$out/$file"
   done
 
-  # Point the update feed at the stable MSIX. The self URI has to name the
-  # feed's real address, or Windows rejects it as belonging elsewhere.
-  python3 - "$dir/btc-map.appinstaller" "$out/btc-map.appinstaller" "$builds_cdn_base" <<'PY'
+  python3 - "$dir/btcmap.appinstaller" "$out/btcmap.appinstaller" "$builds_cdn_base" <<'PY'
 import re
 import sys
 
@@ -818,47 +823,17 @@ source, dest, base = sys.argv[1:]
 xml = open(source).read()
 xml = re.sub(
     r'(<MainPackage\b[^>]*\bUri=")[^"]*"',
-    lambda match: match.group(1) + base + '/btcmap-beta.msix"',
+    lambda match: match.group(1) + base + '/btcmap.msix"',
     xml,
 )
 xml = re.sub(
     r'(<AppInstaller\b[^>]*\bUri=")[^"]*"',
-    lambda match: match.group(1) + base + '/btc-map.appinstaller"',
+    lambda match: match.group(1) + base + '/btcmap.appinstaller"',
     xml,
 )
 with open(dest, 'w') as handle:
     handle.write(xml)
 PY
-}
-
-# The macOS beta archive is published under /builds with a stable name too, but
-# its Sparkle appcast stays on the desktop site: that feed's URL is baked into
-# every installed copy, so moving it would strand them. Conveyor has no setting
-# for the archive name, so the versioned zip is renamed and the appcast, the
-# download page and launch.mac are rewritten to point at the stable URL.
-prepare_macos_beta_site() {
-  local dir="$1"
-  local out="$2"
-  local zip old
-
-  zip="$(find "$dir" -maxdepth 1 -name '*-mac-aarch64.zip' | head -n1)"
-  if [ -z "$zip" ]; then
-    err "could not find the macOS zip in $dir"
-    return 1
-  fi
-  old="$(basename "$zip")"
-
-  rm -rf "$out"
-  mkdir -p "$out/site"
-
-  cp "$zip" "$out/btcmap-beta-mac.zip"
-
-  local file
-  for file in appcast-aarch64.rss download.html launch.mac; do
-    sed "s#/desktop/beta/$old#/builds/btcmap-beta-mac.zip#g" \
-      "$dir/$file" > "$out/site/$file"
-  done
-  cp "$dir/icon.png" "$dir/metadata.properties" "$out/site/"
 }
 
 # END conveyor section
@@ -1108,37 +1083,55 @@ cmd_app_run() {
 }
 
 # The platforms `deploy-beta` can publish, each selectable on its own: the
-# Android APKs and update manifest (--android), the Linux AppImage (--linux),
-# the packages Conveyor builds for Windows (--windows) and Apple Silicon macOS
-# (--macos), and the wasm web app (--web). At least one has to be named; naming
-# several narrows neither the build nor the upload, it just does each.
+# Android APKs and update manifest (--android) and the Linux AppImage (--linux).
+# At least one has to be named; naming both narrows neither the build nor the
+# upload, it just does each.
 deploy_android=""
 deploy_linux=""
-deploy_windows=""
-deploy_macos=""
-deploy_web=""
 
 parse_deploy_beta_platforms() {
   deploy_android=""
   deploy_linux=""
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      --android) deploy_android=1 ;;
+      --linux) deploy_linux=1 ;;
+      help|-h|--help) print_usage_deploy_beta; return 1 ;;
+      *) err "Unknown deploy-beta parameter: $arg"; print_usage_deploy_beta; return 1 ;;
+    esac
+  done
+  if [ -z "$deploy_android$deploy_linux" ]; then
+    err "deploy-beta needs at least one platform: --android or --linux."
+    print_usage_deploy_beta
+    return 1
+  fi
+}
+
+# The platforms `deploy` can publish for release, each selectable on its own:
+# the Conveyor packages for Windows (--windows) and Apple Silicon macOS
+# (--macos), and the wasm web app (--web). At least one has to be named.
+deploy_windows=""
+deploy_macos=""
+deploy_web=""
+
+parse_deploy_platforms() {
   deploy_windows=""
   deploy_macos=""
   deploy_web=""
   local arg
   for arg in "$@"; do
     case "$arg" in
-      --android) deploy_android=1 ;;
-      --linux) deploy_linux=1 ;;
       --windows) deploy_windows=1 ;;
       --macos) deploy_macos=1 ;;
       --web) deploy_web=1 ;;
-      help|-h|--help) print_usage_deploy_beta; return 1 ;;
-      *) err "Unknown deploy-beta parameter: $arg"; print_usage_deploy_beta; return 1 ;;
+      help|-h|--help) print_usage_deploy; return 1 ;;
+      *) err "Unknown deploy parameter: $arg"; print_usage_deploy; return 1 ;;
     esac
   done
-  if [ -z "$deploy_android$deploy_linux$deploy_windows$deploy_macos$deploy_web" ]; then
-    err "deploy-beta needs at least one platform: --android, --linux, --windows, --macos or --web."
-    print_usage_deploy_beta
+  if [ -z "$deploy_windows$deploy_macos$deploy_web" ]; then
+    err "deploy needs at least one platform: --windows, --macos or --web."
+    print_usage_deploy
     return 1
   fi
 }
@@ -1193,41 +1186,14 @@ cmd_app_deploy_beta() {
   load_team_secrets "${secret_names[@]}" || return 1
   assert_bunny_api_key
 
-  # The web app has nothing in common with the binary packages, so a web-only
-  # deploy skips the Gradle package build and upload below.
-  if [ -z "$deploy_android$deploy_linux$deploy_windows$deploy_macos" ]; then
-    cmd_deploy_web
-    return
-  fi
-
-  # Windows and macOS come from Conveyor, but their download sites are separate:
-  # the Windows beta lives under /builds with the other betas, while macOS keeps
-  # its own /desktop/<channel> site.
-  local desktop=""
-  if [ -n "$deploy_windows$deploy_macos" ]; then
-    desktop=1
-  fi
-
-  # The Conveyor signing root key has to exist before Gradle runs: the generated
-  # config includes it, so writeConveyorConfig embeds it.
-  local conveyor=""
-  if [ -n "$desktop" ]; then
-    conveyor="$(prepare_conveyor)"
-    ensure_conveyor_key "$conveyor"
-  fi
-
   # Assemble only what the selected platforms need. The APKs need the beta build
-  # type; the Linux AppImage comes from the jpackage app image; the Windows and
-  # macOS packages share the ordinary jars and the generated Conveyor config.
+  # type; the Linux AppImage comes from the jpackage app image.
   local gradle_tasks=()
   if [ -n "$deploy_android" ]; then
     gradle_tasks+=(assembleBeta)
   fi
   if [ -n "$deploy_linux" ]; then
     gradle_tasks+=(:desktopApp:createDistributable)
-  fi
-  if [ -n "$desktop" ]; then
-    gradle_tasks+=(:shared:jvmJar :ui:jvmJar :desktopApp:jar :desktopApp:writeConveyorConfig)
   fi
 
   echo "Assembling: ${gradle_tasks[*]}"
@@ -1236,11 +1202,9 @@ cmd_app_deploy_beta() {
   # Android manifest reads the stamp back from BuildConfig and the desktop one
   # from the resource :desktopApp writes, so each agrees with its package.
   local gradle_properties=()
-  if [ -n "$deploy_android$deploy_linux" ]; then
-    local build_time
-    build_time="$(date +%s%3N)"
-    gradle_properties+=("-PbtcmapBuildTime=$build_time")
-  fi
+  local build_time
+  build_time="$(date +%s%3N)"
+  gradle_properties+=("-PbtcmapBuildTime=$build_time")
   if [ -n "$deploy_linux" ]; then
     gradle_properties+=("-PbtcmapChannel=beta")
   fi
@@ -1251,9 +1215,6 @@ cmd_app_deploy_beta() {
   fi
 
   local appimage_out="desktopApp/build/compose/appimage/BTC-Map-x86_64.AppImage"
-  local windows_out="desktopApp/build/conveyor/beta-windows"
-  local mac_out="desktopApp/build/conveyor/beta-mac"
-  local beta_dest="$desktop_dest/beta/"
 
   if [ -n "$deploy_android" ]; then
     local apk_dir="app/build/outputs/apk/beta"
@@ -1345,38 +1306,49 @@ JSON
     purge_cdn "$builds_cdn_base/btcmap-beta.AppImage"
   fi
 
-  if [ -n "$deploy_windows" ]; then
-    # The Windows beta lives under /builds with the APKs and the AppImage, and
-    # with the same stable names they use, so the download a link points at
-    # never changes (see prepare_windows_beta_site for the renames).
-    build_desktop_packages "$conveyor" beta "$windows_out" "[windows.amd64]" \
-      "$builds_cdn_base" "btcmap-beta"
+}
 
-    local windows_site="$windows_out/site"
-    prepare_windows_beta_site "$windows_out" "$windows_site"
+cmd_deploy() {
+  parse_deploy_platforms "$@" || return 1
+  load_team_secrets bunny-api-key || return 1
+  assert_bunny_api_key
 
-    rsync -avz --progress --mkpath --chmod=D755,F644 "$windows_site"/ "$builds_dest"
-    purge_site_dir "$builds_cdn_base" "$windows_site"
-  fi
+  # Windows and macOS are Conveyor packages; the web app has nothing in common
+  # with them, so a web-only deploy skips Conveyor and the Gradle jar build.
+  if [ -n "$deploy_windows$deploy_macos" ]; then
+    # Resolve the signing key before Gradle runs: the generated Conveyor config
+    # includes it, so writeConveyorConfig has to embed it.
+    local conveyor
+    conveyor="$(prepare_conveyor)"
+    ensure_conveyor_key "$conveyor"
 
-  if [ -n "$deploy_macos" ]; then
-    build_desktop_packages "$conveyor" beta "$mac_out" "[mac.aarch64]"
+    # The release desktop packages come from the ordinary jars and the generated
+    # Conveyor config; no Android build type is involved.
+    local gradle_tasks=(:shared:jvmJar :ui:jvmJar :desktopApp:jar :desktopApp:writeConveyorConfig)
+    echo "Assembling: ${gradle_tasks[*]}"
+    ./gradlew "${gradle_tasks[@]}"
 
-    local mac_site="$mac_out/site"
-    prepare_macos_beta_site "$mac_out" "$mac_site"
+    if [ -n "$deploy_windows" ]; then
+      # The Windows release lives under /builds with stable names, so the
+      # download and update links never change (see prepare_windows_release_site).
+      local windows_out="desktopApp/build/conveyor/release-windows"
+      build_desktop_packages "$conveyor" release "$windows_out" "[windows.amd64]" \
+        "$builds_cdn_base" "btcmap"
 
-    # The archive lives with the other betas; the appcast and the rest of the
-    # update site stay on the desktop site because installed apps have that feed
-    # URL baked in.
-    rsync -avz --progress --mkpath --chmod=F644 \
-      "$mac_site/btcmap-beta-mac.zip" "$builds_dest/btcmap-beta-mac.zip"
-    rsync -avz --progress --mkpath --chmod=D755,F644 "$mac_site/site/" "$beta_dest"
+      local windows_site="$windows_out/site"
+      prepare_windows_release_site "$windows_out" "$windows_site"
 
-    # The part of the site whose names do not carry a version (the update
-    # metadata, the download page and the appcast) is overwritten in place, so
-    # the pull zone would keep serving its cached copy unless we purge it.
-    purge_site_dir "$desktop_cdn_base/beta" "$mac_site/site"
-    purge_cdn "$builds_cdn_base/btcmap-beta-mac.zip"
+      rsync -avz --progress --mkpath --chmod=D755,F644 "$windows_site"/ "$builds_dest"
+      purge_site_dir "$builds_cdn_base" "$windows_site"
+    fi
+
+    if [ -n "$deploy_macos" ]; then
+      local mac_out="desktopApp/build/conveyor/release-mac"
+      build_desktop_packages "$conveyor" release "$mac_out" "[mac.aarch64]"
+
+      rsync -avz --progress --mkpath --chmod=D755,F644 "$mac_out"/ "$desktop_dest/release/"
+      purge_site_dir "$desktop_cdn_base/release" "$mac_out"
+    fi
   fi
 
   if [ -n "$deploy_web" ]; then
@@ -1458,6 +1430,7 @@ main() {
   case "$cmd" in
     run) cmd_app_run "$@" ;;
     build) cmd_build "$@" ;;
+    deploy) cmd_deploy "$@" ;;
     deploy-beta) cmd_app_deploy_beta "$@" ;;
     app) cmd_app "$@" ;;
     help|-h|--help) print_usage ;;

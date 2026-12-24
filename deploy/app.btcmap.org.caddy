@@ -1,4 +1,4 @@
-# Installed as /etc/caddy/conf.d/app.btcmap.org by `./devtools deploy-beta --web`,
+# Installed as /etc/caddy/conf.d/app.btcmap.org by `./devtools deploy --web`,
 # which validates it and rolls back to the previous copy when Caddy rejects it.
 
 # The static wasm app, served directly and through the Bunny pull zone.
