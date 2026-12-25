@@ -17,16 +17,17 @@ import kotlinx.serialization.json.jsonPrimitive
  * compositor is actually configured with so the caller can apply it as the
  * composition's density instead.
  *
+ * The detected scale wins even when it is below AWT's: not every runtime rounds
+ * down. The JetBrains Runtime, which Compose Hot Reload launches the app with,
+ * rounds 175% up to 200%, which would otherwise make the whole UI 14% too big.
+ *
  * Only Wayland sessions are considered: an X11 session has no compositor scale
  * to recover, and the toolkit's own density is all there is.
  */
 internal fun waylandUiScale(current: Float): Float {
     if (!isWaylandSession()) return current
 
-    val detected = kscreenScale() ?: waylandInfoScale() ?: return current
-    // Only ever raise: if the toolkit already reports the same or a bigger
-    // factor there is nothing to recover, and shrinking the UI would be wrong.
-    return if (detected > current + 0.01f && detected <= 4f) detected else current
+    return kscreenScale() ?: waylandInfoScale() ?: current
 }
 
 private fun isWaylandSession(): Boolean {

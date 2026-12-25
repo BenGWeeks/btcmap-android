@@ -18,8 +18,10 @@ import org.btcmap.account.isAdmin
 import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deleteEvent
 import org.btcmap.api.deletePlaceImage
+import org.btcmap.api.getOsmUserAvatarUrl
 import org.btcmap.api.getPendingEvents
 import org.btcmap.api.getPlaceCoordinates
+import org.btcmap.api.getPlaceHistory
 import org.btcmap.api.getPlaceImages
 import org.btcmap.api.getPublicUser
 import org.btcmap.api.preferredName
@@ -63,8 +65,8 @@ import org.btcmap.util.rethrowIfCancellation
  * The map route, the app's root screen: the shared [MapScreen] wired to the
  * app services, the sync, the admin-only buttons and the sheets' actions.
  *
- * A place deep link or a feed row sets [openPlaceId], which the map selects and
- * moves to (falling back to the coordinates when the row is not cached yet). A
+ * A place deep link sets [openPlaceId], which the map selects and moves to
+ * (falling back to the coordinates when the place is not cached yet). A
  * selected marker opens the map's own sheet — the place sheet, or the event
  * sheet — rather than pushing a screen.
  */
@@ -293,6 +295,7 @@ internal fun MapRoute(
         onOpenUrl = { platform.openUrl(it) },
         addLocationLabels = labels.addLocation,
         locationErrorLabels = labels.mapLocationError,
+        mapContextMenuLabels = labels.mapContextMenu,
         noteSheetLabels = labels.noteSheet,
         poiSheetLabels = labels.poiSheet,
         onEditNote = { id, text ->
@@ -318,6 +321,8 @@ internal fun MapRoute(
         } else {
             null
         },
+        infraContentDescription = labels.infraTitle,
+        eventReviewContentDescription = labels.eventReviewTitle,
         pendingEventCount = pendingEventCount,
         reloadKey = reloadKey,
         showAttribution = services.settings.showAttribution,
@@ -354,6 +359,14 @@ internal fun MapRoute(
         },
         loadCommentAuthor = { id -> services.api.getPublicUser(id).preferredName },
         loadCommentAvatarUrl = { id -> services.api.commentAuthorAvatarUrl(id) },
+        loadPlaceHistory = { id ->
+            services.api.getPlaceHistory(
+                placeId = id.toString(),
+                days = 3650,
+                limit = 1000,
+            )
+        },
+        loadOsmUserAvatar = { id -> services.api.getOsmUserAvatarUrl(id) },
         onPlaceDismissed = {
             onSelectedPlaceIdChange(null)
             currentOpenPlaceId = null
@@ -446,6 +459,7 @@ internal fun MapRoute(
         formatDistance = labels.formatDistance,
         nominatimSearch = services.nominatimSearch,
         searchPlaceholder = labels.searchHint,
+        searchEmptyMessage = labels.searchNoResults,
         nominatimHeader = labels.searchOpenStreetMap,
         modifier = modifier,
     )

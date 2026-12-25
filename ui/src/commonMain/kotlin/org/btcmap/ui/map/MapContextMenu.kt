@@ -38,8 +38,8 @@ internal fun mapContextMenuItems(
 
 /**
  * A menu of actions anchored where the user invoked it, as a right-click does.
- * Shared by the search field's add action and the map's right-click context
- * menu, so both draw their rows the same way.
+ * Shared by the map's add FAB and its right-click context menu, so both draw
+ * their rows the same way.
  */
 @Composable
 internal fun MapContextMenu(
