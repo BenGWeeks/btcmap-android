@@ -26,10 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
 import org.btcmap.platform.ioDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.random.Random
 import org.btcmap.account.AccountSession
 import org.btcmap.account.canManageEvents
 import org.btcmap.api.Api
@@ -41,6 +42,7 @@ import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.getMyComments
 import org.btcmap.api.getMyEvents
 import org.btcmap.api.getMyPlaceImages
+import org.btcmap.api.getMyPlaceSubmissions
 import org.btcmap.api.placeImageUrl
 import org.btcmap.api.restoreComment
 import org.btcmap.api.revokeEvent
@@ -67,6 +69,9 @@ import org.btcmap.ui.map.EventMiniMap
 import org.btcmap.ui.map.EventsMapPoint
 import org.btcmap.ui.map.MyEventsMap
 import org.btcmap.ui.map.NoteMiniMap
+import org.btcmap.ui.map.SubmissionMapPoint
+import org.btcmap.ui.map.SubmissionMiniMap
+import org.btcmap.ui.map.SubmissionsMap
 import org.btcmap.util.toInstant
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.spatialk.geojson.Position
@@ -98,22 +103,22 @@ data class ProfileFormLabels(
     val cancel: String,
     val usernameChanged: String,
     val passwordChanged: String,
-    val changePhotoTitle: String = "Profile photo",
-    val addPhoto: String = "Add photo",
-    val changePhoto: String = "Change photo",
-    val removePhoto: String = "Delete photo",
-    val photoChanged: String = "Profile photo updated",
-    val photoRemoved: String = "Profile photo deleted",
-    val cropPhotoTitle: String = "Crop photo",
-    val cropPhotoHint: String = "Drag to move, pinch or scroll to zoom.",
-    val cropPhotoFailed: String = "Couldn't load this image.",
-    val zoom: String = "Zoom",
-    val zoomIn: String = "Zoom in",
-    val zoomOut: String = "Zoom out",
-    val displayName: String = "Display name",
-    val changeDisplayNameTitle: String = "Change display name",
-    val displayNameHint: String = "Shown publicly instead of your username. Leave blank to remove it.",
-    val displayNameChanged: String = "Display name updated",
+    val changePhotoTitle: String = org.btcmap.i18n.Strings.current()["profile_photo"],
+    val addPhoto: String = org.btcmap.i18n.Strings.current()["add_photo"],
+    val changePhoto: String = org.btcmap.i18n.Strings.current()["change_photo"],
+    val removePhoto: String = org.btcmap.i18n.Strings.current()["delete_photo"],
+    val photoChanged: String = org.btcmap.i18n.Strings.current()["photo_updated"],
+    val photoRemoved: String = org.btcmap.i18n.Strings.current()["photo_removed"],
+    val cropPhotoTitle: String = org.btcmap.i18n.Strings.current()["crop_photo"],
+    val cropPhotoHint: String = org.btcmap.i18n.Strings.current()["crop_photo_hint"],
+    val cropPhotoFailed: String = org.btcmap.i18n.Strings.current()["crop_photo_failed"],
+    val zoom: String = org.btcmap.i18n.Strings.current()["zoom"],
+    val zoomIn: String = org.btcmap.i18n.Strings.current()["zoom_in"],
+    val zoomOut: String = org.btcmap.i18n.Strings.current()["zoom_out"],
+    val displayName: String = org.btcmap.i18n.Strings.current()["display_name"],
+    val changeDisplayNameTitle: String = org.btcmap.i18n.Strings.current()["change_display_name"],
+    val displayNameHint: String = org.btcmap.i18n.Strings.current()["display_name_hint"],
+    val displayNameChanged: String = org.btcmap.i18n.Strings.current()["display_name_changed"],
 )
 
 /** The profile page the signed-in account sees, or one of its edit forms. */
@@ -138,7 +143,10 @@ fun ProfileScreen(
     formLabels: ProfileFormLabels,
     imagesLabels: UploadedImagesLabels,
     eventsLabels: MyEventsLabels,
+    submissionsLabels: MySubmissionsLabels,
     notesLabels: MyNotesLabels,
+    /** Opens a submission's review ticket in the host's browser. */
+    onOpenSubmissionTicket: (String) -> Unit = {},
     commentsLabels: MyCommentsLabels,
     savedPlacesLabels: SavedItemsLabels,
     savedAreasLabels: SavedItemsLabels,
@@ -149,6 +157,8 @@ fun ProfileScreen(
     onShowUploadedImagesChange: (Boolean) -> Unit,
     showMyEvents: Boolean,
     onShowMyEventsChange: (Boolean) -> Unit,
+    showMySubmissions: Boolean,
+    onShowMySubmissionsChange: (Boolean) -> Unit,
     showMyNotes: Boolean,
     onShowMyNotesChange: (Boolean) -> Unit,
     showMyComments: Boolean,
@@ -177,12 +187,13 @@ fun ProfileScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     // Unknown until the header's image loads; false hides the image after a delete.
     var hasAvatar by remember { mutableStateOf<Boolean?>(null) }
-    // A nonce so a fresh profile screen never reuses a cached missing-avatar
-    // response from before the picture was uploaded.
-    var avatarRevision by remember { mutableStateOf(Random.nextInt(1, Int.MAX_VALUE)) }
+    // Bumped after the picture is uploaded or removed so the stable avatar URL
+    // reloads, since its cached copies were just evicted.
+    var avatarReloadKey by remember { mutableStateOf(0) }
     // The picked photo waiting for the user to crop and confirm the upload.
     var pendingAvatarPhoto by remember { mutableStateOf<ByteArray?>(null) }
     val scope = rememberCoroutineScope()
+    val imageLoader = SingletonImageLoader.get(LocalPlatformContext.current)
 
     suspend fun reload() {
         account = withContext(ioDispatcher) { db.user.select() }
@@ -223,7 +234,7 @@ fun ProfileScreen(
                 userId = user.id,
                 width = USER_AVATAR_IMAGE_SIZE,
                 height = USER_AVATAR_IMAGE_SIZE,
-            ) + "&v=$avatarRevision"
+            )
         }
     }
     when {
@@ -351,6 +362,57 @@ fun ProfileScreen(
             },
         )
 
+        showMySubmissions -> MySubmissionsScreen(
+            labels = submissionsLabels,
+            load = {
+                api.getMyPlaceSubmissions().map { submission ->
+                    MySubmissionUi(
+                        id = submission.id,
+                        lat = submission.lat,
+                        lon = submission.lon,
+                        name = submission.name,
+                        category = submission.category,
+                        createdAt = submission.createdAt,
+                        status = MySubmissionStatus.fromSubmission(
+                            closedAt = submission.closedAt,
+                            revoked = submission.revoked,
+                        ),
+                        ticketUrl = submission.ticketUrl,
+                    )
+                }
+            },
+            onOpenTicket = onOpenSubmissionTicket,
+            map = { submission, mapModifier ->
+                SubmissionMiniMap(
+                    lat = submission.lat,
+                    lon = submission.lon,
+                    styleUrl = mapStyleUrl,
+                    styleJson = mapStyleJson,
+                    palette = markerPalette(settings),
+                    modifier = mapModifier,
+                )
+            },
+            overviewMap = { submissions, fitSubmissions, selectedId, onSelect, onDeselect, mapModifier ->
+                SubmissionsMap(
+                    points = submissions.map { SubmissionMapPoint(it.id, it.lat, it.lon) },
+                    fitPoints = fitSubmissions.map { SubmissionMapPoint(it.id, it.lat, it.lon) },
+                    selectedId = selectedId,
+                    styleUrl = mapStyleUrl,
+                    styleJson = mapStyleJson,
+                    palette = markerPalette(settings),
+                    fallbackCamera = CameraPosition(
+                        center = Position(settings.mapCenterLon, settings.mapCenterLat),
+                        zoom = settings.mapZoom,
+                        bearing = settings.mapBearing,
+                        pitch = settings.mapTilt,
+                    ),
+                    onSelect = onSelect,
+                    onDeselect = onDeselect,
+                    modifier = mapModifier,
+                )
+            },
+        )
+
         showMyComments -> MyCommentsScreen(
             labels = commentsLabels,
             load = {
@@ -421,8 +483,9 @@ fun ProfileScreen(
                     outputSize = AVATAR_UPLOAD_SIZE,
                 )
                 api.setMyAvatar(cropped)
+                imageLoader.evictUserAvatar(api, current.id)
                 hasAvatar = true
-                avatarRevision++
+                avatarReloadKey++
                 message = formLabels.photoChanged
                 pendingAvatarPhoto = null
             },
@@ -465,6 +528,7 @@ fun ProfileScreen(
                 password = formLabels.passwordMask,
                 labels = profileLabels,
                 avatarUrl = avatarUrl,
+                avatarReloadKey = avatarReloadKey,
                 hasAvatar = hasAvatar == true,
                 displayName = current.displayName,
                 osmId = current.osmId,
@@ -512,8 +576,9 @@ fun ProfileScreen(
                             // is the state the user asked for.
                             if (e.code != 404) throw e
                         }
+                        imageLoader.evictUserAvatar(api, current.id)
                         hasAvatar = false
-                        avatarRevision++
+                        avatarReloadKey++
                         message = formLabels.photoRemoved
                     } catch (t: Throwable) {
                         errorMessage = t.message ?: t.toString()
@@ -536,6 +601,10 @@ fun ProfileScreen(
             onOpenMyEvents = {
                 message = null
                 onShowMyEventsChange(true)
+            },
+            onOpenMySubmissions = {
+                message = null
+                onShowMySubmissionsChange(true)
             },
             onOpenMyNotes = {
                 message = null

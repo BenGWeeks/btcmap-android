@@ -4,9 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * The add-location chooser's rows, shared by the search field's action and the
- * map's right-click context menu, so both present the same choices in the same
- * order.
+ * The add-location chooser's rows, shared by the map's add FAB and its
+ * right-click context menu, so both present the same choices in the same order.
  */
 class AddLocationItemsTest {
 

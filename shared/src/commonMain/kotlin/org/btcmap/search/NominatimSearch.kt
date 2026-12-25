@@ -29,6 +29,16 @@ data class NominatimPlace(
     val name: String,
     /** The element in the API's `<type>/<id>` form, when Nominatim returned one. */
     val osmId: String? = null,
+    /** What the feature is, in Nominatim's vocabulary: `city`, `lake`, `volcano`. */
+    val type: String? = null,
+    /**
+     * The coarser kind Nominatim files the result under — `city` where [type] is
+     * the bare `administrative`, `country`, `house`, `road`. It is what tells a
+     * city from a country, both of which are `administrative` to OpenStreetMap.
+     */
+    val addressType: String? = null,
+    /** The family [type] belongs to: `boundary`, `natural`, `amenity`, `highway`. */
+    val category: String? = null,
 )
 
 /**
@@ -138,7 +148,18 @@ class NominatimSearch(
             } else {
                 null
             }
-            NominatimPlace(lat = lat, lon = lon, name = name, osmId = osmId)
+            val type = place["type"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            val addressType = place["addresstype"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            val category = place["category"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            NominatimPlace(
+                lat = lat,
+                lon = lon,
+                name = name,
+                osmId = osmId,
+                type = type,
+                addressType = addressType,
+                category = category,
+            )
         }
     }.getOrDefault(emptyList())
 

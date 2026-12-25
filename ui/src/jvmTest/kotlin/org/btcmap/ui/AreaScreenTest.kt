@@ -216,47 +216,6 @@ class AreaScreenTest {
     }
 
     @Test
-    fun activityGlyph_usesTheSummaryVerb() {
-        fun item(summary: String, changes: List<AreaActivityChange> = emptyList()) = AreaActivityItem(
-            placeId = 1,
-            placeName = "Cafe",
-            osmType = "node",
-            osmId = 1,
-            version = 1,
-            changesetId = null,
-            osmUserId = null,
-            osmUserName = "alice",
-            osmUrl = "https://www.openstreetmap.org/node/1",
-            summary = summary,
-            changes = changes,
-            date = "2026-04-20T12:00:00Z",
-        )
-
-        assertEquals("edit", item("alice updated 3 tags for Cafe").activityGlyph())
-        assertEquals("add_location", item("alice added Cafe").activityGlyph())
-        assertEquals(
-            "add_location",
-            item("alice added website = https://cafe.example for Cafe").activityGlyph(),
-        )
-        assertEquals("history", item("alice changed website for Cafe").activityGlyph())
-        assertEquals(
-            "verified",
-            item(
-                "alice verified Cafe",
-                listOf(
-                    AreaActivityChange(
-                        AreaActivityChange.TYPE_TAG_CHANGED,
-                        "check_date",
-                        "2025-01-01",
-                        "2026-01-01",
-                        "Changed check_date",
-                    ),
-                ),
-            ).activityGlyph(),
-        )
-    }
-
-    @Test
     fun activity_showsRecentEditsAndOpensOsm() {
         val item = AreaActivityItem(
             placeId = 38625,
@@ -265,6 +224,7 @@ class AreaScreenTest {
             osmId = 123456789,
             version = 3,
             changesetId = 987654,
+            userId = null,
             osmUserId = 12345,
             osmUserName = "alice",
             osmUrl = "https://www.openstreetmap.org/node/123456789",
@@ -306,7 +266,9 @@ class AreaScreenTest {
             }
             onNodeWithTag(AREA_ACTIVITY_TITLE_TAG).assertIsDisplayed()
             onNodeWithTag(AREA_ACTIVITY_CARD_TAG).assertIsDisplayed()
-            onNodeWithText("alice changed website for Example Cafe").assertIsDisplayed()
+            onNodeWithText(
+                "alice changed website from https://old.example to https://new.example for Example Cafe",
+            ).assertIsDisplayed()
             onNodeWithText("2 hours ago").assertIsDisplayed()
             onNodeWithTag(AREA_ACTIVITY_ROW_TAG).performClick()
         }
@@ -321,13 +283,36 @@ class AreaScreenTest {
                 placeName = "Place $index",
                 osmType = "node",
                 osmId = index.toLong(),
-                version = 1,
+                version = 2,
                 changesetId = null,
+                userId = null,
                 osmUserId = null,
                 osmUserName = "alice",
                 osmUrl = "https://www.openstreetmap.org/node/$index",
                 summary = "alice updated Place $index",
-                changes = emptyList(),
+                changes = listOf(
+                    AreaActivityChange(
+                        type = AreaActivityChange.TYPE_TAG_CHANGED,
+                        key = "website",
+                        oldValue = "https://old.example",
+                        newValue = "https://new.example",
+                        description = "Changed website",
+                    ),
+                    AreaActivityChange(
+                        type = AreaActivityChange.TYPE_TAG_CHANGED,
+                        key = "phone",
+                        oldValue = "+1",
+                        newValue = "+2",
+                        description = "Changed phone",
+                    ),
+                    AreaActivityChange(
+                        type = AreaActivityChange.TYPE_TAG_CHANGED,
+                        key = "email",
+                        oldValue = "old@example.com",
+                        newValue = "new@example.com",
+                        description = "Changed email",
+                    ),
+                ),
                 date = "2026-04-20T12:00:00Z",
             )
         }
@@ -354,11 +339,11 @@ class AreaScreenTest {
                 }
             }
             onAllNodesWithTag(AREA_ACTIVITY_ROW_TAG).assertCountEquals(5)
-            onNodeWithText("alice updated Place 6").assertDoesNotExist()
+            onNodeWithText("alice updated 3 tags for Place 6").assertDoesNotExist()
             onNodeWithTag(AREA_ACTIVITY_EXPAND_TAG).performClick()
             onAllNodesWithTag(AREA_ACTIVITY_ROW_TAG).assertCountEquals(7)
-            onNodeWithText("alice updated Place 6").assertIsDisplayed()
-            onNodeWithText("alice updated Place 7").assertIsDisplayed()
+            onNodeWithText("alice updated 3 tags for Place 6").assertIsDisplayed()
+            onNodeWithText("alice updated 3 tags for Place 7").assertIsDisplayed()
             onNodeWithText("Show less").assertIsDisplayed()
             onNodeWithTag(AREA_ACTIVITY_EXPAND_TAG).performClick()
             onAllNodesWithTag(AREA_ACTIVITY_ROW_TAG).assertCountEquals(5)

@@ -8,11 +8,11 @@ import org.btcmap.dbstats.DbStatsLabels
 import org.btcmap.i18n.Strings
 import org.btcmap.imagestats.ImageStatsLabels
 import org.btcmap.place.ReportType
-import org.btcmap.settings.ActivityInterval
 import org.btcmap.settings.MapColor
 import org.btcmap.settings.MapStyle
 import org.btcmap.sync.SyncState
 import org.btcmap.ui.map.AddLocationLabels
+import org.btcmap.ui.map.MapContextMenuLabels
 
 /**
  * Builds the shared [AppLabels] from the cross-platform [strings], so the Android
@@ -116,10 +116,14 @@ fun appLabels(
         websitePlaceholder = strings["website_placeholder"],
         description = strings["description_optional"],
         descriptionPlaceholder = strings["description_placeholder"],
+        verificationNote = strings["add_place_verification_note"],
         dragMap = strings["add_location_drag_to_adjust"],
+        zoomIn = strings["zoom_in"],
+        zoomOut = strings["zoom_out"],
         required = strings["field_required"],
         submit = strings["submit_place"],
         submitted = strings["place_submitted"],
+        submittedMessage = strings["add_place_submitted_message"],
         backToMap = strings["back_to_map"],
         error = errorDialogLabels(strings),
     ),
@@ -219,23 +223,6 @@ fun appLabels(
             strings.format("image_stats_size_of", formatBytes(used), formatBytes(max))
         },
     ),
-    feedTitle = strings["activity_feed_title"],
-    feedLocalTab = strings["activity_tab_local"],
-    feedSavedTab = strings["activity_tab_saved"],
-    feedFilter = strings["filter"],
-    feedAreasLabel = strings["activity_filter_areas"],
-    feedIntervalLabel = strings["activity_interval"],
-    feedIntervalName = { strings[it.labelKey()] },
-    feedEmptyLocal = strings["activity_empty_local"],
-    feedEmptySavedSignedOut = strings["activity_empty_saved_signed_out"],
-    feedEmptySavedNoItems = strings["activity_empty_saved_no_items"],
-    feedEmptySavedNoActivity = strings["activity_empty_saved_no_activity"],
-    feedError = strings.format(
-        "failed_to_load_tap_to_retry",
-        strings["failed_to_load"],
-        strings["tap_to_retry"],
-    ),
-    feedRow = { item -> activityFeedRow(strings, item, formatFeedDate) },
     ok = strings["ok"],
     noteSheet = NoteSheetLabels(
         title = strings["note_text"],
@@ -306,6 +293,8 @@ fun appLabels(
         manageCommentsSecondary = strings["manage_comments_secondary"],
         managePlaceImages = strings["manage_place_images"],
         managePlaceImagesSecondary = strings["manage_place_images_secondary"],
+        manageSubmissions = strings["manage_submissions"],
+        manageSubmissionsSecondary = strings["manage_submissions_secondary"],
         sectionMap = strings["settings_section_map"],
         sectionData = strings["settings_section_data"],
         sectionAdmin = strings["settings_section_admin"],
@@ -339,6 +328,8 @@ fun appLabels(
         failed = strings["manage_areas_failed"],
         retry = strings["retry"],
         notVerified = strings["not_verified"],
+        earth = strings["earth"],
+        areaTypeName = { type -> localizedAreaTypeName(type, strings) },
     ),
     manageCommentsTitle = strings["manage_comments"],
     manageComments = ManageCommentsLabels(
@@ -378,12 +369,36 @@ fun appLabels(
             cancel = strings["cancel"],
         ),
     ),
+    manageSubmissionsTitle = strings["manage_submissions"],
+    manageSubmissions = ManageSubmissionsLabels(
+        empty = strings["manage_submissions_empty"],
+        failed = strings["manage_submissions_failed"],
+        retry = strings["retry"],
+        date = formatFeedDate,
+        viewTicket = strings["my_submissions_view_ticket"],
+        filterTitle = strings["manage_submissions_filter_title"],
+        filterDate = strings["manage_submissions_filter_date"],
+        filterArea = strings["manage_submissions_filter_area"],
+        filterOrigin = strings["manage_submissions_filter_origin"],
+        filterOff = strings["manage_submissions_filter_off"],
+        filterOneDay = strings["manage_submissions_filter_one_day"],
+        filterSevenDays = strings["manage_submissions_filter_seven_days"],
+        filterThirtyDays = strings["manage_submissions_filter_thirty_days"],
+        filterClear = strings["manage_submissions_filter_clear"],
+        filterDone = strings["manage_submissions_filter_done"],
+        areaSearch = strings["manage_areas_search"],
+        areaNoMatches = strings["manage_areas_no_matches"],
+        add = strings["add"],
+        removeArea = { strings.format("manage_submissions_filter_remove_area", it) },
+        earth = strings["earth"],
+    ),
     editRoles = strings["edit_roles"],
     roleName = { role -> strings[roleNameKey(role)] },
     editGeofence = strings["edit_geofence"],
     geofenceSearch = strings["geofence_search"],
     geofenceNoMatches = strings["geofence_no_matches"],
     editArea = strings["edit_area"],
+    areaTypeName = { type -> localizedAreaTypeName(type, strings) },
     verifyArea = strings["btn_verify"],
     editName = strings["edit_name"],
     nameField = strings["name"],
@@ -393,6 +408,7 @@ fun appLabels(
     profileTitle = strings["profile"],
     uploadedImagesTitle = strings["uploaded_images"],
     myEventsTitle = strings["my_events"],
+    mySubmissionsTitle = strings["my_submissions"],
     myNotesTitle = strings["my_notes"],
     myCommentsTitle = strings["my_comments"],
     savedPlacesTitle = strings["saved_places"],
@@ -407,6 +423,7 @@ fun appLabels(
         editPassword = strings["change_password"],
         uploadedImages = strings["uploaded_images"],
         myEvents = strings["my_events"],
+        mySubmissions = strings["my_submissions"],
         myNotes = strings["my_notes"],
         myComments = strings["my_comments"],
         profilePhoto = strings["profile_photo"],
@@ -478,6 +495,17 @@ fun appLabels(
         dateRange = { date, start, end ->
             strings.format("event_date_time_range", date, start, end)
         },
+    ),
+    mySubmissions = MySubmissionsLabels(
+        empty = strings["my_submissions_empty"],
+        failed = strings["my_submissions_failed"],
+        retry = strings["retry"],
+        statusPending = strings["my_submissions_status_pending"],
+        statusClosed = strings["my_submissions_status_closed"],
+        statusRevoked = strings["my_submissions_status_revoked"],
+        date = formatFeedDate,
+        viewTicket = strings["my_submissions_view_ticket"],
+        moreActions = strings["more_actions"],
     ),
     myNotes = MyNotesLabels(
         empty = strings["my_notes_empty"],
@@ -560,7 +588,11 @@ fun appLabels(
         reasons = strings["map_location_error_reasons"],
         other = { detail -> strings.format("map_location_error_other", detail) },
     ),
+    mapContextMenu = MapContextMenuLabels(
+        copyCoordinates = strings["copy_coordinates"],
+    ),
     searchHint = strings["search_hint"],
+    searchNoResults = strings["no_results"],
     searchOpenStreetMap = strings["search_openstreetmap"],
     osmAttribution = strings["osm_attribution"],
     formatDistance = { meters ->
@@ -706,15 +738,6 @@ private fun SyncState.labelKey(): String = when (this) {
     SyncState.SyncingAreas -> "db_stats_sync_state_syncing_areas"
     SyncState.SyncingData -> "db_stats_sync_state_syncing_data"
     SyncState.SyncingNotes -> "db_stats_sync_state_syncing_notes"
-}
-
-/** The string key for each activity interval. */
-private fun ActivityInterval.labelKey(): String = when (this) {
-    ActivityInterval.Day -> "activity_interval_day"
-    ActivityInterval.Week -> "activity_interval_week"
-    ActivityInterval.Month -> "activity_interval_month"
-    ActivityInterval.HalfYear -> "activity_interval_half_year"
-    ActivityInterval.Year -> "activity_interval_year"
 }
 
 /** The string key for each map style's display name. */

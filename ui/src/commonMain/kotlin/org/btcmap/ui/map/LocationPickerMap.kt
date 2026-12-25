@@ -12,10 +12,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import kotlinx.coroutines.flow.filterIsInstance
+import org.btcmap.map.normalizeLongitude
 import org.btcmap.ui.DEFAULT_NOTE_ICON
 import org.btcmap.ui.LocalIconFont
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.map.MapEvent
+import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.style.BaseStyle
@@ -58,22 +60,37 @@ fun LocationPickerMap(
     noteIcon: String = DEFAULT_NOTE_ICON,
     /** A coordinate to recentre on, or null to leave the camera alone. */
     moveTo: LocationMove? = null,
+    /** Receives the map state so the host's zoom buttons can drive the camera. */
+    onState: ((MapState) -> Unit)? = null,
 ) {
     val state = rememberMapState(
         baseStyle = if (styleJson != null) BaseStyle.Json(styleJson) else BaseStyle.Uri(styleUrl),
-        initialCameraPosition = CameraPosition(center = Position(lon, lat), zoom = LOCATION_PICKER_ZOOM),
+        initialCameraPosition = CameraPosition(
+            center = Position(normalizeLongitude(lon), lat),
+            zoom = LOCATION_PICKER_ZOOM,
+        ),
     ) { }
+
+    LaunchedEffect(state) {
+        onState?.invoke(state)
+    }
 
     LaunchedEffect(state, onCenterChanged) {
         state.events.filterIsInstance<MapEvent.CameraMoveEnded>().collect {
-            state.cameraPosition.center.let { onCenterChanged(it.latitude, it.longitude) }
+            state.cameraPosition.center.let { center ->
+                if (center.latitude.isFinite() && center.longitude.isFinite()) {
+                    onCenterChanged(center.latitude, normalizeLongitude(center.longitude))
+                }
+            }
         }
     }
 
     LaunchedEffect(state, moveTo) {
         val target = moveTo ?: return@LaunchedEffect
         state.moveCamera(
-            state.cameraPosition.copy(center = Position(target.lon, target.lat)).toCameraUpdate(),
+            state.cameraPosition.copy(
+                center = Position(normalizeLongitude(target.lon), target.lat),
+            ).toCameraUpdate(),
         )
     }
 

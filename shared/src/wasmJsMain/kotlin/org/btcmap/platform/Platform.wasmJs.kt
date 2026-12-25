@@ -4,17 +4,32 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.isoDayNumber
+import kotlin.js.ExperimentalWasmJsInterop
 
 actual val ioDispatcher: CoroutineDispatcher = Dispatchers.Default
 
 actual val runsOnSingleThread: Boolean = true
 
-/** The single-threaded browser host keeps a plain override; null follows English. */
+/** The single-threaded browser host keeps a plain override; null follows the browser. */
 actual var languageOverride: String? = null
 
-actual fun currentLanguage(): String = languageOverride?.substringBefore('-') ?: "en"
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun(
+    """() => {
+        const languages = navigator.languages;
+        if (languages && languages.length) {
+            for (const language of languages) {
+                if (language) return language;
+            }
+        }
+        return navigator.language || "en";
+    }"""
+)
+private external fun browserLocale(): String
 
-actual fun currentLocale(): String = languageOverride ?: "en"
+actual fun currentLocale(): String = languageOverride ?: browserLocale()
+
+actual fun currentLanguage(): String = currentLocale().substringBefore('-')
 
 /**
  * Simple thousands grouping. The browser's `Intl.NumberFormat` is the proper

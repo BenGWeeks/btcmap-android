@@ -11,6 +11,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -226,12 +228,13 @@ private fun SavedItemRow(
         IconButton(
             onClick = onDelete,
             enabled = !deleting,
-            modifier = Modifier.testTag(SAVED_ITEMS_DELETE_TAG_PREFIX + item.id),
+            modifier = Modifier.testTag(SAVED_ITEMS_DELETE_TAG_PREFIX + item.id)
+                .semantics { contentDescription = "$deleteDescription ${item.name}" },
         ) {
             if (deleting) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             } else {
-                MaterialSymbol(glyph = "delete", contentDescription = "$deleteDescription ${item.name}")
+                MaterialSymbol(glyph = "delete", contentDescription = null)
             }
         }
     }
@@ -288,7 +291,7 @@ private fun SavedTypeFilter(
                 modifier = Modifier.testTag("saved-type"),
             )
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                for (type in listOf(null) + types.sortedBy(label)) {
+                for (type in listOf(null) + types) {
                     DropdownMenuItem(
                         text = { Text(label(type ?: "all")) },
                         trailingIcon = { if (selected == type) MaterialSymbol("check", null) },

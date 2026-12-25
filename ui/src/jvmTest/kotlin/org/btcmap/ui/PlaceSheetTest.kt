@@ -1,6 +1,10 @@
 package org.btcmap.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -25,7 +29,7 @@ import kotlin.time.Instant
 class PlaceSheetTest {
 
     @Test
-    fun withoutPhotos_showsPlaceholderAndAddTile() {
+    fun withoutPhotos_showsSingleAddTile() {
         runComposeUiTest {
             setContent {
                 AppTheme {
@@ -39,8 +43,8 @@ class PlaceSheetTest {
                     )
                 }
             }
-            onNodeWithTag(PLACE_PHOTO_PLACEHOLDER_TAG).assertExists()
             onNodeWithTag(PLACE_ADD_PHOTO_TAG).assertExists()
+            onNodeWithTag(PLACE_PHOTO_PLACEHOLDER_TAG).assertDoesNotExist()
             onAllNodesWithTag(PLACE_PHOTO_TAG_PREFIX + 0).assertCountEquals(0)
         }
     }
@@ -107,13 +111,14 @@ class PlaceSheetTest {
                 }
             }
             onNodeWithTag(PLACE_PHOTO_TAG_PREFIX + 0).assertDoesNotExist()
-            onNodeWithTag(PLACE_PHOTO_PLACEHOLDER_TAG).assertExists()
+            onNodeWithTag(PLACE_ADD_PHOTO_TAG).assertExists()
 
             runOnIdle { photos.value = listOf(photo(0)) }
             waitUntil(timeoutMillis = 5_000) {
                 onAllNodesWithTag(PLACE_PHOTO_TAG_PREFIX + 0).fetchSemanticsNodes().isNotEmpty()
             }
-            onNodeWithTag(PLACE_PHOTO_PLACEHOLDER_TAG).assertDoesNotExist()
+            onNodeWithTag(PLACE_PHOTO_TAG_PREFIX + 0).assertExists()
+            onNodeWithTag(PLACE_ADD_PHOTO_TAG).assertExists()
         }
     }
 
@@ -244,14 +249,22 @@ class PlaceSheetTest {
                                 placeName = "Kart Cafe",
                                 osmType = "node",
                                 osmId = 123L,
-                                version = 2L,
+                                version = 1L,
                                 changesetId = null,
                                 userId = null,
                                 osmUserId = 12345L,
                                 osmUserName = "alice",
                                 osmUrl = "https://www.openstreetmap.org/node/123",
-                                summary = "alice added website",
-                                changes = emptyList(),
+                                summary = null,
+                                changes = listOf(
+                                    org.btcmap.api.AreaActivityChange(
+                                        type = org.btcmap.api.AreaActivityChange.TYPE_TAG_ADDED,
+                                        key = "website",
+                                        oldValue = null,
+                                        newValue = "https://new.example",
+                                        description = "",
+                                    ),
+                                ),
                                 commentId = null,
                                 comment = null,
                                 anonymous = null,
@@ -313,18 +326,18 @@ class PlaceSheetTest {
             onNodeWithText("Great coffee").assertDoesNotExist()
 
             onNodeWithTag(PLACE_ACTIVITY_TAB_TAG).performClick()
-            onNodeWithText("alice added website").assertExists()
+            onNodeWithText("alice added Kart Cafe").assertExists()
             onNodeWithText("Great coffee").assertExists()
             onNodeWithText("Boosted for 30 days").assertExists()
             onNodeWithText("Named comment").assertDoesNotExist()
 
-            onNodeWithText("alice added website").performClick()
+            onNodeWithText("alice added Kart Cafe").performClick()
             assertEquals(listOf("https://www.openstreetmap.org/node/123"), openedUrls)
         }
     }
 
     @Test
-    fun inlineOverflow_revealsTheItemsUnderTheHeader() {
+    fun overflowMenu_revealsTheSiteLinks() {
         runComposeUiTest {
             setContent {
                 AppTheme {
@@ -335,13 +348,72 @@ class PlaceSheetTest {
                         bookmarked = false,
                         strings = strings(),
                         onAction = {},
-                        overflowInline = true,
                     )
                 }
             }
-            onNodeWithText("View on BTC Map").assertDoesNotExist()
+            onNodeWithText("Open in browser").assertDoesNotExist()
             onNodeWithTag(PLACE_OVERFLOW_TAG).performClick()
-            onNodeWithText("View on BTC Map").assertIsDisplayed()
+            onNodeWithText("Open in browser").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun narrowHeader_hidesTheActionsBehindTheOverflow() {
+        val actions = mutableListOf<PlaceAction>()
+        var expanded = false
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    Box(modifier = Modifier.size(200.dp, 600.dp)) {
+                        PlaceDetails(
+                            place = place(name = "Cooling Solutions"),
+                            comments = emptyList(),
+                            photos = emptyList(),
+                            bookmarked = false,
+                            strings = strings(),
+                            onAction = { actions += it },
+                            onOpenFullScreen = { expanded = true },
+                        )
+                    }
+                }
+            }
+            onNodeWithTag(PLACE_FULL_SCREEN_TAG).assertDoesNotExist()
+            onNodeWithTag(PLACE_DIRECTIONS_TAG).assertDoesNotExist()
+            onNodeWithTag(PLACE_WATCH_TAG).assertDoesNotExist()
+            onNodeWithTag(PLACE_SHARE_TAG).assertDoesNotExist()
+            onNodeWithTag(PLACE_OVERFLOW_TAG).performClick()
+            onNodeWithText("Open full screen").performClick()
+            onNodeWithTag(PLACE_OVERFLOW_TAG).performClick()
+            onNodeWithText("Directions").performClick()
+            onNodeWithTag(PLACE_OVERFLOW_TAG).performClick()
+            onNodeWithText("Share").performClick()
+        }
+        assertEquals(true, expanded)
+        assertEquals(listOf(PlaceAction.Directions, PlaceAction.Share), actions)
+    }
+
+    @Test
+    fun header_keepsTheActionsThatFitBesideTheTitle() {
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    Box(modifier = Modifier.size(360.dp, 600.dp)) {
+                        PlaceDetails(
+                            place = place(name = "Cooling Solutions"),
+                            comments = emptyList(),
+                            photos = emptyList(),
+                            bookmarked = false,
+                            strings = strings(),
+                            onAction = {},
+                            onOpenFullScreen = {},
+                        )
+                    }
+                }
+            }
+            onNodeWithTag(PLACE_DIRECTIONS_TAG).assertExists()
+            onNodeWithTag(PLACE_FULL_SCREEN_TAG).assertDoesNotExist()
+            onNodeWithTag(PLACE_OVERFLOW_TAG).performClick()
+            onNodeWithText("Open full screen").assertIsDisplayed()
         }
     }
 
@@ -374,13 +446,13 @@ class PlaceSheetTest {
         fullUrl = "https://example.invalid/$index-full.jpg",
     )
 
-    private fun place() = Place(
+    private fun place(name: String = "Kart Cafe") = Place(
         id = PLACE_ID,
         updatedAt = Instant.parse("2024-01-01T00:00:00Z"),
         lat = 0.0,
         lon = 0.0,
         icon = "storefront",
-        name = "Kart Cafe",
+        name = name,
         localizedName = null,
         verifiedAt = null,
         address = null,
@@ -403,7 +475,7 @@ class PlaceSheetTest {
         directions = "Directions",
         openFullScreen = "Open full screen",
         share = "Share",
-        viewOnBtcmap = "View on BTC Map",
+        viewOnBtcmap = "Open in browser",
         viewOnOsm = "View on OSM",
         editOnOsm = "Edit on OSM",
         notVerified = "Not verified",
