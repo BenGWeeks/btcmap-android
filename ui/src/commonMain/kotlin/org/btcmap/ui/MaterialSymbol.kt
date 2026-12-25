@@ -45,9 +45,15 @@ fun MaterialSymbol(
         return
     }
 
+    val font = LocalIconFont.current
+    if (font == null) {
+        // Keep the accessible name and layout without rendering a raw ligature.
+        androidx.compose.foundation.layout.Box(modifier.then(semantics).size(with(LocalDensity.current) { size.toDp() }))
+        return
+    }
     Text(
         text = glyph,
-        fontFamily = LocalIconFont.current,
+        fontFamily = font,
         fontSize = size,
         color = tint,
         modifier = modifier.then(semantics),

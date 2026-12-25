@@ -35,6 +35,14 @@ class LucideIconTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun missingFontNeverRendersARawSymbolName() = runComposeUiTest {
+        setContent { AppTheme { MaterialSymbol("3d_rotation", "Rotate") } }
+        onNodeWithContentDescription("Rotate").assertExists()
+        onNodeWithText("3d_rotation").assertDoesNotExist()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun labelSurvivesWithoutExposingTheSymbolKey() = runComposeUiTest {
         setContent { AppTheme { MaterialSymbol("my_location", "Locate me") } }
         onNodeWithContentDescription("Locate me").assertExists()

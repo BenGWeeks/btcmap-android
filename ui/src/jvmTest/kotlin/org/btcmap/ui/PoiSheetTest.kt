@@ -21,8 +21,8 @@ class PoiSheetTest {
         copied = "Copied to clipboard",
         addAsMerchant = "It accepts bitcoins",
         addAsNote = "Save as note",
-        viewOnOsm = "View on openstreetmap.org",
-        editOnOsm = "Edit on openstreetmap.org",
+        viewOnOsm = "View on OSM",
+        editOnOsm = "Edit on OSM",
     )
 
     @Test

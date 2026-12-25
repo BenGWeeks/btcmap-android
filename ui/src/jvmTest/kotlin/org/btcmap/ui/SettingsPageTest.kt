@@ -341,6 +341,46 @@ class SettingsPageTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun manageSubmissionsRow_isShownToAdminsAndOpensTheScreen() {
+        signIn(roles = listOf("admin"))
+        var opened = false
+        runComposeUiTest {
+            setContent {
+                SettingsPage(
+                    settings,
+                    db,
+                    TEST_SETTINGS_PAGE_LABELS,
+                    onOpenAccount = {},
+                    onOpenColors = {},
+                    onOpenDbStats = {},
+                    onOpenManageSubmissions = { opened = true },
+                )
+            }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Click to see your profile").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNode(hasScrollAction()).performScrollToNode(hasText("Manage submissions"))
+            onNodeWithText("Manage submissions").performClick()
+        }
+        assertTrue(opened)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun manageSubmissionsRow_isHiddenFromAreaManagersWithoutAnAdminRole() {
+        signIn(roles = listOf("area_manager"))
+        runComposeUiTest {
+            setContent { SettingsPage(settings, db, TEST_SETTINGS_PAGE_LABELS, onOpenAccount = {}, onOpenColors = {}, onOpenDbStats = {}) }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Click to see your profile").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNode(hasScrollAction()).performScrollToNode(hasText("Manage areas"))
+            onAllNodesWithText("Manage submissions").assertCountEquals(0)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun aboutGroup_isHiddenWithoutAVersionLabel() {
         runComposeUiTest {
             setContent { SettingsPage(settings, db, TEST_SETTINGS_PAGE_LABELS, onOpenAccount = {}, onOpenColors = {}, onOpenDbStats = {}) }

@@ -56,12 +56,14 @@ internal fun NoteIconPicker(
 
     // The icons matching what the user typed, searched across every glyph the
     // bundled font defines. Nothing is offered until a query narrows the set.
-    val iconMatches = remember(iconQuery) {
+    val iconMatches = remember(iconQuery, selectedIcon) {
         val query = iconQuery.trim()
         if (query.isEmpty()) {
             emptyList()
         } else {
             MATERIAL_SYMBOL_NAMES.filter { it.contains(query, ignoreCase = true) }
+                .sortedByDescending { it == selectedIcon }
+                .distinctBy { lucidePathData(it) ?: it }
         }
     }
 

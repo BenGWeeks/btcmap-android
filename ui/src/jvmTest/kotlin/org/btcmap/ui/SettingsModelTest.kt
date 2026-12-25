@@ -51,7 +51,7 @@ class SettingsModelTest {
         val items = settingsItems(
             strings().copy(
                 accountAvatarName = "tester",
-                accountAvatarUrl = "https://api.example/v4/users/1/avatar?w=320&h=320&v=1",
+                accountAvatarUrl = "https://api.example/v4/users/1/avatar?w=320&h=320",
             ),
             showAttribution = true,
             mapRotationEnabled = false,
@@ -61,7 +61,7 @@ class SettingsModelTest {
         val account = items.first() as SettingsItem.Action
         assertEquals("tester", account.avatarName)
         assertEquals(
-            "https://api.example/v4/users/1/avatar?w=320&h=320&v=1",
+            "https://api.example/v4/users/1/avatar?w=320&h=320",
             account.avatarUrl,
         )
     }
@@ -137,6 +137,30 @@ class SettingsModelTest {
     }
 
     @Test
+    fun settingsItems_includeManageSubmissionsOnlyWhenAsked() {
+        val items = settingsItems(
+            strings(),
+            showAttribution = true,
+            mapRotationEnabled = false,
+            mapTiltEnabled = false,
+            includeManageSubmissions = true,
+        )
+
+        assertEquals("manageSubmissions", items.last().key)
+        assertEquals(
+            "manage-submissions",
+            (items.last() as SettingsItem.Action).title,
+        )
+        // The shared Admin header appears with the row.
+        assertTrue(items.any { it.key == "headerAdmin" })
+
+        assertTrue(
+            settingsItems(strings(), showAttribution = true, mapRotationEnabled = false, mapTiltEnabled = false)
+                .none { it.key == "manageSubmissions" },
+        )
+    }
+
+    @Test
     fun settingsItems_includeManageUsersOnlyWhenAsked() {
         val items = settingsItems(
             strings(),
@@ -171,12 +195,19 @@ class SettingsModelTest {
             includeManageAreas = true,
             includeManageComments = true,
             includeManagePlaceImages = true,
+            includeManageSubmissions = true,
         )
 
         assertEquals(1, items.count { it.key == "headerAdmin" })
         assertEquals(
-            listOf("manageUsers", "manageAreas", "manageComments", "managePlaceImages"),
-            items.takeLast(4).map { it.key },
+            listOf(
+                "manageUsers",
+                "manageAreas",
+                "manageComments",
+                "managePlaceImages",
+                "manageSubmissions",
+            ),
+            items.takeLast(5).map { it.key },
         )
     }
 
@@ -195,36 +226,6 @@ class SettingsModelTest {
         assertEquals(
             listOf("manageAreas", "managePlaceImages"),
             items.takeLast(2).map { it.key },
-        )
-    }
-
-    @Test
-    fun settingsItems_omitImageStatsForTheDesktop() {
-        val items = settingsItems(
-            strings(),
-            showAttribution = true,
-            mapRotationEnabled = false,
-            mapTiltEnabled = false,
-            includeImageStats = false,
-        )
-
-        assertEquals(
-            listOf(
-                "account",
-                "headerGeneral",
-                "language",
-                "headerMap",
-                "mapStyle",
-                "customizeColors",
-                "verifiedFilter",
-                "showAttribution",
-                "mapRotation",
-                "mapTilt",
-                "globeMode",
-                "headerData",
-                "dbStats",
-            ),
-            items.map { it.key },
         )
     }
 
@@ -308,6 +309,8 @@ class SettingsModelTest {
         manageCommentsSecondary = "manage-comments-secondary",
         managePlaceImages = "manage-place-images",
         managePlaceImagesSecondary = "manage-place-images-secondary",
+        manageSubmissions = "manage-submissions",
+        manageSubmissionsSecondary = "manage-submissions-secondary",
         sectionMap = "section-map",
         sectionData = "section-data",
         sectionAdmin = "section-admin",

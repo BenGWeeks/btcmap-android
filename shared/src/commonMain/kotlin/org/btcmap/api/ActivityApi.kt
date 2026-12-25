@@ -4,27 +4,6 @@ import io.ktor.http.HttpMethod
 import kotlinx.serialization.json.jsonObject
 import org.btcmap.util.toJsonArray
 
-data class ActivityFeedItem(
-    val type: String,
-    val placeId: Long,
-    val placeName: String?,
-    val osmUserId: Long?,
-    val osmUserName: String?,
-    val osmUserTip: String?,
-    val image: String?,
-    val date: String,
-    val durationDays: Long?,
-    val comment: String?,
-) {
-    companion object {
-        const val TYPE_PLACE_ADDED = "place_added"
-        const val TYPE_PLACE_UPDATED = "place_updated"
-        const val TYPE_PLACE_DELETED = "place_deleted"
-        const val TYPE_PLACE_COMMENTED = "place_commented"
-        const val TYPE_PLACE_BOOSTED = "place_boosted"
-    }
-}
-
 /** One exact change in an archived OpenStreetMap place version. */
 data class AreaActivityChange(
     val type: String,
@@ -51,6 +30,7 @@ data class AreaActivityItem(
     val osmId: Long,
     val version: Long,
     val changesetId: Long?,
+    val userId: Long?,
     val osmUserId: Long?,
     val osmUserName: String?,
     val osmUrl: String,
@@ -91,33 +71,6 @@ data class PlaceHistoryItem(
 }
 
 /**
- * Fetches the merged activity feed. [areaIds] accepts numeric area ids or url
- * aliases; [placeIds] are integer place ids. When both are given the endpoint
- * returns the union, deduplicated server-side.
- */
-suspend fun Api.getActivity(
-    areaIds: List<String>,
-    placeIds: List<String> = emptyList(),
-    days: Int = 7,
-): List<ActivityFeedItem> {
-    if (areaIds.isEmpty() && placeIds.isEmpty()) {
-        return emptyList()
-    }
-
-    val url = buildUrl("v4", "activity") {
-        if (areaIds.isNotEmpty()) {
-            parameters.append("areas", areaIds.joinToString(","))
-        }
-        if (placeIds.isNotEmpty()) {
-            parameters.append("places", placeIds.joinToString(","))
-        }
-        parameters.append("days", "$days")
-    }
-
-    return call(HttpMethod.Get, url) { it.toActivityFeedItems() }
-}
-
-/**
  * Fetches an area's OpenStreetMap edit history (`GET
  * /v4/areas/{id}/activity`). [areaId] accepts a numeric id or url alias; the
  * response is newest-first.
@@ -153,26 +106,14 @@ suspend fun Api.getPlaceHistory(
     return call(HttpMethod.Get, url) { it.toPlaceHistoryItems() }
 }
 
-private fun String.toActivityFeedItems(): List<ActivityFeedItem> {
-    return toJsonArray().map {
-        ActivityFeedItem(
-            type = it.string("type"),
-            placeId = it.long("place_id"),
-            placeName = it.nonBlankStringOrNull("place_name"),
-            osmUserId = it.longOrNull("osm_user_id"),
-            osmUserName = it.nonBlankStringOrNull("osm_user_name"),
-            osmUserTip = it.nonBlankStringOrNull("osm_user_tip"),
-            image = it.nonBlankStringOrNull("image"),
-            date = it.string("date"),
-            durationDays = it.longOrNull("duration_days"),
-            comment = it.nonBlankStringOrNull("comment"),
-        )
-    }
-}
-
 private fun String.toAreaActivityItems(): List<AreaActivityItem> {
-    return toJsonArray().map { element ->
+    return toJsonArray().mapNotNull { element ->
         val item = element.jsonObject
+        // The area history endpoint returns the merged OSM/comment/boost
+        // feed. The area activity card lists OpenStreetMap edits only, so skip
+        // the other kinds instead of failing to parse the whole response.
+        val type = item.nonBlankStringOrNull("type")
+        if (type != null && type != "osm") return@mapNotNull null
         AreaActivityItem(
             placeId = item.long("place_id"),
             placeName = item.nonBlankStringOrNull("place_name"),
@@ -180,6 +121,7 @@ private fun String.toAreaActivityItems(): List<AreaActivityItem> {
             osmId = item.long("osm_id"),
             version = item.long("version"),
             changesetId = item.longOrNull("changeset_id"),
+            userId = item.longOrNull("user_id"),
             osmUserId = item.longOrNull("osm_user_id"),
             osmUserName = item.nonBlankStringOrNull("osm_user_name"),
             osmUrl = item.string("osm_url"),
