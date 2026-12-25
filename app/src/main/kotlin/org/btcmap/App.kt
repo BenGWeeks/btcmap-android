@@ -7,6 +7,7 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import java.io.File
 import okhttp3.OkHttpClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,7 @@ import org.btcmap.platform.ioDispatcher
 import org.btcmap.search.NominatimSearch
 import org.btcmap.ui.ImageStatsEventListener
 import org.btcmap.ui.map.MapLibreOfflinePacks
+import org.btcmap.ui.withImageDiskCacheLimit
 import org.btcmap.ui.map.OfflinePacks
 import org.btcmap.settings.apiUrl
 import org.btcmap.settings.applyLanguage
@@ -247,14 +249,17 @@ class App : Application(), SingletonImageLoader.Factory {
 
     /**
      * Builds Coil's singleton loader with a listener that records load counts
-     * for the image stats screen. Everything else keeps Coil's defaults,
-     * including the memory and disk caches.
+     * for the image stats screen and a raised disk cache ceiling. Everything
+     * else keeps Coil's defaults, including the memory cache and the disk cache
+     * size formula.
      */
     override fun newImageLoader(context: Context): ImageLoader {
+        val imageCacheDirectory = File(context.cacheDir, "coil3_disk_cache").apply { mkdirs() }
         return ImageLoader.Builder(context)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient }))
             }
+            .withImageDiskCacheLimit(imageCacheDirectory.absolutePath.toPath())
             .eventListenerFactory(ImageStatsEventListener.Factory)
             .build()
     }

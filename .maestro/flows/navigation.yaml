@@ -12,11 +12,11 @@ tags: [smoke]
 - assertVisible: "Saved areas"
 - assertVisible: "Log in"
 - tapOn:
-    id: nav-activity
+    id: nav-profile
+- runFlow: ../shared/cancel-sign-in.yaml
 - assertVisible:
-    id: nav-activity
+    id: nav-saved
     selected: true
-- assertVisible: "Local"
 - tapOn:
     id: nav-settings
 - assertVisible:

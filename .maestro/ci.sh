@@ -2,7 +2,11 @@
 # For disposable CI emulators only. Local instructions are in README.md.
 set -euo pipefail
 device=${1:?Pass the Android emulator serial}
-[[ $device =~ ^emulator-[0-9]+$ ]] || exit 1
+cd "$(dirname "$0")/.."
+if [[ ! $device =~ ^emulator-[0-9]+$ ]] || ! adb -s "$device" get-state | grep -qx device; then
+    echo "Expected a connected Android emulator serial" >&2
+    exit 1
+fi
 adb_device() { adb -s "$device" "$@"; }
 
 adb_device shell cmd connectivity airplane-mode enable

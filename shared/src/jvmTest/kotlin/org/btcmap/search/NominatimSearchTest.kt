@@ -62,6 +62,28 @@ class NominatimSearchTest {
     }
 
     @Test
+    fun search_parsesTheKindOfPlaceFromJsonv2() = runTest {
+        enqueue(
+            """
+            [
+                {"lat":"55.75","lon":"37.62","name":"Moscow","addresstype":"city",
+                 "type":"administrative","category":"boundary"},
+                {"lat":"51.5","lon":"-0.12","name":"Lake","type":"lake","category":"natural"}
+            ]
+            """.trimIndent(),
+        )
+
+        val places = searcher().search("q", limit = 2)
+
+        Assert.assertEquals("administrative", places[0].type)
+        Assert.assertEquals("city", places[0].addressType)
+        Assert.assertEquals("boundary", places[0].category)
+        Assert.assertEquals("lake", places[1].type)
+        Assert.assertNull(places[1].addressType)
+        Assert.assertEquals("natural", places[1].category)
+    }
+
+    @Test
     fun search_ignoresOsmElementsTheApiCannotLink() = runTest {
         enqueue(
             """

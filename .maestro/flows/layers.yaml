@@ -7,6 +7,14 @@ tags: [smoke]
 - assertVisible: "Businesses"
 - assertVisible: "Events"
 - assertVisible: "Notes"
+- runFlow:
+    when:
+      visible:
+        id: marker-filter-exchanges
+        checked: true
+    commands:
+      - tapOn:
+          id: marker-filter-exchanges
 - assertVisible:
     id: marker-filter-exchanges
     checked: false

@@ -43,7 +43,7 @@ jobs:
           sparse-checkout: iosApp
       - id: detect
         run: |
-          if [[ -d iosApp ]]; then
+          if [[ -x iosApp/run-simulator.sh ]]; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
             echo "ios=false" >> "$GITHUB_OUTPUT"

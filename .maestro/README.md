@@ -27,8 +27,8 @@ emulator or restore its previous network settings afterwards.
 
 Use an Apple silicon Mac, Xcode with an iOS 26 runtime, Java 17 and
 [Maestro CLI 2.6.0](https://github.com/mobile-dev-inc/Maestro/releases/tag/cli-2.6.0).
-The checkout must include the [iOS simulator host](https://github.com/teambtcmap/btcmap-app/pull/93)
-and this test suite. No device signing credentials are needed.
+The [simulator host](../iosApp/README.md) is in this checkout. No device
+signing credentials are needed.
 
 ```sh
 bash .maestro/ci-ios.sh
@@ -64,16 +64,16 @@ before rerunning.
 
 | Flow | Behaviour checked |
 | --- | --- |
-| navigation | Select Saved, Activity, Settings and Map. Check each tab and screen. |
+| navigation | Switch between Saved, Settings and Map. Check Profile prompts for sign-in. |
 | add | Open Add, verify all three options and the fixed navigation controls, then close the sheet. |
 | layers | Enable exchanges, reopen Filters, verify the selection and restore the default. |
-| search | Search Cambridge, open Taste of Cambridge, verify Directions and return to Map. |
+| search | Search Cambridge, open Taste of Cambridge, verify the place actions menu and return to Map. |
 | bookmark | Cancel sign-in, verify the prompt disappears and check the place is still unsaved. |
 | contribute | Start Add a place from Saved, cancel sign-in and check the tab is preserved. |
 
 The [workflow](../.github/workflows/maestro.yml) runs all six flows on
 relevant pull requests, scheduled runs and manual runs. The iOS job is
-skipped on revisions without the `iosApp` directory. JUnit reports and
+skipped on revisions without an executable `iosApp/run-simulator.sh`. JUnit reports and
 screenshots go to `build/maestro/android/` or `build/maestro/ios/` and are
 retained for seven days as `maestro-android` and `maestro-ios`. Both jobs
 attempt a final screenshot on failure. Android also captures up to the
@@ -83,8 +83,8 @@ first three minutes of video.
 
 - Put standalone tests in `flows/` and reusable steps in `shared/`.
 - Use the navigation and search IDs for controls with repeated labels. The
-  layer popup has its own Android accessibility tree. Check the tagged row
-  for its checked state.
+  layer popup and place sheet have separate Android accessibility trees.
+  Expose test IDs in each and check the layer row for its checked state.
 - Android uses Back. iOS uses Close sheet for business details and taps
   the backdrop for the sign-in dialog and layer menu. Recheck those two
   taps if the overlay layouts change.

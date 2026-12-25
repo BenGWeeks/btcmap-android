@@ -4,7 +4,8 @@ tags: [regression]
 ---
 - runFlow: ../shared/open-map.yaml
 - runFlow: ../shared/open-business.yaml
+- runFlow: ../shared/find-watch.yaml
 - tapOn: "Watch"
 - runFlow: ../shared/cancel-sign-in.yaml
-- assertVisible: "Watch"
+- runFlow: ../shared/find-watch.yaml
 - assertNotVisible: "Unwatch"

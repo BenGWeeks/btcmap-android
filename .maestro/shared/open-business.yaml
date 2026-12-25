@@ -8,5 +8,6 @@ appId: ${APP_ID}
     timeout: 20000
 - assertNotVisible: "Filters"
 - tapOn: "Taste of Cambridge"
-- assertVisible: "Directions"
+- assertVisible:
+    id: place-overflow
 - assertVisible: "Taste of Cambridge"

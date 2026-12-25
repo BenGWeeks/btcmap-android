@@ -16,4 +16,5 @@ tags: [smoke]
     commands:
       - tapOn: "Close sheet"
 - assertVisible: "Filters"
-- assertNotVisible: "Directions"
+- assertNotVisible:
+    id: place-overflow

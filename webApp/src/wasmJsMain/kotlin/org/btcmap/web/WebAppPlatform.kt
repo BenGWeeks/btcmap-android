@@ -3,21 +3,14 @@
 package org.btcmap.web
 
 import kotlin.io.encoding.Base64
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
-import org.btcmap.api.ActivityFeedItem
-import org.btcmap.api.Api
-import org.btcmap.api.getPlaceOsmId
-import org.btcmap.db.Database
 import org.btcmap.db.table.event.Event
 import org.btcmap.event.calendarFileName
 import org.btcmap.event.toIcs
 import org.btcmap.i18n.Strings
-import org.btcmap.place.toOsmUrl
 import org.btcmap.ui.AppPlatform
 import org.btcmap.ui.map.OfflinePacks
 import org.btcmap.offline.OfflineAreaState
@@ -151,9 +144,6 @@ private suspend fun pickAvatarBytes(): ByteArray? = suspendCancellableCoroutine 
 
 /** The browser implementation of the shared [AppPlatform]. */
 class WebAppPlatform(
-    private val db: Database,
-    private val api: Api,
-    private val scope: CoroutineScope,
     private val onOpenPlace: (Long) -> Unit,
     private val onMessage: (String) -> Unit,
 ) : AppPlatform {
@@ -210,16 +200,6 @@ class WebAppPlatform(
 
     override fun logError(throwable: Throwable) {
         jsConsoleError(throwable.stackTraceToString())
-    }
-
-    override fun openFeedItem(item: ActivityFeedItem) {
-        if (item.type != ActivityFeedItem.TYPE_PLACE_DELETED) return
-        scope.launch {
-            val osmId = db.place.selectByIdIncludingDeleted(item.placeId)?.osmId
-                ?: runCatching { api.getPlaceOsmId(item.placeId) }.getOrNull()
-            val url = osmId?.toOsmUrl() ?: return@launch
-            jsOpen(url)
-        }
     }
 
     override fun openPlace(placeId: Long) = onOpenPlace(placeId)
