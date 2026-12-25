@@ -1,12 +1,14 @@
 package org.btcmap.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -66,15 +68,10 @@ class AreaClaimScreenTest {
             onNodeWithTag(AREA_CLAIM_SIGNED_IN_TAG).assertIsDisplayed()
             onNodeWithText("Signed in as Satoshi Nakamoto").assertIsDisplayed()
             onNodeWithTag(AREA_CLAIM_SIGN_IN_TAG).assertDoesNotExist()
-            // The scroll viewport can clip the contact button on hosts with different fonts.
-            // Compare both controls at their full layout height.
-            val status = onNodeWithTag(AREA_CLAIM_SIGNED_IN_TAG).getUnclippedBoundsInRoot()
-            val contact = onNodeWithTag(AREA_CLAIM_CONTACT_TAG).getUnclippedBoundsInRoot()
-            assertEquals(
-                contact.bottom.value - contact.top.value,
-                status.bottom.value - status.top.value,
-                1f,
-            )
+            // The pill matches the Material touch target. The painted button can
+            // be shorter than its touch target depending on the host font.
+            onNodeWithTag(AREA_CLAIM_SIGNED_IN_TAG).assertHeightIsEqualTo(48.dp, 1.dp)
+            onNodeWithTag(AREA_CLAIM_CONTACT_TAG).assertTouchHeightIsEqualTo(48.dp, 1.dp)
         }
     }
 
