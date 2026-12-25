@@ -56,6 +56,24 @@ class MapAreasControllerTest {
     }
 
     @Test
+    fun wrappedLongitude_stillFindsTheArea() = runBlocking<Unit> {
+        val db = testDatabase()
+        db.area.insert(listOf(area(1L)))
+
+        val controller = MapAreasController(db = db)
+        try {
+            // After rotating the globe several times, MapLibre reports a
+            // continuous longitude far outside [-180, 180].
+            controller.load(LAT, LON - 720.0)
+            controller.awaitAreas()
+
+            Assert.assertEquals(1, controller.areas.value.size)
+        } finally {
+            controller.dispose()
+        }
+    }
+
+    @Test
     fun reload_reusesCachedGeometryForUnchangedAreas() = runBlocking<Unit> {
         val db = testDatabase()
         db.area.insert(listOf(area(1L)))

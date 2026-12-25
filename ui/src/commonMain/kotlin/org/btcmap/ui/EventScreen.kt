@@ -49,6 +49,7 @@ import org.btcmap.map.eventPinGlyph
 import org.btcmap.map.eventPinType
 import org.btcmap.ui.map.EventPreviewMap
 import org.btcmap.ui.map.MarkerPalette
+import org.btcmap.ui.map.zoomMapBy
 import org.maplibre.compose.map.MapState
 
 /** Test tags for the event body's map, rows and controls. */
@@ -616,9 +617,4 @@ private fun WebsiteRow(
             modifier = Modifier.padding(start = 16.dp),
         )
     }
-}
-
-private fun MapState.zoomMapBy(delta: Double) {
-    val camera = cameraPosition
-    moveCamera(camera.copy(zoom = camera.zoom + delta).toCameraUpdate())
 }

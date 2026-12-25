@@ -1,6 +1,7 @@
 package org.btcmap.ui.map
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
@@ -64,12 +65,13 @@ fun MapObjectLayers(
 
     val map = checkNotNull(LocalMapState.current)
     val scope = rememberCoroutineScope()
-    // MapLibre keeps the source ID across data updates but replaces its description.
-    val latestSource = rememberUpdatedState(source)
+    // A source handle can survive a refresh that reuses a cluster ID.
+    val generation = remember(geoJson, source) { Any() }
+    val latestGeneration = rememberUpdatedState(generation)
     val onClusterClick = FeatureClickHandler { event ->
         val cluster = event.hits.first().feature
         scope.launch {
-            map.zoomToCluster(source, cluster) { latestSource.value === source }
+            map.zoomToCluster(source, cluster) { latestGeneration.value === generation }
         }
         ClickResult.Consume
     }

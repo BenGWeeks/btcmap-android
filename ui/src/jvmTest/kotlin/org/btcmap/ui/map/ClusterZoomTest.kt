@@ -10,7 +10,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
-import org.maplibre.compose.style.StyleHandleException
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.Geometry
 import org.maplibre.spatialk.geojson.Point
@@ -122,11 +124,16 @@ class ClusterZoomTest {
     }
 
     @Test
+    fun maxClusterZoomStillFitsBelowCameraCap() {
+        val split = MAP_CLUSTER_MAX_ZOOM + 1.0
+        assertTrue(requireNotNull(tap(expansionZoom = { split })).zoom!! >= split)
+    }
+
+    @Test
     fun ignoresStyleQueryFailures() {
-        // MapLibre exposes the exception but keeps its Kotlin constructor internal.
-        val failure = StyleHandleException::class.java
-            .getConstructor(String::class.java, Throwable::class.java)
-            .newInstance("Source expired", null)
+        val failure = IllegalStateException("Source expired")
+        assertFailsWith<CancellationException> { tap(expansionZoom = { throw CancellationException() }) }
+        assertNull(tap(fit = { throw failure }))
         assertNull(tap(expansionZoom = { throw failure }))
         assertNull(tap(leaves = { throw failure }))
     }

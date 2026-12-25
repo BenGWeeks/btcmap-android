@@ -13,7 +13,7 @@ import org.maplibre.compose.camera.CubicBezier
 import org.maplibre.compose.camera.DpPadding
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.source.GeoJsonSource
-import org.maplibre.compose.style.StyleHandleException
+import org.btcmap.util.rethrowIfCancellation
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.Geometry
 import org.maplibre.spatialk.geojson.Point
@@ -28,7 +28,10 @@ internal suspend fun MapState.zoomToCluster(
     cluster: Feature<Geometry, JsonObject?>,
     isCurrent: () -> Boolean,
 ) {
-    val handle = style.sources[source] ?: return
+    val handle = try { style.sources[source] } catch (e: Exception) {
+        e.rethrowIfCancellation()
+        null
+    } ?: return
     val camera = cameraPosition
     val update = clusterCameraUpdate(
         cluster = cluster,
@@ -42,7 +45,12 @@ internal suspend fun MapState.zoomToCluster(
         isCurrent = isCurrent,
     )
     val targetZoom = update?.zoom ?: return
-    animateCamera(update, clusterAnimation(targetZoom - camera.zoom))
+    try {
+        animateCamera(update, clusterAnimation(targetZoom - camera.zoom))
+    } catch (e: Exception) {
+        // A style replacement can also invalidate the camera between query and animation.
+        e.rethrowIfCancellation()
+    }
 }
 
 // Give larger jumps more time to reveal the pins, while keeping repeated taps responsive.
@@ -90,7 +98,8 @@ internal suspend fun clusterCameraUpdate(
             if (points.size != count) return null
             fit(points)
         } else null
-    } catch (_: StyleHandleException) {
+    } catch (e: Exception) {
+        e.rethrowIfCancellation()
         return null
     }
 
