@@ -55,13 +55,6 @@ import org.btcmap.util.rethrowIfCancellation
 /** The test tag of the manage-areas search field. */
 const val MANAGE_AREAS_SEARCH_TAG = "manage-areas-search"
 
-/**
- * The label for the world area, which the API carries with an empty name. It is
- * shown (and sorted, and searched) as "Earth" so the row is not blank and does
- * not float to the top of the list.
- */
-const val EARTH_NAME = "Earth"
-
 /** The only area type the screen lists for an unrestricted account. */
 const val COMMUNITY_AREA_TYPE = "community"
 
@@ -74,6 +67,8 @@ data class ManageAreasLabels(
     val failed: String,
     val retry: String,
     val notVerified: String,
+    val earth: String,
+    val areaTypeName: (String) -> String = { localizedAreaTypeName(it) },
 )
 
 /**
@@ -135,7 +130,7 @@ fun ManageAreasScreen(
                 .sortedWith(
                     compareBy<Area> { it.verifiedAt != null }
                         .thenBy { it.verifiedAt.orEmpty() }
-                        .thenBy { it.displayName().lowercase() },
+                        .thenBy { it.displayName(labels.earth).lowercase() },
                 )
         } catch (t: Throwable) {
             t.rethrowIfCancellation()
@@ -145,12 +140,12 @@ fun ManageAreasScreen(
         }
     }
 
-    val matches = remember(areas, query) {
+    val matches = remember(areas, query, labels.earth) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
             areas
         } else {
-            areas.filter { it.displayName().contains(trimmed, ignoreCase = true) }
+            areas.filter { it.displayName(labels.earth).contains(trimmed, ignoreCase = true) }
         }
     }
 
@@ -202,9 +197,9 @@ fun ManageAreasScreen(
                     ) {
                         items(matches, key = { it.id }) { area ->
                             ListItem(
-                                headlineContent = { Text(area.displayName()) },
+                                headlineContent = { Text(area.displayName(labels.earth)) },
                                 supportingContent = {
-                                    Text(area.type.replaceFirstChar { it.uppercase() })
+                                    Text(labels.areaTypeName(area.type))
                                 },
                                 leadingContent = { ManageAreaIcon(area) },
                                 trailingContent = {
@@ -229,8 +224,8 @@ fun ManageAreasScreen(
     }
 }
 
-/** The area's name for the list, with the nameless world area labelled [EARTH_NAME]. */
-private fun Area.displayName(): String = getLocalizedName().ifBlank { EARTH_NAME }
+/** The area's name for the list, with the nameless world area labelled with [earth]. */
+private fun Area.displayName(earth: String): String = getLocalizedName().ifBlank { earth }
 
 /**
  * One centred state: a symbol over a message and, for a failure, a retry action.

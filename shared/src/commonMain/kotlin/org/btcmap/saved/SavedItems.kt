@@ -1,6 +1,10 @@
 package org.btcmap.saved
 
 import org.btcmap.platform.ioDispatcher
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.btcmap.api.Api
 import org.btcmap.api.getUser
@@ -24,6 +28,7 @@ import org.btcmap.i18n.getLocalizedName
  * nor named — a server item the cache cannot render — triggers a full refetch.
  */
 object SavedItems {
+    private val placeWrites = PlaceWrites<Pair<Database, Long>, DbUser>()
 
     /** Whether [placeId] is among the cached saved places. */
     suspend fun isPlaceSaved(db: Database, placeId: Long): Boolean =
@@ -45,12 +50,12 @@ object SavedItems {
         db: Database,
         placeId: Long,
         placeName: String,
-    ): DbUser {
+    ): DbUser = placeWrites.run(db to placeId) {
         val user = requireUser(db)
         val saved = user.savedPlaces.any { it.id == placeId }
         val ids = if (saved) api.removeSavedPlace(placeId) else api.savePlace(placeId)
 
-        return replaceSaved(api, db, user, placeIds = ids, addedNames = mapOf(placeId to placeName))
+        replaceSaved(api, db, user, placeIds = ids, addedNames = mapOf(placeId to placeName))
     }
 
     /** Saves [areaId] when it is not saved yet, or unsaves it when it is. */
@@ -180,4 +185,32 @@ internal fun List<SavedItem>.withIds(
     }
 
     return merged
+}
+
+/**
+ * A second screen tapping the same bookmark joins the running write. Different
+ * places queue because the endpoint returns the whole list on each request.
+ */
+internal class PlaceWrites<K, V> {
+    private val registry = Mutex()
+    private val writer = Mutex()
+    private val pending = mutableMapOf<K, CompletableDeferred<V>>()
+
+    suspend fun run(key: K, write: suspend () -> V): V {
+        val mine = CompletableDeferred<V>()
+        val current = registry.withLock { pending.getOrPut(key) { mine } }
+        if (current !== mine) return current.await()
+        try {
+            val result = writer.withLock { write() }
+            mine.complete(result)
+            return result
+        } catch (failure: Throwable) {
+            mine.completeExceptionally(failure)
+            throw failure
+        } finally {
+            withContext(NonCancellable) {
+                registry.withLock { pending.remove(key) }
+            }
+        }
+    }
 }

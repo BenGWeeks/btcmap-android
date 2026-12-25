@@ -3,8 +3,8 @@
        This is the desktop icon — the window icon (_NET_WM_ICON), the splash
        mark, and the hicolor scalable entry that panels and task lists draw.
 
-       The pin is 267 x 344 as drawn (website/static/logo.svg is the same
-       artwork), so filling a square canvas by width would crop its point;
+       The pin is 267 x 344 as drawn, so filling a square canvas by width
+       would crop its point;
        filling it by height keeps the shape and makes the mark as tall as the
        round tiles beside it (Vesti, GeoGallery, Steam). The Play Store icon in
        fastlane/ keeps its own padding, because Google crops that one.

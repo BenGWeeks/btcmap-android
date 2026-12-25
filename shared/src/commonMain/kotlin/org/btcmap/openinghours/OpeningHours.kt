@@ -41,9 +41,9 @@ data class OpeningHours(val days: Map<DayOfWeek, DaySchedule>) {
      * never opens collapses to [closedLabel].
      */
     fun toDisplayString(
-        closedLabel: String = "Closed",
-        aroundTheClockLabel: String = "Open 24/7",
         language: String = currentLanguage(),
+        closedLabel: String = org.btcmap.i18n.Strings.forLocale(language)["opening_hours_closed"],
+        aroundTheClockLabel: String = org.btcmap.i18n.Strings.forLocale(language)["opening_hours_open_24_7"],
     ): String {
         if (isOpenAroundTheClock) return aroundTheClockLabel
         if (isAlwaysClosed) return closedLabel

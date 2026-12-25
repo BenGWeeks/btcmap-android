@@ -3,8 +3,37 @@ package org.btcmap.saved
 import org.btcmap.db.table.user.SavedItem
 import org.junit.Assert
 import org.junit.Test
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 
 class SavedItemsTest {
+    @Test
+    fun concurrentTogglesJoinByPlaceAndOtherPlacesStillSave() = runBlocking {
+        val writes = PlaceWrites<Long, String>()
+        val release = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val first = async { writes.run(1) { started.complete(Unit); release.await(); "first" } }
+        started.await()
+        val duplicate = async { writes.run(1) { error("second toggle") } }
+        val other = async { writes.run(2) { "second" } }
+        yield()
+        Assert.assertFalse(other.isCompleted)
+        release.complete(Unit)
+        Assert.assertEquals("first", first.await())
+        Assert.assertEquals("first", duplicate.await())
+        Assert.assertEquals("second", other.await())
+        Assert.assertEquals("later", writes.run(1) { "later" })
+    }
+
+    @Test
+    fun failedToggleCanBeRetried() = runBlocking {
+        val writes = PlaceWrites<Long, Boolean>()
+        Assert.assertTrue(runCatching { writes.run(1) { error("offline") } }.isFailure)
+        Assert.assertTrue(writes.run(1) { true })
+    }
+
     @Test
     fun repeatedIdsKeepFirstPositionAndDoNotMergeDifferentPlacesWithTheSameName() {
         val cafe = SavedItem(1, "Cafe")

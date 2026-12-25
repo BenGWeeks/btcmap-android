@@ -56,13 +56,14 @@ class MapAreasController(
     val areas: StateFlow<List<MapArea>> = _areas.asStateFlow()
 
     fun load(lat: Double, lon: Double) {
+        val normalizedLon = normalizeLongitude(lon)
         lastLat = lat
-        lastLon = lon
+        lastLon = normalizedLon
         hasLastLocation = true
 
         currentJob?.cancel("superseded by a newer map position")
         currentJob = scope.launch {
-            val found = withContext(ioDispatcher) { lookup(lat, lon) }
+            val found = withContext(ioDispatcher) { lookup(lat, normalizedLon) }
             _areas.value = found
         }
     }

@@ -43,7 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 fun ScreenPage(
     title: String,
     onBack: () -> Unit,
-    backContentDescription: String = "Back",
+    backContentDescription: String = org.btcmap.i18n.Strings.current()["navigate_up"],
     actions: @Composable RowScope.() -> Unit = {},
     overflowActions: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     /** The overflow button's accessible name; used only with [overflowActions]. */

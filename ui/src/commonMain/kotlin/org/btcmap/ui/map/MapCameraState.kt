@@ -1,5 +1,13 @@
 package org.btcmap.ui.map
 
+import org.maplibre.compose.map.MapState
+
+/** Zooms the map by [delta] levels, keeping the rest of the camera as it is. */
+internal fun MapState.zoomMapBy(delta: Double) {
+    val camera = cameraPosition
+    moveCamera(camera.copy(zoom = camera.zoom + delta).toCameraUpdate())
+}
+
 /**
  * The full camera state of the map: where it is looking, how far in, and at what
  * angle. Reported as the camera comes to rest so a host can remember it and

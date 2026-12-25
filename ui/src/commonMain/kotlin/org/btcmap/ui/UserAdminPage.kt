@@ -358,7 +358,7 @@ private fun GeofenceEditDialog(
                                 Column {
                                     Text(text = area.name, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        text = area.type.replaceFirstChar { it.uppercase() },
+                                        text = labels.areaTypeName(area.type),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

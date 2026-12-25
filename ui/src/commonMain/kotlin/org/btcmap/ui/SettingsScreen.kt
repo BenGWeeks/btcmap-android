@@ -147,6 +147,7 @@ private fun SettingsRow(
                     imageUrl = item.avatarUrl,
                     textStyle = MaterialTheme.typography.titleSmall,
                     size = 40.dp,
+                    revalidate = true,
                 )
             }
         }
