@@ -15,10 +15,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 
-/** The artwork in website/static/logo.svg with a plus in the centre of its roundel. */
+/** The BTC Map logo with a plus in the centre of its roundel. */
 @Composable
 internal fun AddMapPin(modifier: Modifier) {
-    val outline = MapMenuColors.surface
     Spacer(modifier.drawWithCache {
         val pin = PathParser().parsePathString(
             "M0 133.016C0 49.881 67.6165 0 133.016 0C198.416 0 266.032 49.881 266.032 133.016" +
@@ -34,7 +33,7 @@ internal fun AddMapPin(modifier: Modifier) {
         onDrawBehind {
             translate(size.width / 2 - 133f * factor, size.height / 2 - 172f * factor) {
                 scale(factor, pivot = Offset.Zero) {
-                    drawPath(pin, outline, style = Stroke(width = 26f))
+                    drawPath(pin, Color.White, style = Stroke(width = 26f))
                     drawPath(pin, Color(0xFF0B9072))
                     clipPath(pin) {
                         val base = Offset(132.177f, 171.819f)
