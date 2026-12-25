@@ -5,6 +5,7 @@ import org.btcmap.map.DEFAULT_MAP_CENTER_LAT
 import org.btcmap.map.DEFAULT_MAP_CENTER_LON
 import org.btcmap.map.DEFAULT_MAP_TILT
 import org.btcmap.map.DEFAULT_MAP_ZOOM
+import org.btcmap.map.normalizeLongitude
 
 /**
  * Where the map was last left, the full camera state. The map screen saves these
@@ -16,8 +17,8 @@ var Settings.mapCenterLat: Double
     set(value) = putFloat("mapCenterLat", value.toFloat())
 
 var Settings.mapCenterLon: Double
-    get() = getFloat("mapCenterLon", DEFAULT_MAP_CENTER_LON.toFloat()).toDouble()
-    set(value) = putFloat("mapCenterLon", value.toFloat())
+    get() = normalizeLongitude(getFloat("mapCenterLon", DEFAULT_MAP_CENTER_LON.toFloat()).toDouble())
+    set(value) = putFloat("mapCenterLon", normalizeLongitude(value).toFloat())
 
 var Settings.mapZoom: Double
     get() = getFloat("mapZoom", DEFAULT_MAP_ZOOM.toFloat()).toDouble()
@@ -47,7 +48,7 @@ fun Settings.saveMapCamera(
     putAll(
         mapOf(
             "mapCenterLat" to lat.toFloat().toString(),
-            "mapCenterLon" to lon.toFloat().toString(),
+            "mapCenterLon" to normalizeLongitude(lon).toFloat().toString(),
             "mapZoom" to zoom.toFloat().toString(),
             "mapBearing" to bearing.toFloat().toString(),
             "mapTilt" to tilt.toFloat().toString(),

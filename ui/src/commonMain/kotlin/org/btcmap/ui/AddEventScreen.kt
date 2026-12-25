@@ -266,19 +266,19 @@ data class AddEventLabels(
     /** The dialog a submission failure is shown in. */
     val error: ErrorDialogLabels,
     /** The event type selector's label and its three options. */
-    val type: String = "Event type",
-    val typeMeetup: String = "Meetup",
-    val typeConference: String = "Conference",
-    val typeOther: String = "Other",
+    val type: String = org.btcmap.i18n.Strings.current()["event_type"],
+    val typeMeetup: String = org.btcmap.i18n.Strings.current()["event_type_meetup"],
+    val typeConference: String = org.btcmap.i18n.Strings.current()["event_type_conference"],
+    val typeOther: String = org.btcmap.i18n.Strings.current()["event_type_other"],
     /** The root-only event owner controls shown while editing. */
-    val owner: String = "Owner",
-    val ownerNone: String = "No owner",
-    val changeOwner: String = "Change owner",
-    val clearOwner: String = "Clear owner",
-    val ownerSearch: String = "Search users by name",
-    val ownerSearchPrompt: String = "Search for a user to assign as owner",
-    val ownerNoMatches: String = "No users found",
-    val ownerSearchFailed: String = "Couldn't load users",
+    val owner: String = org.btcmap.i18n.Strings.current()["event_owner"],
+    val ownerNone: String = org.btcmap.i18n.Strings.current()["event_owner_none"],
+    val changeOwner: String = org.btcmap.i18n.Strings.current()["event_owner_change"],
+    val clearOwner: String = org.btcmap.i18n.Strings.current()["event_owner_clear"],
+    val ownerSearch: String = org.btcmap.i18n.Strings.current()["event_owner_search"],
+    val ownerSearchPrompt: String = org.btcmap.i18n.Strings.current()["event_owner_search_prompt"],
+    val ownerNoMatches: String = org.btcmap.i18n.Strings.current()["event_owner_search_no_matches"],
+    val ownerSearchFailed: String = org.btcmap.i18n.Strings.current()["event_owner_search_failed"],
 )
 
 /** The root-only owner selection while editing, including whether it changed. */
@@ -364,6 +364,7 @@ fun AddEventScreen(
     palette: MarkerPalette,
     submit: suspend (AddEventDraft) -> Unit,
     onBack: () -> Unit,
+    onSubmitted: () -> Unit = onBack,
     initialName: String = "",
     initialWebsite: String = "",
     initialStartsAt: LocalDateTime? = null,
@@ -536,7 +537,7 @@ fun AddEventScreen(
                                     return@launch
                                 }
                                 busy = false
-                                onBack()
+                                onSubmitted()
                             }
                         },
                         dateTimePicker = dateTimePicker,

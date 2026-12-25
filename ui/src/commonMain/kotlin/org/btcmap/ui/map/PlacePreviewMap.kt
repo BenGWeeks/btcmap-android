@@ -7,7 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -92,16 +96,33 @@ fun PlacePreviewMap(
         imagesReady = true
     }
 
-    MaplibreMap(
-        modifier = modifier,
-        state = state,
-        interactions = MapInteractions.None,
-        uiOptions = MapUiOptions.Standard,
-        // The place preview is a detail view, not the main map: drop the
-        // MapLibre logo and expanding attribution pill. `overlay` is what
-        // removes them, not `MapUiOptions`.
-        overlay = {},
-    )
+    Box(modifier = modifier) {
+        MaplibreMap(
+            modifier = Modifier.fillMaxSize(),
+            state = state,
+            interactions = MapInteractions.None,
+            uiOptions = MapUiOptions.Standard,
+            // The place preview is a detail view, not the main map: drop the
+            // MapLibre logo and expanding attribution pill. `overlay` is what
+            // removes them, not `MapUiOptions`.
+            overlay = {},
+        )
+        // MaplibreMap still installs pointer input even with interactions off.
+        // A transparent overlay above it keeps the map from receiving those
+        // events without consuming them, so the enclosing sheet and scroll
+        // container still receive their drags.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Final)
+                        }
+                    }
+                },
+        )
+    }
 }
 
 private const val PREVIEW_ZOOM = 15.0

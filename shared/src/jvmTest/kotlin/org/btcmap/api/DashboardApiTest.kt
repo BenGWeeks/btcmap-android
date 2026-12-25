@@ -18,6 +18,7 @@ class DashboardApiTest : ApiTestBase() {
                     "updated": {"d1": 5, "d7": 30, "d30": 150},
                     "deleted": {"d1": 1, "d7": 5, "d30": 20}
                 },
+                "events": {"d1": 3, "d7": 12, "d30": 41, "pending": 2},
                 "imports": [
                     {
                         "origin": "square",
@@ -108,6 +109,10 @@ class DashboardApiTest : ApiTestBase() {
 
         Assert.assertEquals(12L, dashboard.generationTimeMs)
         Assert.assertEquals(200L, dashboard.places.added.d30)
+        Assert.assertEquals(3L, dashboard.events.d1)
+        Assert.assertEquals(12L, dashboard.events.d7)
+        Assert.assertEquals(41L, dashboard.events.d30)
+        Assert.assertEquals(2L, dashboard.events.pending)
         Assert.assertEquals("square", dashboard.imports.single().origin)
         Assert.assertEquals(80L, dashboard.imports.single().pending.d30)
         Assert.assertEquals(2230968320L, dashboard.logs.fileSizeBytes)
