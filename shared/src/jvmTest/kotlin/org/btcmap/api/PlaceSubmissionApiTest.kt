@@ -52,6 +52,46 @@ class PlaceSubmissionApiTest : ApiTestBase() {
     }
 
     @Test
+    fun getOpenPlaceSubmissions_parsesTheOpenListAndOptionalSource() = runTest {
+        enqueueJson(
+            """
+            [
+                {
+                    "id": 18108,
+                    "origin": "square",
+                    "external_id": "LV1",
+                    "lat": 40.0429202,
+                    "lon": -76.3631632,
+                    "category": "beauty_and_barber_shops",
+                    "name": "Vibrissae LLC",
+                    "extra_fields": {},
+                    "ticket_url": "https://gitea.btcmap.org/teambtcmap/btcmap-data/issues/24272",
+                    "revoked": false,
+                    "submitted_by": 7,
+                    "created_at": "2026-08-25T02:25:35.917Z",
+                    "updated_at": "2026-08-25T02:35:01.334Z"
+                }
+            ]
+            """.trimIndent()
+        )
+
+        val submissions = api().getOpenPlaceSubmissions(source = "square")
+
+        val request = takeRequest()
+        Assert.assertEquals("GET", request.method)
+        Assert.assertEquals("/v4/place-submissions", request.url.encodedPath)
+        Assert.assertEquals("square", request.url.queryParameter("source"))
+        Assert.assertEquals(1, submissions.size)
+        Assert.assertEquals("Vibrissae LLC", submissions[0].name)
+        Assert.assertEquals("square", submissions[0].origin)
+        Assert.assertEquals("LV1", submissions[0].externalId)
+        Assert.assertEquals(
+            "https://gitea.btcmap.org/teambtcmap/btcmap-data/issues/24272",
+            submissions[0].ticketUrl,
+        )
+    }
+
+    @Test
     fun getMyPlaceSubmissions_parsesAllStatesAndOptionalFields() = runTest {
         enqueueJson(
             """

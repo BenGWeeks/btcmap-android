@@ -35,6 +35,21 @@ data class PlaceSubmission(
 )
 
 /**
+ * Lists every open, non-revoked place submission, newest updated first, across
+ * all origins. The moderation screen reads this public endpoint; [source]
+ * optionally narrows it to one origin such as `user`.
+ */
+suspend fun Api.getOpenPlaceSubmissions(source: String? = null): List<PlaceSubmission> {
+    val url = buildUrl("v4", "place-submissions") {
+        source?.takeIf { it.isNotBlank() }?.let { parameters.append("source", it) }
+    }
+
+    return call(HttpMethod.Get, url) { body ->
+        body.toJsonArray().map { it.toPlaceSubmission() }
+    }
+}
+
+/**
  * Lists every non-deleted place submission created by the authenticated user,
  * newest first, across all review states. Requires the stored session token.
  */

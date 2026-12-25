@@ -162,6 +162,13 @@ sealed interface AppRoute {
     data object ManagePlaceImages : AppRoute
 
     /**
+     * The admin-only open place-submission moderation list (see
+     * `ManageSubmissionsScreen`), reached from the settings row shown to admins
+     * and roots.
+     */
+    data object ManageSubmissions : AppRoute
+
+    /**
      * One area's cached fields, read-only, opened from the manage-areas list
      * (see `AreaAdminScreen`).
      */
@@ -217,6 +224,7 @@ fun AppRoute.key(): String = when (this) {
     is AppRoute.ManageAreas -> "manage-areas"
     is AppRoute.ManageComments -> "manage-comments"
     is AppRoute.ManagePlaceImages -> "manage-place-images"
+    is AppRoute.ManageSubmissions -> "manage-submissions"
     is AppRoute.AreaAdmin -> "area-admin"
     is AppRoute.UserProfile -> "user-profile"
     is AppRoute.Place -> "place"

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Add a "Manage submissions" screen to the admin settings panel, listing every open place submission across origins with its category, source, date and review-ticket link, laid out like My events with per-card map banners on narrow windows and a card rail beside a fitted submissions map on wide ones; a single filter action in the top action bar opens a popup with date window (1, 7 or 30 days) and origin (user, square, btcmap-website) options first, followed by selected area chips and an add button that opens the searchable area picker, all off by default; active filters are summarised after the screen title in the action bar, e.g. "Manage submissions (1 day, square, France)"
+
 - Replace the add-place post-submit screen with a confirmation dialog saying the place was submitted and that its status can be tracked in Profile → My submissions, returning to the map when dismissed
 
 - Add a "My submissions" row to the user profile and a submissions screen listing the signed-in user's place submissions from `GET /v4/users/me/place-submissions`, laid out like My events with review-status pills, per-card map banners, a wide-window card rail beside a fitted submissions map, and an overflow action opening a submission's review ticket when one exists

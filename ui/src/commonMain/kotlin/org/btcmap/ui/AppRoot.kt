@@ -30,6 +30,7 @@ import org.btcmap.api.editEvent
 import org.btcmap.api.getDashboard
 import org.btcmap.api.getEvent
 import org.btcmap.api.createNote
+import org.btcmap.api.getOpenPlaceSubmissions
 import org.btcmap.api.getRecentPlaceImages
 import org.btcmap.api.restoreComment
 import org.btcmap.api.searchComments
@@ -47,6 +48,7 @@ import org.btcmap.api.submitPlace
 import org.btcmap.api.toEvent
 import org.btcmap.api.verifyArea
 import org.btcmap.db.table.area.Area
+import org.btcmap.db.table.area.geoJsonGeometry
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.db.table.place.toMarker
@@ -71,6 +73,9 @@ import org.btcmap.ui.map.CommentMapPoint
 import org.btcmap.ui.map.CommentsMap
 import org.btcmap.ui.map.EventMiniMap
 import org.btcmap.ui.map.MarkerKind
+import org.btcmap.ui.map.SubmissionMapPoint
+import org.btcmap.ui.map.SubmissionMiniMap
+import org.btcmap.ui.map.SubmissionsMap
 import org.btcmap.ui.map.VISIBLE_MARKER_KINDS_SAVER
 import org.btcmap.ui.map.visibleMarkerKinds
 import org.maplibre.compose.camera.CameraPosition
@@ -585,6 +590,7 @@ fun AppRoot(
                     onOpenManageAreas = { nav.push(AppRoute.ManageAreas) },
                     onOpenManageComments = { nav.push(AppRoute.ManageComments) },
                     onOpenManagePlaceImages = { nav.push(AppRoute.ManagePlaceImages) },
+                    onOpenManageSubmissions = { nav.push(AppRoute.ManageSubmissions) },
                     onLanguageChanged = onLanguageChanged,
                     reloadKey = authReload,
                     versionLabel = platform.updateVersionLabel,
@@ -621,6 +627,13 @@ fun AppRoot(
 
             AppRoute.ManagePlaceImages -> ManagePlaceImagesRoute(
                 services = services,
+                labels = labels,
+                onBack = back,
+            )
+
+            AppRoute.ManageSubmissions -> ManageSubmissionsRoute(
+                services = services,
+                platform = platform,
                 labels = labels,
                 onBack = back,
             )
@@ -1235,6 +1248,103 @@ private fun ManagePlaceImagesRoute(
             delete = { image ->
                 services.api.deletePlaceImage(image.placeId, image.imageId)
             },
+        )
+    }
+}
+
+/**
+ * The manage-submissions route: the shared [ManageSubmissionsScreen] under the
+ * standard top bar, listing every open place submission across origins for
+ * moderation. Only the settings row (itself hidden from non-admins) opens it.
+ */
+@Composable
+private fun ManageSubmissionsRoute(
+    services: AppServices,
+    platform: AppPlatform,
+    labels: AppLabels,
+    onBack: () -> Unit,
+) {
+    val mapStyle = services.rememberMapStyle()
+    val filterState = rememberManageSubmissionsFilterState(
+        loadAreas = {
+            withContext(ioDispatcher) {
+                services.db.area.selectAll().map { area ->
+                    ManageSubmissionAreaUi(
+                        id = area.id,
+                        name = area.getLocalizedName().ifBlank {
+                            labels.manageSubmissions.earth
+                        },
+                        geometry = area.geoJsonGeometry(),
+                    )
+                }
+            }
+        },
+    )
+
+    ScreenPage(
+        title = manageSubmissionsActionBarTitle(
+            title = labels.manageSubmissionsTitle,
+            labels = labels.manageSubmissions,
+            state = filterState,
+        ),
+        onBack = onBack,
+        backContentDescription = labels.back,
+        actions = {
+            ManageSubmissionsFilterActions(
+                state = filterState,
+                labels = labels.manageSubmissions,
+            )
+        },
+    ) {
+        ManageSubmissionsScreen(
+            labels = labels.manageSubmissions,
+            load = {
+                withContext(ioDispatcher) {
+                    services.api.getOpenPlaceSubmissions().map { submission ->
+                        ManageSubmissionUi(
+                            id = submission.id,
+                            origin = submission.origin,
+                            name = submission.name,
+                            category = submission.category,
+                            lat = submission.lat,
+                            lon = submission.lon,
+                            createdAt = submission.createdAt,
+                            ticketUrl = submission.ticketUrl,
+                        )
+                    }
+                }
+            },
+            filterState = filterState,
+            map = { submission, mapModifier ->
+                SubmissionMiniMap(
+                    lat = submission.lat,
+                    lon = submission.lon,
+                    styleUrl = mapStyle.url,
+                    styleJson = mapStyle.json,
+                    palette = markerPalette(services.settings),
+                    modifier = mapModifier,
+                )
+            },
+            overviewMap = { submissions, fitSubmissions, selectedId, onSelect, onDeselect, mapModifier ->
+                SubmissionsMap(
+                    points = submissions.map { SubmissionMapPoint(it.id, it.lat, it.lon) },
+                    fitPoints = fitSubmissions.map { SubmissionMapPoint(it.id, it.lat, it.lon) },
+                    selectedId = selectedId,
+                    styleUrl = mapStyle.url,
+                    styleJson = mapStyle.json,
+                    palette = markerPalette(services.settings),
+                    fallbackCamera = CameraPosition(
+                        center = Position(services.settings.mapCenterLon, services.settings.mapCenterLat),
+                        zoom = services.settings.mapZoom,
+                        bearing = services.settings.mapBearing,
+                        pitch = services.settings.mapTilt,
+                    ),
+                    onSelect = onSelect,
+                    onDeselect = onDeselect,
+                    modifier = mapModifier,
+                )
+            },
+            onOpenTicket = platform::openUrl,
         )
     }
 }

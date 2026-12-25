@@ -83,6 +83,9 @@ data class AppLabels(
     /** The manage-place-images screen's title, shared by both hosts. */
     val managePlaceImagesTitle: String,
     val managePlaceImages: ManagePlaceImagesLabels,
+    /** The manage-submissions screen's title, shared by both hosts. */
+    val manageSubmissionsTitle: String,
+    val manageSubmissions: ManageSubmissionsLabels,
     /** The user admin screen's edit-roles action and dialog title. */
     val editRoles: String,
     /** Formats a role id (e.g. "event_manager") for the roles dialog. */

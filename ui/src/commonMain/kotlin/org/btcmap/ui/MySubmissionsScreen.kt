@@ -443,7 +443,7 @@ private fun SubmissionActionMenu(
  * card is a map-pane selection target.
  */
 @Composable
-private fun SubmissionCardShell(
+internal fun SubmissionCardShell(
     selected: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,

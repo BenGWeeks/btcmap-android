@@ -137,6 +137,30 @@ class SettingsModelTest {
     }
 
     @Test
+    fun settingsItems_includeManageSubmissionsOnlyWhenAsked() {
+        val items = settingsItems(
+            strings(),
+            showAttribution = true,
+            mapRotationEnabled = false,
+            mapTiltEnabled = false,
+            includeManageSubmissions = true,
+        )
+
+        assertEquals("manageSubmissions", items.last().key)
+        assertEquals(
+            "manage-submissions",
+            (items.last() as SettingsItem.Action).title,
+        )
+        // The shared Admin header appears with the row.
+        assertTrue(items.any { it.key == "headerAdmin" })
+
+        assertTrue(
+            settingsItems(strings(), showAttribution = true, mapRotationEnabled = false, mapTiltEnabled = false)
+                .none { it.key == "manageSubmissions" },
+        )
+    }
+
+    @Test
     fun settingsItems_includeManageUsersOnlyWhenAsked() {
         val items = settingsItems(
             strings(),
@@ -171,12 +195,19 @@ class SettingsModelTest {
             includeManageAreas = true,
             includeManageComments = true,
             includeManagePlaceImages = true,
+            includeManageSubmissions = true,
         )
 
         assertEquals(1, items.count { it.key == "headerAdmin" })
         assertEquals(
-            listOf("manageUsers", "manageAreas", "manageComments", "managePlaceImages"),
-            items.takeLast(4).map { it.key },
+            listOf(
+                "manageUsers",
+                "manageAreas",
+                "manageComments",
+                "managePlaceImages",
+                "manageSubmissions",
+            ),
+            items.takeLast(5).map { it.key },
         )
     }
 
@@ -278,6 +309,8 @@ class SettingsModelTest {
         manageCommentsSecondary = "manage-comments-secondary",
         managePlaceImages = "manage-place-images",
         managePlaceImagesSecondary = "manage-place-images-secondary",
+        manageSubmissions = "manage-submissions",
+        manageSubmissionsSecondary = "manage-submissions-secondary",
         sectionMap = "section-map",
         sectionData = "section-data",
         sectionAdmin = "section-admin",

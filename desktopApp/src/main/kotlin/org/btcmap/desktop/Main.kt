@@ -91,6 +91,7 @@ import org.btcmap.api.PublicUser
 import org.btcmap.api.getPublicUser
 import org.btcmap.api.preferredName
 import org.btcmap.api.preferredPublicUserName
+import org.btcmap.api.getOpenPlaceSubmissions
 import org.btcmap.api.getRecentPlaceImages
 import org.btcmap.api.restoreComment
 import org.btcmap.api.searchComments
@@ -115,6 +116,9 @@ import org.btcmap.ui.map.AreaPreviewMap
 import org.btcmap.ui.map.CommentMapPoint
 import org.btcmap.ui.map.CommentsMap
 import org.btcmap.ui.map.EventMiniMap
+import org.btcmap.ui.map.SubmissionMapPoint
+import org.btcmap.ui.map.SubmissionMiniMap
+import org.btcmap.ui.map.SubmissionsMap
 import org.btcmap.ui.map.PlacePreviewMap
 import org.btcmap.ui.map.MarkerKind
 import org.btcmap.ui.map.MapLibreOfflinePacks
@@ -237,6 +241,12 @@ import org.btcmap.ui.ManageCommentUi
 import org.btcmap.ui.ManageCommentsScreen
 import org.btcmap.ui.ManagePlaceImageUi
 import org.btcmap.ui.ManagePlaceImagesScreen
+import org.btcmap.ui.ManageSubmissionAreaUi
+import org.btcmap.ui.ManageSubmissionUi
+import org.btcmap.ui.ManageSubmissionsFilterActions
+import org.btcmap.ui.ManageSubmissionsScreen
+import org.btcmap.ui.manageSubmissionsActionBarTitle
+import org.btcmap.ui.rememberManageSubmissionsFilterState
 import org.btcmap.ui.CallerRoles
 import org.btcmap.ui.GeofenceAreaUi
 import org.btcmap.ui.ManageUserUi
@@ -301,6 +311,7 @@ import org.btcmap.area.osmEditUrl
 import org.btcmap.area.shouldShowWebsite
 import org.btcmap.area.websiteDisplayText
 import org.btcmap.db.table.area.Area
+import org.btcmap.db.table.area.geoJsonGeometry
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.db.table.user.preferredName
@@ -1438,6 +1449,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 onOpenManageAreas = { nav.push(Route.ManageAreas) },
                                 onOpenManageComments = { nav.push(Route.ManageComments) },
                                 onOpenManagePlaceImages = { nav.push(Route.ManagePlaceImages) },
+                                onOpenManageSubmissions = { nav.push(Route.ManageSubmissions) },
                                 onLanguageChanged = { refreshDesktopLabels(settings) },
                             )
                         }
@@ -1629,6 +1641,96 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     api.deletePlaceImage(image.placeId, image.imageId)
                                 },
                             )
+                        }
+
+                        Route.ManageSubmissions -> {
+                            val filterState = rememberManageSubmissionsFilterState(
+                                loadAreas = {
+                                    withContext(ioDispatcher) {
+                                        db.area.selectAll().map { area ->
+                                            ManageSubmissionAreaUi(
+                                                id = area.id,
+                                                name = area.getLocalizedName().ifBlank {
+                                                    LABELS.manageSubmissions.earth
+                                                },
+                                                geometry = area.geoJsonGeometry(),
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                            ScreenPage(
+                                title = manageSubmissionsActionBarTitle(
+                                    title = LABELS.manageSubmissionsTitle,
+                                    labels = LABELS.manageSubmissions,
+                                    state = filterState,
+                                ),
+                                onBack = { nav.pop() },
+                                actions = {
+                                    ManageSubmissionsFilterActions(
+                                        state = filterState,
+                                        labels = LABELS.manageSubmissions,
+                                    )
+                                },
+                            ) {
+                                ManageSubmissionsScreen(
+                                    labels = LABELS.manageSubmissions,
+                                    load = {
+                                        withContext(ioDispatcher) {
+                                            api.getOpenPlaceSubmissions().map { submission ->
+                                                ManageSubmissionUi(
+                                                    id = submission.id,
+                                                    origin = submission.origin,
+                                                    name = submission.name,
+                                                    category = submission.category,
+                                                    lat = submission.lat,
+                                                    lon = submission.lon,
+                                                    createdAt = submission.createdAt,
+                                                    ticketUrl = submission.ticketUrl,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    filterState = filterState,
+                                    map = { submission, mapModifier ->
+                                        SubmissionMiniMap(
+                                            lat = submission.lat,
+                                            lon = submission.lon,
+                                            styleUrl = HOSTED_STYLE_URL,
+                                            styleJson = styleJson,
+                                            palette = markerPalette(settings),
+                                            modifier = mapModifier,
+                                        )
+                                    },
+                                    overviewMap = { submissions, fitSubmissions, selectedId, onSelect, onDeselect, mapModifier ->
+                                        SubmissionsMap(
+                                            points = submissions.map {
+                                                SubmissionMapPoint(it.id, it.lat, it.lon)
+                                            },
+                                            fitPoints = fitSubmissions.map {
+                                                SubmissionMapPoint(it.id, it.lat, it.lon)
+                                            },
+                                            selectedId = selectedId,
+                                            styleUrl = HOSTED_STYLE_URL,
+                                            styleJson = styleJson,
+                                            palette = markerPalette(settings),
+                                            fallbackCamera = CameraPosition(
+                                                center = Position(
+                                                    settings.mapCenterLon,
+                                                    settings.mapCenterLat,
+                                                ),
+                                                zoom = settings.mapZoom,
+                                                bearing = settings.mapBearing,
+                                                pitch = settings.mapTilt,
+                                            ),
+                                            onSelect = onSelect,
+                                            onDeselect = onDeselect,
+                                            modifier = mapModifier,
+                                        )
+                                    },
+                                    onOpenTicket = { openUrl(it) },
+                                )
+                            }
                         }
 
                         Route.AreaAdmin -> {
@@ -2951,7 +3053,7 @@ private fun DesktopAreaScreen(
 private const val JOIN_US_URL = "https://btcmap.org/join-us"
 
 /** The desktop app's full-window pages. */
-private enum class Route { Map, Area, AreaClaim, AreaIssues, AreaAdmin, Place, Event, EditEvent, Settings, Colors, DbStats, ImageStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
+private enum class Route { Map, Area, AreaClaim, AreaIssues, AreaAdmin, Place, Event, EditEvent, Settings, Colors, DbStats, ImageStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, ManageSubmissions, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
 
 /**
  * What the add-event screen opens with. From the map it is just the centre; from
@@ -3054,6 +3156,11 @@ private fun renderScreen(spec: String) {
                         labels = LABELS.managePlaceImages,
                         load = { emptyList() },
                         delete = {},
+                    )
+
+                    "managesubmissions" -> ManageSubmissionsScreen(
+                        labels = LABELS.manageSubmissions,
+                        load = { emptyList() },
                     )
 
                     "colors" -> ColorsPage(settings = settings, labels = COLORS_PAGE_LABELS)

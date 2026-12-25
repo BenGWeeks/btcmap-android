@@ -117,6 +117,8 @@ data class SettingsPageLabels(
     val manageCommentsSecondary: String,
     val managePlaceImages: String,
     val managePlaceImagesSecondary: String,
+    val manageSubmissions: String,
+    val manageSubmissionsSecondary: String,
     val sectionMap: String,
     val sectionData: String,
     val sectionAdmin: String,
@@ -167,6 +169,7 @@ fun SettingsPage(
     onOpenManageAreas: () -> Unit = {},
     onOpenManageComments: () -> Unit = {},
     onOpenManagePlaceImages: () -> Unit = {},
+    onOpenManageSubmissions: () -> Unit = {},
     onLanguageChanged: () -> Unit = {},
     reloadKey: Int = 0,
     versionLabel: String? = null,
@@ -197,6 +200,7 @@ fun SettingsPage(
     var canManageAreas by remember { mutableStateOf(false) }
     var canManageComments by remember { mutableStateOf(false) }
     var canManagePlaceImages by remember { mutableStateOf(false) }
+    var canManageSubmissions by remember { mutableStateOf(false) }
     LaunchedEffect(reloadKey) {
         val user = withContext(ioDispatcher) {
             if (!settings.authorized) {
@@ -226,6 +230,7 @@ fun SettingsPage(
         canManageAreas = user?.canManageAreas() == true
         canManageComments = user?.canModerateComments() == true
         canManagePlaceImages = user?.isAdmin() == true
+        canManageSubmissions = user?.isAdmin() == true
     }
 
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
@@ -263,6 +268,8 @@ fun SettingsPage(
                 manageCommentsSecondary = labels.manageCommentsSecondary,
                 managePlaceImages = labels.managePlaceImages,
                 managePlaceImagesSecondary = labels.managePlaceImagesSecondary,
+                manageSubmissions = labels.manageSubmissions,
+                manageSubmissionsSecondary = labels.manageSubmissionsSecondary,
                 sectionMap = labels.sectionMap,
                 sectionData = labels.sectionData,
                 sectionAdmin = labels.sectionAdmin,
@@ -283,6 +290,7 @@ fun SettingsPage(
             includeManageAreas = canManageAreas,
             includeManageComments = canManageComments,
             includeManagePlaceImages = canManagePlaceImages,
+            includeManageSubmissions = canManageSubmissions,
             includeAbout = versionLabel != null,
         ),
         onItemClick = { key ->
@@ -298,6 +306,7 @@ fun SettingsPage(
                 "manageAreas" -> onOpenManageAreas()
                 "manageComments" -> onOpenManageComments()
                 "managePlaceImages" -> onOpenManagePlaceImages()
+                "manageSubmissions" -> onOpenManageSubmissions()
                 "checkForUpdates" -> {
                     updateMessage = null
                     onCheckForUpdates { message -> updateMessage = message }
