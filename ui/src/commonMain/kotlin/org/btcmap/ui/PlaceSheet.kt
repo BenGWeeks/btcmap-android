@@ -191,7 +191,7 @@ fun PlaceSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
         ) {
-            BoxWithConstraints {
+            BoxWithConstraints(modifier = LocalTestTagModifier.current) {
                 val minHeight = if (maxHeight.value.isFinite()) maxHeight else 0.dp
                 // The mini map is for narrow mobile screens where the sheet spans
                 // the window. On a wider window Material caps and centres the sheet

@@ -3,10 +3,14 @@ package org.btcmap.ui
 import android.content.Context
 import android.util.AttributeSet
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.AbstractComposeView
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import org.btcmap.db.table.event.Event
 
 /**
@@ -58,20 +62,23 @@ class AppRootComposeView @JvmOverloads constructor(
         val platform = this.platform ?: return
         val labels = this.labels ?: return
 
-        AppRoot(
-            services = services,
-            platform = platform,
-            labels = labels,
-            startRoute = startRoute,
-            onExit = onExit,
-            openPlaceId = openPlaceId,
-            onOpenPlaceConsumed = { openPlaceId = null },
-            pendingEvent = pendingEvent,
-            onEventConsumed = { pendingEvent = null },
-            pendingRoute = pendingRoute,
-            onPendingRouteConsumed = { pendingRoute = null },
-            registerBack = { navBack = it },
-            onLanguageChanged = onLanguageChanged,
-        )
+        // Expose Compose test tags to Android accessibility-based test runners.
+        CompositionLocalProvider(LocalTestTagModifier provides Modifier.semantics { testTagsAsResourceId = true }) {
+            AppRoot(
+                services = services,
+                platform = platform,
+                labels = labels,
+                startRoute = startRoute,
+                onExit = onExit,
+                openPlaceId = openPlaceId,
+                onOpenPlaceConsumed = { openPlaceId = null },
+                pendingEvent = pendingEvent,
+                onEventConsumed = { pendingEvent = null },
+                pendingRoute = pendingRoute,
+                onPendingRouteConsumed = { pendingRoute = null },
+                registerBack = { navBack = it },
+                onLanguageChanged = onLanguageChanged,
+            )
+        }
     }
 }

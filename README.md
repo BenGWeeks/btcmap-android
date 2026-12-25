@@ -23,6 +23,11 @@
 <img alt="" src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="204">
 </div>
 
+## Mobile UI tests
+
+Run the [shared Maestro flows](.maestro/README.md) on an Android emulator or
+an iPhone simulator to check navigation, map layers, search and sign-in prompts.
+
 ## Support BTC Map
 
 [btcmap.org/support-us](https://btcmap.org/support-us)

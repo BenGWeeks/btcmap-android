@@ -1,0 +1,13 @@
+appId: ${APP_ID}
+---
+- tapOn:
+    id: map-search
+- inputText: "Cambridge"
+- extendedWaitUntil:
+    visible: "Taste of Cambridge"
+    timeout: 20000
+- assertNotVisible: "Filters"
+- tapOn: "Taste of Cambridge"
+- assertVisible:
+    id: place-overflow
+- assertVisible: "Taste of Cambridge"

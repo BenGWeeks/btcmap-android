@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: Require sign-in to add a place and preserve the selected tab
+tags: [regression]
+---
+- runFlow: ../shared/open-map.yaml
+- tapOn:
+    id: nav-saved
+- assertVisible: "Saved areas"
+- tapOn:
+    id: nav-add
+- tapOn: "Add a place"
+- runFlow: ../shared/cancel-sign-in.yaml
+- assertVisible:
+    id: nav-saved
+    selected: true
+- assertVisible: "Saved areas"
+- assertNotVisible: "Add to the map"

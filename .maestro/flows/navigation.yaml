@@ -1,0 +1,34 @@
+appId: ${APP_ID}
+name: Switch tabs and return to the map
+tags: [smoke]
+---
+- runFlow: ../shared/open-map.yaml
+- tapOn:
+    id: nav-saved
+- assertVisible:
+    id: nav-saved
+    selected: true
+- assertVisible: "Saved places"
+- assertVisible: "Saved areas"
+- assertVisible: "Log in"
+- tapOn:
+    id: nav-profile
+- runFlow: ../shared/cancel-sign-in.yaml
+- assertVisible:
+    id: nav-saved
+    selected: true
+- tapOn:
+    id: nav-settings
+- assertVisible:
+    id: nav-settings
+    selected: true
+- assertVisible: "General"
+- assertVisible: "Language"
+- tapOn:
+    id: nav-map
+- assertVisible:
+    id: nav-map
+    selected: true
+- assertVisible:
+    id: map-search
+- assertNotVisible: "Language"

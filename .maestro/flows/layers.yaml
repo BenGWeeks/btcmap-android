@@ -1,0 +1,36 @@
+appId: ${APP_ID}
+name: Change map layers and restore the defaults
+tags: [smoke]
+---
+- runFlow: ../shared/open-map.yaml
+- tapOn: "Filters"
+- assertVisible: "Businesses"
+- assertVisible: "Events"
+- assertVisible: "Notes"
+- runFlow:
+    when:
+      visible:
+        id: marker-filter-exchanges
+        checked: true
+    commands:
+      - tapOn:
+          id: marker-filter-exchanges
+- assertVisible:
+    id: marker-filter-exchanges
+    checked: false
+- tapOn:
+    id: marker-filter-exchanges
+- assertVisible:
+    id: marker-filter-exchanges
+    checked: true
+- runFlow: ../shared/close-layers.yaml
+- tapOn: "Filters"
+- assertVisible:
+    id: marker-filter-exchanges
+    checked: true
+- tapOn:
+    id: marker-filter-exchanges
+- assertVisible:
+    id: marker-filter-exchanges
+    checked: false
+- runFlow: ../shared/close-layers.yaml

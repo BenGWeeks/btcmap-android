@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +43,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
@@ -52,6 +54,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.btcmap.ui.map.AddLocationLabels
+
+// Android popups have their own semantics root. Apply the host modifier to each window.
+internal val LocalTestTagModifier = staticCompositionLocalOf<Modifier> { Modifier }
 
 data class MapMenuLabels(
     val add: String,
@@ -130,7 +135,7 @@ internal fun MainNavigation(
     val focus = LocalFocusManager.current
     var closing by remember(addAt) { mutableStateOf(false) }
     Column(
-        modifier = modifier,
+        modifier = modifier.then(LocalTestTagModifier.current),
         verticalArrangement = Arrangement.spacedBy(if (showBar) -AddRise else 0.dp),
     ) {
         Box(
@@ -198,11 +203,15 @@ private fun MainNavigationBar(
             modifier = Modifier.navigationBarsPadding().widthIn(max = 600.dp).fillMaxWidth()
                 .padding(horizontal = 4.dp).selectableGroup(),
         ) {
-            Destination(labels.settings.sectionMap, "map", !adding && current == AppRoute.Map) { onSelect(AppRoute.Map) }
-            Destination(labels.mapMenu.saved, "bookmark", !adding && current == AppRoute.Saved) { onSelect(AppRoute.Saved) }
+            Destination("nav-map", labels.settings.sectionMap, "map", !adding && current == AppRoute.Map) {
+                onSelect(AppRoute.Map)
+            }
+            Destination("nav-saved", labels.mapMenu.saved, "bookmark", !adding && current == AppRoute.Saved) {
+                onSelect(AppRoute.Saved)
+            }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).testTag("nav-add")
                     .semantics { if (adding) stateDescription = labels.mapMenu.heading }
                     .clickable(role = Role.Button, onClick = onAdd)
                     .padding(bottom = 7.dp),
@@ -222,17 +231,21 @@ private fun MainNavigationBar(
                     if (MapMenuColors.dark) MapMenuColors.text else BtcMapBrandBlue,
                 )
             }
-            Destination(labels.mapMenu.profile, "person", !adding && current == AppRoute.UserProfile) { onSelect(AppRoute.UserProfile) }
-            Destination(labels.settingsTitle, "settings", !adding && current == AppRoute.Settings) { onSelect(AppRoute.Settings) }
+            Destination("nav-profile", labels.mapMenu.profile, "person", !adding && current == AppRoute.UserProfile) {
+                onSelect(AppRoute.UserProfile)
+            }
+            Destination("nav-settings", labels.settingsTitle, "settings", !adding && current == AppRoute.Settings) {
+                onSelect(AppRoute.Settings)
+            }
         }
     }
 }
 
 @Composable
-private fun RowScope.Destination(label: String, glyph: String, selected: Boolean, onClick: () -> Unit) {
+private fun RowScope.Destination(tag: String, label: String, glyph: String, selected: Boolean, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.weight(1f).padding(top = AddRise)
+        modifier = Modifier.weight(1f).padding(top = AddRise).testTag(tag)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(vertical = 7.dp),
     ) {

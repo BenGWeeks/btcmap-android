@@ -1,0 +1,20 @@
+appId: ${APP_ID}
+name: Open a Cambridge business from search
+tags: [smoke]
+---
+- runFlow: ../shared/open-map.yaml
+- runFlow: ../shared/open-business.yaml
+- takeScreenshot: place-details
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Close sheet"
+- assertVisible: "Filters"
+- assertNotVisible:
+    id: place-overflow
