@@ -37,7 +37,7 @@ class StatsScreenTest {
     @Test
     fun clickingAnEntryTogglesItsDetails() {
         runComposeUiTest {
-            setContent { StatsScreen(sections = listOf(section)) }
+            setContent { StatsGrid(sections = listOf(section)) }
 
             onNodeWithText("place").assertIsDisplayed()
             onNodeWithTag(statsEntryTag("tables", "place")).assertHasClickAction()
@@ -63,7 +63,7 @@ class StatsScreenTest {
         )
 
         runComposeUiTest {
-            setContent { StatsScreen(sections = listOf(plain)) }
+            setContent { StatsGrid(sections = listOf(plain)) }
 
             onNodeWithText("Version").assertIsDisplayed()
             // A plain entry has no reveal affordance to click.

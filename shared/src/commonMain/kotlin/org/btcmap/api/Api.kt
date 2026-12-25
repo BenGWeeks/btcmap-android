@@ -89,9 +89,22 @@ class Api(
      * the platform entry point knows.
      */
     val userAgent: String = "BTC Map",
+    /** Base URL of the public OpenStreetMap API, used to resolve profile images. */
+    val osmApiBaseUrl: String = "https://api.openstreetmap.org",
 ) {
     private val publicUserCache = mutableMapOf<PublicUserCacheKey, PublicUserCacheEntry>()
     private val publicUserCacheMutex = Mutex()
+
+    private val osmAvatarCache = mutableMapOf<Long, CachedOsmUserAvatar>()
+    private val osmAvatarCacheMutex = Mutex()
+    internal val osmAvatarFetchMutex = Mutex()
+
+    internal suspend fun readOsmAvatarCache(id: Long): CachedOsmUserAvatar? =
+        osmAvatarCacheMutex.withLock { osmAvatarCache[id] }
+
+    internal suspend fun writeOsmAvatarCache(id: Long, entry: CachedOsmUserAvatar) {
+        osmAvatarCacheMutex.withLock { osmAvatarCache[id] = entry }
+    }
 
     internal val url: Url
         get() = baseUrl()

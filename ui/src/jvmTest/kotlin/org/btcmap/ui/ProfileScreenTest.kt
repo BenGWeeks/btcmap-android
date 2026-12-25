@@ -102,6 +102,7 @@ class ProfileScreenTest {
                         onOpenSavedAreas = {},
                         onOpenUploadedImages = {},
                         onOpenMyEvents = {},
+                        onOpenMySubmissions = {},
                         onOpenMyNotes = {},
                         onOpenMyComments = { opened = true },
                         onLogOut = {},
@@ -109,6 +110,37 @@ class ProfileScreenTest {
                 }
             }
             onNodeWithText("My comments").performScrollTo().performClick()
+        }
+        assertTrue(opened)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun userProfile_opensMySubmissions() {
+        var opened = false
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    UserProfileScreen(
+                        state = UserProfileUiState(
+                            username = "alice",
+                            password = "••••••••",
+                            labels = TEST_PROFILE_LABELS,
+                        ),
+                        onEditUsername = {},
+                        onEditPassword = {},
+                        onOpenSavedPlaces = {},
+                        onOpenSavedAreas = {},
+                        onOpenUploadedImages = {},
+                        onOpenMyEvents = {},
+                        onOpenMySubmissions = { opened = true },
+                        onOpenMyNotes = {},
+                        onOpenMyComments = {},
+                        onLogOut = {},
+                    )
+                }
+            }
+            onNodeWithText("My submissions").performScrollTo().performClick()
         }
         assertTrue(opened)
     }
@@ -134,6 +166,7 @@ class ProfileScreenTest {
                         onOpenSavedAreas = {},
                         onOpenUploadedImages = {},
                         onOpenMyEvents = {},
+                        onOpenMySubmissions = {},
                         onOpenMyNotes = {},
                         onOpenMyComments = {},
                         onLogOut = {},
@@ -202,6 +235,7 @@ class ProfileScreenTest {
                         onOpenSavedAreas = {},
                         onOpenUploadedImages = {},
                         onOpenMyEvents = {},
+                        onOpenMySubmissions = {},
                         onOpenMyNotes = {},
                         onOpenMyComments = {},
                         onLogOut = {},
@@ -233,6 +267,7 @@ class ProfileScreenTest {
                         onOpenSavedAreas = {},
                         onOpenUploadedImages = {},
                         onOpenMyEvents = {},
+                        onOpenMySubmissions = {},
                         onOpenMyNotes = {},
                         onOpenMyComments = {},
                         onLogOut = {},
@@ -262,6 +297,7 @@ class ProfileScreenTest {
                         onOpenSavedAreas = {},
                         onOpenUploadedImages = {},
                         onOpenMyEvents = {},
+                        onOpenMySubmissions = {},
                         onOpenMyNotes = {},
                         onOpenMyComments = {},
                         onLogOut = {},
@@ -318,6 +354,7 @@ class ProfileScreenTest {
     ) {
         var showUploadedImages by remember { mutableStateOf(false) }
         var showMyEvents by remember { mutableStateOf(false) }
+        var showMySubmissions by remember { mutableStateOf(false) }
         var showMyNotes by remember { mutableStateOf(false) }
         var showMyComments by remember { mutableStateOf(false) }
         var showSavedPlaces by remember { mutableStateOf(false) }
@@ -331,6 +368,7 @@ class ProfileScreenTest {
                 formLabels = TEST_PROFILE_FORM_LABELS,
                 imagesLabels = TEST_UPLOADED_IMAGES_LABELS,
                 eventsLabels = TEST_MY_EVENTS_LABELS,
+                submissionsLabels = TEST_MY_SUBMISSIONS_LABELS,
                 notesLabels = TEST_MY_NOTES_LABELS,
                 commentsLabels = TEST_MY_COMMENTS_LABELS,
                 savedPlacesLabels = TEST_SAVED_PLACES_LABELS,
@@ -341,6 +379,8 @@ class ProfileScreenTest {
                 onShowUploadedImagesChange = { showUploadedImages = it },
                 showMyEvents = showMyEvents,
                 onShowMyEventsChange = { showMyEvents = it },
+                showMySubmissions = showMySubmissions,
+                onShowMySubmissionsChange = { showMySubmissions = it },
                 showMyNotes = showMyNotes,
                 onShowMyNotesChange = { showMyNotes = it },
                 showMyComments = showMyComments,

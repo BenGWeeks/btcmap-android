@@ -110,6 +110,102 @@ val bundleWebMapStyles = tasks.register("bundleWebMapStyles") {
 }
 
 /**
+ * The small set of catalog strings the plain-HTML startup shell can show before
+ * the Wasm app (and its i18n runtime) has loaded. They are generated from the
+ * shared string tables, so the shell follows the same translations as the app.
+ */
+val webStartupStringsDir = layout.buildDirectory.dir("generated/webStartupStrings")
+
+val generateWebStartupStrings = tasks.register("generateWebStartupStrings") {
+    val tablesDir = rootProject.layout.projectDirectory.dir("shared/src/commonMain/kotlin/org/btcmap/i18n/tables")
+    val output = webStartupStringsDir.map { it.file("startup-strings.js") }
+    inputs.dir(tablesDir)
+    outputs.file(output)
+    doLast {
+        val keys = setOf(
+            "loading_app",
+            "could_not_start",
+            "reload",
+            "app_needs_javascript",
+            "browser_unsupported",
+            "app_failed_to_load",
+            "app_check_connection",
+            "app_taking_too_long",
+            "app_could_not_download",
+        )
+
+        fun unescapeKotlin(value: String): String = buildString {
+            var i = 0
+            while (i < value.length) {
+                val c = value[i++]
+                if (c != '\\' || i >= value.length) {
+                    append(c)
+                    continue
+                }
+                when (val escaped = value[i++]) {
+                    '$' -> append('$')
+                    '"' -> append('"')
+                    '\\' -> append('\\')
+                    'n' -> append('\n')
+                    't' -> append('\t')
+                    else -> append(escaped)
+                }
+            }
+        }
+
+        fun jsString(value: String): String = buildString {
+            append('"')
+            for (c in value) {
+                when (c) {
+                    '"' -> append("\\\"")
+                    '\\' -> append("\\\\")
+                    '\n' -> append("\\n")
+                    '\r' -> append("\\r")
+                    '\t' -> append("\\t")
+                    else -> append(c)
+                }
+            }
+            append('"')
+        }
+
+        val catalogs = linkedMapOf<String, Map<String, String>>()
+        tablesDir.asFile.listFiles()
+            ?.filter { it.isFile && it.extension == "kt" }
+            ?.sortedBy { it.name }
+            ?.forEach { file ->
+                val locale = file.nameWithoutExtension.lowercase().replace('_', '-')
+                val entries = linkedMapOf<String, String>()
+                file.readLines().forEach { line ->
+                    val trimmed = line.trim()
+                    if (!trimmed.startsWith("\"")) return@forEach
+                    val keyEnd = trimmed.indexOf('"', 1)
+                    if (keyEnd < 0) return@forEach
+                    val rest = trimmed.substring(keyEnd + 1)
+                    val marker = " to \""
+                    if (!rest.startsWith(marker)) return@forEach
+                    val key = trimmed.substring(1, keyEnd)
+                    if (key !in keys) return@forEach
+                    val lastQuote = trimmed.lastIndexOf('"')
+                    if (lastQuote <= keyEnd + 1 + marker.length) return@forEach
+                    entries[key] = unescapeKotlin(
+                        trimmed.substring(keyEnd + 1 + marker.length, lastQuote),
+                    )
+                }
+                catalogs[locale] = entries
+            }
+
+        val json = catalogs.entries.joinToString(",\n") { (locale, entries) ->
+            "  ${jsString(locale)}: {" + entries.entries.joinToString(", ") { (key, value) ->
+                "${jsString(key)}: ${jsString(value)}"
+            } + "}"
+        }
+        val out = output.get().asFile
+        out.parentFile.mkdirs()
+        out.writeText("window.BTCMAP_STARTUP_STRINGS = {\n$json\n};\n")
+    }
+}
+
+/**
  * The icon font URL with a content-derived query, so a rebundled font gets a
  * new browser/CDN cache key while keeping the year-long immutable cache.
  */
@@ -207,6 +303,7 @@ kotlin.sourceSets.getByName("wasmJsMain").kotlin.srcDir(webBuildConfigDir)
 kotlin.sourceSets.getByName("wasmJsMain").resources.srcDir(sqliteWorkerDir)
 kotlin.sourceSets.getByName("wasmJsMain").resources.srcDir(bundlesDir)
 kotlin.sourceSets.getByName("wasmJsMain").resources.srcDir(webMapStylesDir)
+kotlin.sourceSets.getByName("wasmJsMain").resources.srcDir(webStartupStringsDir)
 
 tasks.configureEach {
     if (name.startsWith("compile") && name.endsWith("KotlinWasmJs")) {
@@ -215,5 +312,5 @@ tasks.configureEach {
 }
 
 tasks.named("wasmJsProcessResources") {
-    dependsOn(bundleSqliteWorker, copyBundles, bundleWebMapStyles)
+    dependsOn(bundleSqliteWorker, copyBundles, bundleWebMapStyles, generateWebStartupStrings)
 }

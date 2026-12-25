@@ -81,8 +81,8 @@ class PlaceQueries(private val conn: SQLiteConnection) {
     /**
      * Selects a place by id whether or not it is a tombstone. Most reads hide
      * deleted places; a caller that already knows the row may be deleted, such
-     * as resolving the OSM link for a delete entry in the activity feed, needs
-     * the tombstone's last-known data.
+     * as resolving the OSM link for a deleted place, needs the tombstone's
+     * last-known data.
      */
     suspend fun selectByIdIncludingDeleted(id: Long): Place? {
         conn.prepare(
