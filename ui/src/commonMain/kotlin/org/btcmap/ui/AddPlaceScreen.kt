@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -49,7 +51,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.btcmap.map.normalizeLongitude
 import org.btcmap.ui.map.LocationPickerMap
@@ -101,7 +102,10 @@ data class AddPlaceLabels(
     val zoomOut: String = org.btcmap.i18n.Strings.current()["zoom_out"],
     val required: String,
     val submit: String,
+    /** The confirmation dialog's title after a successful submission. */
     val submitted: String,
+    /** Explains where the submission's review status can be tracked. */
+    val submittedMessage: String,
     val backToMap: String,
     /** The dialog a submission failure is shown in. */
     val error: ErrorDialogLabels,
@@ -162,7 +166,7 @@ fun AddPlaceScreen(
     var mapState by remember { mutableStateOf<MapState?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var submitted by remember { mutableStateOf(false) }
+    var showSubmittedDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // Submit failures surface through a dialog; the field errors stay inline.
@@ -190,67 +194,63 @@ fun AddPlaceScreen(
                         .widthIn(max = CONTENT_MAX_WIDTH)
                         .fillMaxSize(),
                 ) {
-                    // The positioning map is a terminal confirmation's backdrop
-                    // only while the form is still being filled in. It is inset
-                    // to the form's margin and clipped to the theme's medium
-                    // shape, so it reads as a contained M3 media block rather
-                    // than a bare rectangle wider than the fields below it.
-                    if (!submitted) {
-                        Box(
+                    // The positioning map is inset to the form's margin and
+                    // clipped to the theme's medium shape, so it reads as a
+                    // contained M3 media block rather than a bare rectangle
+                    // wider than the fields below it.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                            .height(240.dp)
+                            .clip(MaterialTheme.shapes.medium),
+                    ) {
+                        map(
+                            { newLat, newLon -> center = newLat to newLon },
+                            { mapState = it },
+                        )
+                        // The zoom controls sit on a tonal container so they
+                        // stay legible over the map imagery, matching the
+                        // event screen's map controls.
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                                .height(240.dp)
-                                .clip(MaterialTheme.shapes.medium),
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp),
                         ) {
-                            map(
-                                { newLat, newLon -> center = newLat to newLon },
-                                { mapState = it },
+                            FilledTonalIconButton(
+                                onClick = { mapState?.zoomMapBy(1.0) },
+                                modifier = Modifier.testTag(ADD_PLACE_ZOOM_IN_TAG),
+                            ) {
+                                MaterialSymbol(glyph = "add", contentDescription = labels.zoomIn)
+                            }
+                            FilledTonalIconButton(
+                                onClick = { mapState?.zoomMapBy(-1.0) },
+                                modifier = Modifier.testTag(ADD_PLACE_ZOOM_OUT_TAG),
+                            ) {
+                                MaterialSymbol(glyph = "remove", contentDescription = labels.zoomOut)
+                            }
+                        }
+                        // The hint floats on the map so it reads as
+                        // belonging to it, in the inverse-surface role M3
+                        // reserves for content over imagery.
+                        Surface(
+                            color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.5f),
+                            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                            shape = RoundedCornerShape(percent = 50),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            Text(
+                                text = labels.dragMap,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             )
-                            // The zoom controls sit on a tonal container so they
-                            // stay legible over the map imagery, matching the
-                            // event screen's map controls.
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(8.dp),
-                            ) {
-                                FilledTonalIconButton(
-                                    onClick = { mapState?.zoomMapBy(1.0) },
-                                    modifier = Modifier.testTag(ADD_PLACE_ZOOM_IN_TAG),
-                                ) {
-                                    MaterialSymbol(glyph = "add", contentDescription = labels.zoomIn)
-                                }
-                                FilledTonalIconButton(
-                                    onClick = { mapState?.zoomMapBy(-1.0) },
-                                    modifier = Modifier.testTag(ADD_PLACE_ZOOM_OUT_TAG),
-                                ) {
-                                    MaterialSymbol(glyph = "remove", contentDescription = labels.zoomOut)
-                                }
-                            }
-                            // The hint floats on the map so it reads as
-                            // belonging to it, in the inverse-surface role M3
-                            // reserves for content over imagery.
-                            Surface(
-                                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.5f),
-                                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                                shape = RoundedCornerShape(percent = 50),
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 12.dp),
-                            ) {
-                                Text(
-                                    text = labels.dragMap,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                )
-                            }
                         }
                     }
                     AddPlaceForm(
                         busy = busy,
-                        submitted = submitted,
                         labels = labels,
                         initialName = initialName,
                         initialCategory = initialCategory,
@@ -268,7 +268,7 @@ fun AddPlaceScreen(
                             scope.launch {
                                 try {
                                     submit(draft)
-                                    submitted = true
+                                    showSubmittedDialog = true
                                 } catch (t: Throwable) {
                                     error = t.message ?: t.toString()
                                 } finally {
@@ -286,6 +286,26 @@ fun AddPlaceScreen(
         error?.let {
             ErrorDialog(labels = labels.error, message = it) { error = null }
         }
+
+        if (showSubmittedDialog) {
+            AlertDialog(
+                onDismissRequest = onBack,
+                icon = {
+                    MaterialSymbol(
+                        glyph = "check_circle",
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                },
+                title = { Text(labels.submitted) },
+                text = { Text(labels.submittedMessage) },
+                confirmButton = {
+                    TextButton(onClick = onBack) {
+                        Text(labels.backToMap)
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -300,7 +320,6 @@ fun AddPlaceScreen(
 @Composable
 fun AddPlaceForm(
     busy: Boolean,
-    submitted: Boolean,
     labels: AddPlaceLabels,
     onSubmit: (name: String, category: String, address: String, website: String, description: String) -> Unit,
     onBack: () -> Unit,
@@ -327,11 +346,6 @@ fun AddPlaceForm(
     val nameRequester = remember { BringIntoViewRequester() }
     val categoryRequester = remember { BringIntoViewRequester() }
     val addressRequester = remember { BringIntoViewRequester() }
-
-    if (submitted) {
-        AddPlaceSubmitted(labels = labels, onBack = onBack, modifier = modifier)
-        return
-    }
 
     Column(
         modifier = modifier
@@ -480,36 +494,6 @@ fun AddPlaceForm(
             } else {
                 Text(labels.submit)
             }
-        }
-    }
-}
-
-/** The confirmation shown once a place has been submitted for review. */
-@Composable
-private fun AddPlaceSubmitted(
-    labels: AddPlaceLabels,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        MaterialSymbol(
-            glyph = "check_circle",
-            contentDescription = null,
-            size = 48.sp,
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = labels.submitted,
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp),
-        )
-        Button(onClick = onBack, modifier = Modifier.padding(top = 24.dp)) {
-            Text(labels.backToMap)
         }
     }
 }

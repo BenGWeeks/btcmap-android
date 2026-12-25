@@ -123,6 +123,7 @@ fun appLabels(
         required = strings["field_required"],
         submit = strings["submit_place"],
         submitted = strings["place_submitted"],
+        submittedMessage = strings["add_place_submitted_message"],
         backToMap = strings["back_to_map"],
         error = errorDialogLabels(strings),
     ),
@@ -382,6 +383,7 @@ fun appLabels(
     profileTitle = strings["profile"],
     uploadedImagesTitle = strings["uploaded_images"],
     myEventsTitle = strings["my_events"],
+    mySubmissionsTitle = strings["my_submissions"],
     myNotesTitle = strings["my_notes"],
     myCommentsTitle = strings["my_comments"],
     savedPlacesTitle = strings["saved_places"],
@@ -396,6 +398,7 @@ fun appLabels(
         editPassword = strings["change_password"],
         uploadedImages = strings["uploaded_images"],
         myEvents = strings["my_events"],
+        mySubmissions = strings["my_submissions"],
         myNotes = strings["my_notes"],
         myComments = strings["my_comments"],
         profilePhoto = strings["profile_photo"],
@@ -467,6 +470,17 @@ fun appLabels(
         dateRange = { date, start, end ->
             strings.format("event_date_time_range", date, start, end)
         },
+    ),
+    mySubmissions = MySubmissionsLabels(
+        empty = strings["my_submissions_empty"],
+        failed = strings["my_submissions_failed"],
+        retry = strings["retry"],
+        statusPending = strings["my_submissions_status_pending"],
+        statusClosed = strings["my_submissions_status_closed"],
+        statusRevoked = strings["my_submissions_status_revoked"],
+        date = formatFeedDate,
+        viewTicket = strings["my_submissions_view_ticket"],
+        moreActions = strings["more_actions"],
     ),
     myNotes = MyNotesLabels(
         empty = strings["my_notes_empty"],

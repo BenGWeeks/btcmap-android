@@ -45,6 +45,7 @@ class AddPlaceScreenTest {
         required = "Required",
         submit = "Submit place",
         submitted = "Place submitted for review.",
+        submittedMessage = "You can track its status in Profile → My submissions.",
         backToMap = "Back to the map",
         error = ErrorDialogLabels(title = "Error", ok = "OK"),
     )
@@ -165,6 +166,7 @@ class AddPlaceScreenTest {
     @Test
     fun filledForm_submitsTheDraftAtTheMapCentre() {
         val drafts = mutableListOf<AddPlaceDraft>()
+        var backedOut = false
         runComposeUiTest {
             setContent {
                 AddPlaceScreen(
@@ -176,7 +178,7 @@ class AddPlaceScreenTest {
                     iconFont = null,
                     palette = palette,
                     submit = { drafts += it },
-                    onBack = {},
+                    onBack = { backedOut = true },
                     map = { _, _ -> },
                 )
             }
@@ -185,7 +187,11 @@ class AddPlaceScreenTest {
             onNodeWithTag(ADD_PLACE_ADDRESS_TAG).performTextInput("1 Main St")
             onNodeWithTag(ADD_PLACE_SUBMIT_TAG).performScrollTo().performClick()
             onNodeWithText("Place submitted for review.").assertIsDisplayed()
+            onNodeWithText("You can track its status in Profile → My submissions.")
+                .assertIsDisplayed()
+            onNodeWithText("Back to the map").performClick()
         }
+        assertTrue(backedOut)
         val draft = drafts.single()
         assertEquals("Cafe", draft.name)
         assertEquals("coffee", draft.category)

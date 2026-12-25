@@ -42,6 +42,7 @@ import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.getMyComments
 import org.btcmap.api.getMyEvents
 import org.btcmap.api.getMyPlaceImages
+import org.btcmap.api.getMyPlaceSubmissions
 import org.btcmap.api.placeImageUrl
 import org.btcmap.api.restoreComment
 import org.btcmap.api.revokeEvent
@@ -69,6 +70,9 @@ import org.btcmap.ui.map.EventMiniMap
 import org.btcmap.ui.map.EventsMapPoint
 import org.btcmap.ui.map.MyEventsMap
 import org.btcmap.ui.map.NoteMiniMap
+import org.btcmap.ui.map.SubmissionMapPoint
+import org.btcmap.ui.map.SubmissionMiniMap
+import org.btcmap.ui.map.SubmissionsMap
 import org.btcmap.util.toInstant
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.spatialk.geojson.Position
@@ -140,7 +144,10 @@ fun ProfileScreen(
     formLabels: ProfileFormLabels,
     imagesLabels: UploadedImagesLabels,
     eventsLabels: MyEventsLabels,
+    submissionsLabels: MySubmissionsLabels,
     notesLabels: MyNotesLabels,
+    /** Opens a submission's review ticket in the host's browser. */
+    onOpenSubmissionTicket: (String) -> Unit = {},
     commentsLabels: MyCommentsLabels,
     savedPlacesLabels: SavedItemsLabels,
     savedAreasLabels: SavedItemsLabels,
@@ -151,6 +158,8 @@ fun ProfileScreen(
     onShowUploadedImagesChange: (Boolean) -> Unit,
     showMyEvents: Boolean,
     onShowMyEventsChange: (Boolean) -> Unit,
+    showMySubmissions: Boolean,
+    onShowMySubmissionsChange: (Boolean) -> Unit,
     showMyNotes: Boolean,
     onShowMyNotesChange: (Boolean) -> Unit,
     showMyComments: Boolean,
@@ -325,6 +334,57 @@ fun ProfileScreen(
                 MyEventsMap(
                     events = events.map { EventsMapPoint(it.id, it.lat, it.lon, it.type) },
                     fitEvents = fitEvents.map { EventsMapPoint(it.id, it.lat, it.lon, it.type) },
+                    selectedId = selectedId,
+                    styleUrl = mapStyleUrl,
+                    styleJson = mapStyleJson,
+                    palette = markerPalette(settings),
+                    fallbackCamera = CameraPosition(
+                        center = Position(settings.mapCenterLon, settings.mapCenterLat),
+                        zoom = settings.mapZoom,
+                        bearing = settings.mapBearing,
+                        pitch = settings.mapTilt,
+                    ),
+                    onSelect = onSelect,
+                    onDeselect = onDeselect,
+                    modifier = mapModifier,
+                )
+            },
+        )
+
+        showMySubmissions -> MySubmissionsScreen(
+            labels = submissionsLabels,
+            load = {
+                api.getMyPlaceSubmissions().map { submission ->
+                    MySubmissionUi(
+                        id = submission.id,
+                        lat = submission.lat,
+                        lon = submission.lon,
+                        name = submission.name,
+                        category = submission.category,
+                        createdAt = submission.createdAt,
+                        status = MySubmissionStatus.fromSubmission(
+                            closedAt = submission.closedAt,
+                            revoked = submission.revoked,
+                        ),
+                        ticketUrl = submission.ticketUrl,
+                    )
+                }
+            },
+            onOpenTicket = onOpenSubmissionTicket,
+            map = { submission, mapModifier ->
+                SubmissionMiniMap(
+                    lat = submission.lat,
+                    lon = submission.lon,
+                    styleUrl = mapStyleUrl,
+                    styleJson = mapStyleJson,
+                    palette = markerPalette(settings),
+                    modifier = mapModifier,
+                )
+            },
+            overviewMap = { submissions, fitSubmissions, selectedId, onSelect, onDeselect, mapModifier ->
+                SubmissionsMap(
+                    points = submissions.map { SubmissionMapPoint(it.id, it.lat, it.lon) },
+                    fitPoints = fitSubmissions.map { SubmissionMapPoint(it.id, it.lat, it.lon) },
                     selectedId = selectedId,
                     styleUrl = mapStyleUrl,
                     styleJson = mapStyleJson,
@@ -530,6 +590,10 @@ fun ProfileScreen(
             onOpenMyEvents = {
                 message = null
                 onShowMyEventsChange(true)
+            },
+            onOpenMySubmissions = {
+                message = null
+                onShowMySubmissionsChange(true)
             },
             onOpenMyNotes = {
                 message = null

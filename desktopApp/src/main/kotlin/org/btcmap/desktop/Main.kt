@@ -1774,11 +1774,13 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
 
                         Route.Account -> {
                             // Saved places, saved areas, uploaded images, my
-                            // events, my notes and my comments are inside the
-                            // profile, so the screen's back arrow returns to the
-                            // profile page before leaving the account screen.
+                            // events, my submissions, my notes and my comments
+                            // are inside the profile, so the screen's back arrow
+                            // returns to the profile page before leaving the
+                            // account screen.
                             var showUploadedImages by remember { mutableStateOf(false) }
                             val showMyEvents = profileShowsMyEvents
+                            var showMySubmissions by remember { mutableStateOf(false) }
                             var showMyNotes by remember { mutableStateOf(false) }
                             var showMyComments by remember { mutableStateOf(false) }
                             var showSavedPlaces by remember { mutableStateOf(false) }
@@ -1787,6 +1789,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 title = when {
                                     showUploadedImages -> PROFILE_LABELS.uploadedImages
                                     showMyEvents -> PROFILE_LABELS.myEvents
+                                    showMySubmissions -> PROFILE_LABELS.mySubmissions
                                     showMyNotes -> PROFILE_LABELS.myNotes
                                     showMyComments -> PROFILE_LABELS.myComments
                                     showSavedPlaces -> PROFILE_LABELS.savedPlaces
@@ -1797,6 +1800,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     when {
                                         showUploadedImages -> showUploadedImages = false
                                         showMyEvents -> profileShowsMyEvents = false
+                                        showMySubmissions -> showMySubmissions = false
                                         showMyNotes -> showMyNotes = false
                                         showMyComments -> showMyComments = false
                                         showSavedPlaces -> showSavedPlaces = false
@@ -1823,7 +1827,9 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             formLabels = PROFILE_FORM_LABELS,
                                             imagesLabels = UPLOADED_IMAGES_LABELS,
                                             eventsLabels = MY_EVENTS_LABELS,
+                                            submissionsLabels = MY_SUBMISSIONS_LABELS,
                                             notesLabels = MY_NOTES_LABELS,
+                                            onOpenSubmissionTicket = { openUrl(it) },
                                             commentsLabels = MY_COMMENTS_LABELS,
                                             savedPlacesLabels = SAVED_PLACES_LABELS,
                                             savedAreasLabels = SAVED_AREAS_LABELS,
@@ -1835,6 +1841,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             },
                                             showMyEvents = showMyEvents,
                                             onShowMyEventsChange = { profileShowsMyEvents = it },
+                                            showMySubmissions = showMySubmissions,
+                                            onShowMySubmissionsChange = {
+                                                showMySubmissions = it
+                                            },
                                             showMyNotes = showMyNotes,
                                             onShowMyNotesChange = { showMyNotes = it },
                                             showMyComments = showMyComments,
@@ -1871,6 +1881,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             onLoggedOut = {
                                                 showUploadedImages = false
                                                 profileShowsMyEvents = false
+                                                showMySubmissions = false
                                                 showMyNotes = false
                                                 showMyComments = false
                                                 showSavedPlaces = false
@@ -3070,6 +3081,7 @@ private fun renderScreen(spec: String) {
                         )
                         var showUploadedImages by remember { mutableStateOf(false) }
                         var showMyEvents by remember { mutableStateOf(false) }
+                        var showMySubmissions by remember { mutableStateOf(false) }
                         var showMyNotes by remember { mutableStateOf(false) }
                         var showMyComments by remember { mutableStateOf(false) }
                         var showSavedPlaces by remember { mutableStateOf(false) }
@@ -3089,7 +3101,9 @@ private fun renderScreen(spec: String) {
                                     formLabels = PROFILE_FORM_LABELS,
                                     imagesLabels = UPLOADED_IMAGES_LABELS,
                                     eventsLabels = MY_EVENTS_LABELS,
+                                    submissionsLabels = MY_SUBMISSIONS_LABELS,
                                     notesLabels = MY_NOTES_LABELS,
+                                    onOpenSubmissionTicket = { openUrl(it) },
                                     commentsLabels = MY_COMMENTS_LABELS,
                                     savedPlacesLabels = SAVED_PLACES_LABELS,
                                     savedAreasLabels = SAVED_AREAS_LABELS,
@@ -3101,6 +3115,10 @@ private fun renderScreen(spec: String) {
                                     },
                                     showMyEvents = showMyEvents,
                                     onShowMyEventsChange = { showMyEvents = it },
+                                    showMySubmissions = showMySubmissions,
+                                    onShowMySubmissionsChange = {
+                                        showMySubmissions = it
+                                    },
                                     showMyNotes = showMyNotes,
                                     onShowMyNotesChange = { showMyNotes = it },
                                     showMyComments = showMyComments,
@@ -3125,7 +3143,6 @@ private fun renderScreen(spec: String) {
 
                     "addplace" -> AddPlaceForm(
                         busy = false,
-                        submitted = false,
                         labels = ADD_PLACE_LABELS,
                         onSubmit = { _, _, _, _, _ -> },
                         onBack = {},
@@ -3493,6 +3510,7 @@ private val DB_STATS_PAGE_LABELS get() = LABELS.dbStats
 private val PROFILE_LABELS get() = LABELS.userProfile
 private val UPLOADED_IMAGES_LABELS get() = LABELS.uploadedImages
 private val MY_EVENTS_LABELS get() = LABELS.myEvents
+private val MY_SUBMISSIONS_LABELS get() = LABELS.mySubmissions
 private val EVENT_REVIEW_LABELS get() = LABELS.eventReview
 private val PROFILE_FORM_LABELS get() = LABELS.profileForm
 private val ACCOUNT_LABELS get() = LABELS.account

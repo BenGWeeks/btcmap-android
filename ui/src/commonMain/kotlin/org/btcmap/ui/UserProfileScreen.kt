@@ -52,6 +52,7 @@ data class UserProfileLabels(
     val editPassword: String,
     val uploadedImages: String,
     val myEvents: String,
+    val mySubmissions: String,
     val myNotes: String,
     val myComments: String,
     val profilePhoto: String = org.btcmap.i18n.Strings.current()["profile_photo"],
@@ -113,6 +114,7 @@ fun UserProfileScreen(
     onOpenSavedAreas: () -> Unit,
     onOpenUploadedImages: () -> Unit,
     onOpenMyEvents: () -> Unit,
+    onOpenMySubmissions: () -> Unit,
     onOpenMyNotes: () -> Unit,
     onOpenMyComments: () -> Unit,
     onLogOut: () -> Unit,
@@ -173,6 +175,7 @@ fun UserProfileScreen(
                                 onOpenSavedPlaces = onOpenSavedPlaces,
                                 onOpenSavedAreas = onOpenSavedAreas,
                                 onOpenMyEvents = onOpenMyEvents,
+                                onOpenMySubmissions = onOpenMySubmissions,
                                 onOpenMyNotes = onOpenMyNotes,
                                 onOpenMyComments = onOpenMyComments,
                                 onOpenUploadedImages = onOpenUploadedImages,
@@ -193,6 +196,7 @@ fun UserProfileScreen(
                         onOpenSavedPlaces = onOpenSavedPlaces,
                         onOpenSavedAreas = onOpenSavedAreas,
                         onOpenMyEvents = onOpenMyEvents,
+                        onOpenMySubmissions = onOpenMySubmissions,
                         onOpenMyNotes = onOpenMyNotes,
                         onOpenMyComments = onOpenMyComments,
                         onOpenUploadedImages = onOpenUploadedImages,
@@ -376,6 +380,7 @@ private fun ContentCard(
     onOpenSavedAreas: () -> Unit,
     onOpenUploadedImages: () -> Unit,
     onOpenMyEvents: () -> Unit,
+    onOpenMySubmissions: () -> Unit,
     onOpenMyNotes: () -> Unit,
     onOpenMyComments: () -> Unit,
 ) {
@@ -390,6 +395,12 @@ private fun ContentCard(
             glyph = "public",
             text = state.labels.savedAreas,
             onClick = onOpenSavedAreas,
+        )
+        ListDivider()
+        NavRow(
+            glyph = "storefront",
+            text = state.labels.mySubmissions,
+            onClick = onOpenMySubmissions,
         )
         ListDivider()
         NavRow(

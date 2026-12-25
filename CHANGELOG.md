@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Replace the add-place post-submit screen with a confirmation dialog saying the place was submitted and that its status can be tracked in Profile → My submissions, returning to the map when dismissed
+
+- Add a "My submissions" row to the user profile and a submissions screen listing the signed-in user's place submissions from `GET /v4/users/me/place-submissions`, laid out like My events with review-status pills, per-card map banners, a wide-window card rail beside a fitted submissions map, and an overflow action opening a submission's review ticket when one exists
+
 - Hide the place sheet's mini map when the sheet is narrower than the screen and open the full-screen place page automatically when such a sheet is expanded, so wide windows use the available space instead of showing a narrow panel with a duplicate map
 
 - Move the map's add action out of the search bar into its own FAB just above the location button, expanding the place, event and note actions in an animated Material 3-style FAB menu
