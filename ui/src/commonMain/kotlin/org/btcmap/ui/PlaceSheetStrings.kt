@@ -7,7 +7,6 @@ package org.btcmap.ui
 data class PlaceSheetStrings(
     val directions: String,
     val moreActions: String,
-    val collapse: String,
     val openFullScreen: String,
     val share: String,
     val viewOnBtcmap: String,
@@ -41,4 +40,5 @@ data class PlaceSheetStrings(
     val activityError: String,
     val activityTime: (date: String) -> String,
     val boostLabel: (days: Long) -> String,
+    val activityText: ActivityTextLabels = defaultActivityTextLabels(),
 )

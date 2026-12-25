@@ -65,8 +65,7 @@ data class AreaFieldAction(
  * The body is a single column capped at [CONTENT_MAX_WIDTH] and centred, so a
  * desktop or tablet window does not stretch the map and the values edge to edge.
  *
- * The field labels are the schema/API names and are deliberately not localized,
- * like the infrastructure dashboard's labels.
+ * The field labels are the schema/API names and are deliberately not localized.
  */
 @Composable
 fun AreaAdminScreen(
@@ -157,7 +156,12 @@ private fun AreaAdminFieldRow(
 }
 
 /** Every cached field of [area], in the order the projection reads them. */
-internal fun areaAdminFields(area: Area): List<AreaAdminField> = listOf(
+internal fun areaAdminFields(
+    area: Area,
+    charsLabel: (Int) -> String = { count ->
+        org.btcmap.i18n.Strings.current().format("area_admin_chars", count)
+    },
+): List<AreaAdminField> = listOf(
     AreaAdminField("id", area.id.toString()),
     AreaAdminField("name", area.name, AreaAdminFieldKind.Name),
     AreaAdminField("type", area.type),
@@ -167,7 +171,7 @@ internal fun areaAdminFields(area: Area): List<AreaAdminField> = listOf(
     AreaAdminField("icon", area.icon ?: NOT_SET),
     AreaAdminField("icon_wide", area.iconWide ?: NOT_SET),
     AreaAdminField("bbox", area.bboxText()),
-    AreaAdminField("geo_json", area.geoJsonText()),
+    AreaAdminField("geo_json", area.geoJsonText(charsLabel)),
     AreaAdminField("verified_at", area.verifiedAt ?: NOT_SET, AreaAdminFieldKind.VerifiedAt),
     AreaAdminField("updated_at", area.updatedAt.toString()),
     AreaAdminField("deleted_at", area.deletedAt?.toString() ?: NOT_SET),
@@ -183,11 +187,11 @@ private fun Area.bboxText(): String {
     return "$west, $south, $east, $north"
 }
 
-private fun Area.geoJsonText(): String {
+private fun Area.geoJsonText(charsLabel: (Int) -> String): String {
     val json = geoJson ?: return NOT_SET
     return if (json.length <= GEO_JSON_PREVIEW) {
         json
     } else {
-        "${json.take(GEO_JSON_PREVIEW)}… (${json.length} chars)"
+        "${json.take(GEO_JSON_PREVIEW)}… (${charsLabel(json.length)})"
     }
 }

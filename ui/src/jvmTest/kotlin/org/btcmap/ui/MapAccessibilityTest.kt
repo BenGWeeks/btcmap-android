@@ -69,6 +69,7 @@ class MapAccessibilityTest {
             AppTheme {
                 SearchOverlay(
                     controlLabels = labels.mapControls,
+                    placeholder = "Search", emptyMessage = "No results", nominatimHeader = "OpenStreetMap",
                     query = query,
                     onQueryChange = { query = it },
                     results = emptyList(),

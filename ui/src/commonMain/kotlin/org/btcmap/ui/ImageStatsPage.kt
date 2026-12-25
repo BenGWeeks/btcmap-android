@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import org.btcmap.platform.ioDispatcher
 import kotlinx.coroutines.withContext
@@ -17,7 +18,8 @@ import org.btcmap.util.rethrowIfCancellation
 
 /**
  * The image cache and load-counter screen: it reads Coil's caches and the
- * process-wide load counters and renders them through the shared [StatsScreen].
+ * process-wide load counters and renders them through the shared [StatsGrid],
+ * so the cards flow into columns instead of stretching across a wide window.
  * [refreshKey] re-reads the snapshot.
  */
 @Composable
@@ -44,5 +46,9 @@ fun ImageStatsPage(
         }
     }
 
-    StatsScreen(sections = sections)
+    StatsGrid(
+        sections = sections,
+        // The host's top bar sits directly above the grid.
+        contentTopPadding = 0.dp,
+    )
 }

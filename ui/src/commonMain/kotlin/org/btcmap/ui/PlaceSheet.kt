@@ -5,9 +5,14 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.DateTimePeriod
 import kotlin.time.Clock
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -15,12 +20,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
@@ -35,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -47,16 +55,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.btcmap.api.PlaceHistoryItem
 import org.btcmap.comment.CommentsAdapterItem
 import org.btcmap.db.table.place.Place
 import org.btcmap.i18n.getLocalizedName
@@ -90,8 +101,13 @@ const val PLACE_SHARE_CONFIRMATION_TAG = "place-share-confirmation"
 /** Test tag prefix for a photo thumbnail in the strip; the suffix is its index. */
 const val PLACE_PHOTO_TAG_PREFIX = "place-photo-"
 
-/** Test tag on the placeholder tile shown when a place has no photos yet. */
+/** Test tag on the former placeholder tile; the add tile now stands alone when there are no photos. */
 const val PLACE_PHOTO_PLACEHOLDER_TAG = "place-photo-placeholder"
+
+/** Test tag on the sheet's preview map, shown while the sheet is expanded. */
+const val PLACE_SHEET_MAP_TAG = "place-sheet-map"
+
+private val PLACE_SHEET_MAP_HEIGHT = 160.dp
 
 /**
  * The place details shown when a marker is selected, the map's place sheet: the
@@ -117,31 +133,148 @@ fun PlaceSheet(
      * opens the chooser.
      */
     shareConfirmation: String? = null,
-    /** Whether the header's overflow actions are laid out inline (see [PlaceDetails]). */
-    overflowInline: Boolean = false,
+    history: List<PlaceHistoryItem>? = null,
+    historyUserNames: Map<Long, String> = emptyMap(),
+    historyOsmAvatarUrls: Map<Long, String> = emptyMap(),
+    historyFailed: Boolean = false,
+    onRetryHistory: () -> Unit = {},
+    onOpenUrl: (String) -> Unit = {},
+    userAvatarUrl: (Long) -> String? = { null },
 ) {
-    // Open at the half-expanded height the Views sheet used, so the map stays
-    // visible behind it; the user can drag it up to full screen.
+    // Open at the half-expanded height so the map stays visible behind it; the
+    // user can drag it up to full screen. The body fills the sheet's height so
+    // the expanded anchor is the full screen rather than the content height,
+    // which otherwise made the sheet stop a few percent higher when dragged.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
+    // Track the settled anchors so the map's height follows the sheet's drag
+    // offset continuously instead of jumping in and out with the snap state.
+    var expandedOffset by remember { mutableStateOf<Float?>(null) }
+    var partiallyExpandedOffset by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(sheetState.currentValue) {
+        val offset = runCatching { sheetState.requireOffset() }.getOrNull()
+            ?: return@LaunchedEffect
+        when (sheetState.currentValue) {
+            SheetValue.Expanded -> expandedOffset = offset
+            SheetValue.PartiallyExpanded -> partiallyExpandedOffset = offset
+            else -> Unit
+        }
+    }
+    val sheetOffset = runCatching { sheetState.requireOffset() }.getOrNull()
+    val expanded = expandedOffset
+    val partiallyExpanded = partiallyExpandedOffset
+    val dragFraction = if (expanded != null && partiallyExpanded != null && sheetOffset != null) {
+        val span = partiallyExpanded - expanded
+        if (span > 0f) {
+            (1f - (sheetOffset - expanded) / span).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    } else {
+        null
+    }
+    // The expanded anchor is only known once the sheet has settled there the
+    // first time; fade the map in smoothly then, and follow the drag offset
+    // directly on every later drag.
+    val firstExpandFraction by animateFloatAsState(
+        targetValue = if (expanded != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 250),
+        label = "place-sheet-map",
+    )
+    val mapFraction = when {
+        dragFraction != null -> dragFraction * firstExpandFraction
+        expanded != null && sheetState.currentValue == SheetValue.Expanded -> firstExpandFraction
+        else -> 0f
+    }
+    BoxWithConstraints {
+        val screenWidth = maxWidth
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+        ) {
+            BoxWithConstraints {
+                val minHeight = if (maxHeight.value.isFinite()) maxHeight else 0.dp
+                // The mini map is for narrow mobile screens where the sheet spans
+                // the window. On a wider window Material caps and centres the sheet
+                // at SheetMaxWidth, leaving the map visible behind it, so the preview
+                // would only repeat it inside a panel narrower than the screen.
+                val sheetSpansScreen = maxWidth >= screenWidth
+                // On a wide window the sheet is a narrow panel, so dragging it
+                // fully open hands off to the full-screen place page instead of
+                // growing a tall panel that leaves the map visible beside it.
+                LaunchedEffect(sheetSpansScreen, sheetState.currentValue) {
+                    if (!sheetSpansScreen && sheetState.currentValue == SheetValue.Expanded) {
+                        onOpenFullScreen?.invoke()
+                    }
+                }
+                val animatedPreviewMap: (@Composable () -> Unit)? =
+                    if (sheetSpansScreen) {
+                        previewMap?.let { map ->
+                            {
+                                PlaceSheetPreviewMap(fraction = mapFraction) { map() }
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                PlaceDetails(
+                    place = place,
+                    comments = comments,
+                    photos = photos,
+                    bookmarked = bookmarked,
+                    strings = strings,
+                    onAction = onAction,
+                    onDeletePhoto = onDeletePhoto,
+                    previewMap = animatedPreviewMap,
+                    onOpenFullScreen = onOpenFullScreen,
+                    showHeader = true,
+                    addingPhoto = addingPhoto,
+                    shareConfirmation = shareConfirmation,
+                    showComments = false,
+                    footer = {
+                        PlaceTabsPanel(
+                            comments = comments,
+                            history = history,
+                            historyUserNames = historyUserNames,
+                            historyOsmAvatarUrls = historyOsmAvatarUrls,
+                            historyFailed = historyFailed,
+                            onRetryHistory = onRetryHistory,
+                            strings = strings,
+                            onOpenUrl = onOpenUrl,
+                            userAvatarUrl = userAvatarUrl,
+                            scrollable = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = minHeight),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The sheet's preview map, clipped to [fraction] of its height as the sheet is
+ * dragged. The map stays composed at full size even at zero height so its
+ * first appearance is a smooth reveal rather than a map initialisation pop.
+ */
+@Composable
+private fun PlaceSheetPreviewMap(fraction: Float, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(PLACE_SHEET_MAP_HEIGHT * fraction)
+            .clipToBounds()
+            .testTag(PLACE_SHEET_MAP_TAG),
     ) {
-        PlaceDetails(
-            place = place,
-            comments = comments,
-            photos = photos,
-            bookmarked = bookmarked,
-            strings = strings,
-            onAction = onAction,
-            onDeletePhoto = onDeletePhoto,
-            previewMap = previewMap,
-            onOpenFullScreen = onOpenFullScreen,
-            showHeader = true,
-            addingPhoto = addingPhoto,
-            shareConfirmation = shareConfirmation,
-            overflowInline = overflowInline,
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .requiredHeight(PLACE_SHEET_MAP_HEIGHT),
+        ) {
+            content()
+        }
     }
 }
 
@@ -172,20 +305,14 @@ fun PlaceDetails(
      * shows nothing, as on Android, where share opens the chooser.
      */
     shareConfirmation: String? = null,
-    /**
-     * Whether the header lays its overflow actions out inline (below the header)
-     * instead of in a dropdown. The desktop needs this: a popup inside the
-     * sheet's dialog layer is positioned against the window, not the sheet, so a
-     * dropdown opens at the sheet's edge rather than under its button.
-     */
-    overflowInline: Boolean = false,
     /** Whether the body scrolls itself; the standalone screen supplies its own scroll in compact layouts. */
     scrollable: Boolean = true,
     /** Whether the comments section is drawn here; the standalone screen renders them in its own tab. */
     showComments: Boolean = true,
+    /** Extra content drawn below the details, such as the sheet's comments and activity tabs. */
+    footer: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    var overflowExpanded by remember { mutableStateOf(false) }
     var shareConfirmed by remember { mutableStateOf(false) }
 
     // The confirmation is transient: show it, then drop it after a moment.
@@ -203,87 +330,117 @@ fun PlaceDetails(
             .padding(bottom = 32.dp),
     ) {
         if (showHeader) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp),
-            ) {
-                Text(
-                    text = place.getLocalizedName(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                if (onOpenFullScreen != null) {
-                    IconButton(
-                        onClick = onOpenFullScreen,
-                        modifier = Modifier.testTag(PLACE_FULL_SCREEN_TAG),
-                    ) {
-                        MaterialSymbol(
-                            glyph = "open_in_full",
-                            contentDescription = strings.openFullScreen,
-                        )
-                    }
-                }
-                // Directions, save and share are the actions worth a toolbar
-                // tap; the rest stay in the overflow menu.
-                IconButton(
-                    onClick = { onAction(PlaceAction.Directions) },
-                    modifier = Modifier.testTag(PLACE_DIRECTIONS_TAG),
-                ) {
-                    MaterialSymbol(
-                        glyph = "directions",
-                        contentDescription = strings.directions,
-                    )
-                }
-                IconButton(
-                    onClick = { onAction(PlaceAction.ToggleBookmark) },
-                    modifier = Modifier.testTag(PLACE_WATCH_TAG),
-                ) {
-                    MaterialSymbol(
-                        glyph = if (bookmarked) "bookmark_remove" else "bookmark_add",
-                        contentDescription = if (bookmarked) strings.unwatch else strings.watch,
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        onAction(PlaceAction.Share)
-                        if (shareConfirmation != null) shareConfirmed = true
-                    },
-                    modifier = Modifier.testTag(PLACE_SHARE_TAG),
-                ) {
-                    MaterialSymbol(glyph = "share", contentDescription = strings.share)
-                }
-                if (overflowInline) {
-                    IconButton(
-                        onClick = { overflowExpanded = !overflowExpanded },
-                        modifier = Modifier.testTag(PLACE_OVERFLOW_TAG),
-                    ) {
-                        MaterialSymbol(
-                            glyph = if (overflowExpanded) "expand_less" else "more_vert",
-                            contentDescription = if (overflowExpanded) strings.collapse else strings.moreActions,
-                        )
-                    }
-                } else {
-                    PlaceOverflowMenu(
-                        place = place,
-                        strings = strings,
-                        onAction = onAction,
-                    )
-                }
+            val shareAction = {
+                onAction(PlaceAction.Share)
+                if (shareConfirmation != null) shareConfirmed = true
             }
-            // The desktop lays the overflow out inline: a dropdown inside the
-            // sheet's dialog layer opens at the sheet's edge, not under its
-            // button.
-            if (overflowInline && overflowExpanded) {
+            val overflowAction: (PlaceAction) -> Unit = { action ->
+                if (action == PlaceAction.Share) shareAction() else onAction(action)
+            }
+            // The header's own width decides how many actions fit beside the
+            // title. The title stays on one line, the actions that fit stay
+            // inline, and the rest collapse into the overflow menu.
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val title = place.getLocalizedName()
+                val titleStyle = MaterialTheme.typography.headlineSmall
+                val textMeasurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val headerActions = remember(onOpenFullScreen != null) {
+                    buildList {
+                        add(PlaceHeaderAction.Directions)
+                        add(PlaceHeaderAction.ToggleBookmark)
+                        add(PlaceHeaderAction.Share)
+                        if (onOpenFullScreen != null) add(PlaceHeaderAction.FullScreen)
+                    }
+                }
+                val titleWidthPx = remember(title, titleStyle, textMeasurer) {
+                    textMeasurer.measure(
+                        text = AnnotatedString(title),
+                        style = titleStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                    ).size.width
+                }
+                val horizontalPaddingPx = with(density) { 24.dp.roundToPx() }
+                // The overflow button always occupies one action slot.
+                val actionWidthPx = with(density) { 48.dp.roundToPx() }
+                val availableForActionsPx =
+                    constraints.maxWidth - horizontalPaddingPx - titleWidthPx - actionWidthPx
+                val visibleCount = if (actionWidthPx > 0) {
+                    (availableForActionsPx / actionWidthPx).coerceIn(0, headerActions.size)
+                } else {
+                    0
+                }
+                val visibleActions = headerActions.take(visibleCount).toSet()
+                val hiddenActions = headerActions.filterNot { it in visibleActions }.toSet()
+                // BoxWithConstraints is a Box, so the header row and anything
+                // below it need a Column to stack in.
                 Column {
-                    PlaceOverflowItems(
-                        place = place,
-                        strings = strings,
-                        onAction = onAction,
-                        onDismiss = { overflowExpanded = false },
-                        alignEnd = true,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 8.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            style = titleStyle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        // Directions, save and share are the actions worth a
+                        // toolbar tap; the rest stay in the overflow menu.
+                        if (PlaceHeaderAction.Directions in visibleActions) {
+                            IconButton(
+                                onClick = { onAction(PlaceAction.Directions) },
+                                modifier = Modifier.testTag(PLACE_DIRECTIONS_TAG),
+                            ) {
+                                MaterialSymbol(
+                                    glyph = "directions",
+                                    contentDescription = strings.directions,
+                                )
+                            }
+                        }
+                        if (PlaceHeaderAction.ToggleBookmark in visibleActions) {
+                            IconButton(
+                                onClick = { onAction(PlaceAction.ToggleBookmark) },
+                                modifier = Modifier.testTag(PLACE_WATCH_TAG),
+                            ) {
+                                MaterialSymbol(
+                                    glyph = if (bookmarked) "bookmark_remove" else "bookmark_add",
+                                    contentDescription = if (bookmarked) strings.unwatch else strings.watch,
+                                )
+                            }
+                        }
+                        if (PlaceHeaderAction.Share in visibleActions) {
+                            IconButton(
+                                onClick = shareAction,
+                                modifier = Modifier.testTag(PLACE_SHARE_TAG),
+                            ) {
+                                MaterialSymbol(glyph = "share", contentDescription = strings.share)
+                            }
+                        }
+                        if (PlaceHeaderAction.FullScreen in visibleActions && onOpenFullScreen != null) {
+                            IconButton(
+                                onClick = onOpenFullScreen,
+                                modifier = Modifier.testTag(PLACE_FULL_SCREEN_TAG),
+                            ) {
+                                MaterialSymbol(
+                                    glyph = "open_in_full",
+                                    contentDescription = strings.openFullScreen,
+                                )
+                            }
+                        }
+                        PlaceOverflowMenu(
+                            place = place,
+                            strings = strings,
+                            bookmarked = bookmarked,
+                            onAction = overflowAction,
+                            onOpenFullScreen = onOpenFullScreen,
+                            hiddenActions = hiddenActions,
+                        )
+                    }
                 }
             }
             if (shareConfirmed && shareConfirmation != null) {
@@ -306,14 +463,14 @@ fun PlaceDetails(
         var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
         // The strip always draws at the same height, with the add tile last:
-        // just the tile when the place has no photos, the photos followed by
-        // the tile otherwise. The photos are fetched after the sheet opens, so
-        // a constant height keeps the actions below from jumping when they
-        // arrive.
+        // just the tile when the place has no photos (its glyph combines the
+        // gallery and the plus), the photos followed by the tile otherwise. The
+        // photos are fetched after the sheet opens, so a constant height keeps
+        // the actions below from jumping when they arrive.
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(horizontal = 16.dp),
-            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
         ) {
             itemsIndexed(photos) { index, photo ->
                 AsyncImage(
@@ -328,23 +485,6 @@ fun PlaceDetails(
                         .clickable { viewerIndex = index }
                         .testTag(PLACE_PHOTO_TAG_PREFIX + index),
                 )
-            }
-            // A generic photo tile stands in while the place has no photos, so
-            // the strip still reads as a gallery; it goes away once the real
-            // photos arrive.
-            if (photos.isEmpty()) {
-                item {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .testTag(PLACE_PHOTO_PLACEHOLDER_TAG),
-                    ) {
-                        MaterialSymbol(glyph = "photo", contentDescription = null)
-                    }
-                }
             }
             // The add affordance is a trailing squared tile, so the row keeps
             // its height whether or not the place has photos.
@@ -367,7 +507,7 @@ fun PlaceDetails(
                         )
                     } else {
                         MaterialSymbol(
-                            glyph = "add",
+                            glyph = if (photos.isEmpty()) "add_photo_alternate" else "add",
                             contentDescription = strings.addPhoto,
                         )
                     }
@@ -511,61 +651,104 @@ fun PlaceDetails(
             comments.forEach { CommentRow(item = it) }
         }
 
+        footer?.invoke()
     }
+}
+
+private enum class PlaceHeaderAction {
+    FullScreen,
+    Directions,
+    ToggleBookmark,
+    Share,
 }
 
 @Composable
 private fun PlaceOverflowMenu(
     place: Place,
     strings: PlaceSheetStrings,
+    bookmarked: Boolean,
     onAction: (PlaceAction) -> Unit,
+    onOpenFullScreen: (() -> Unit)?,
+    hiddenActions: Set<PlaceHeaderAction>,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    IconButton(
-        onClick = { expanded = true },
-        modifier = Modifier.testTag(PLACE_OVERFLOW_TAG),
-    ) {
-        MaterialSymbol(glyph = "more_vert", contentDescription = strings.moreActions)
-    }
+    // The menu anchors to its button, so the Box wraps both and the popup
+    // opens under the button instead of at the header row's edge.
+    Box {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.testTag(PLACE_OVERFLOW_TAG),
+        ) {
+            MaterialSymbol(glyph = "more_vert", contentDescription = strings.moreActions)
+        }
 
-    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-        PlaceOverflowItems(
-            place = place,
-            strings = strings,
-            onAction = onAction,
-            onDismiss = { expanded = false },
-        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            PlaceOverflowItems(
+                place = place,
+                strings = strings,
+                bookmarked = bookmarked,
+                onAction = onAction,
+                onDismiss = { expanded = false },
+                onOpenFullScreen = onOpenFullScreen,
+                hiddenActions = hiddenActions,
+            )
+        }
     }
 }
 
 /**
  * The actions the header's overflow holds: the two site links and the OSM edit
- * link. Shared by the dropdown menu and the desktop's inline expansion, which
- * right-aligns its labels ([alignEnd]).
+ * link, plus whichever toolbar actions did not fit beside the title
+ * ([hiddenActions]).
  */
 @Composable
 private fun PlaceOverflowItems(
     place: Place,
     strings: PlaceSheetStrings,
+    bookmarked: Boolean,
     onAction: (PlaceAction) -> Unit,
     onDismiss: () -> Unit,
-    alignEnd: Boolean = false,
+    onOpenFullScreen: (() -> Unit)?,
+    hiddenActions: Set<PlaceHeaderAction>,
 ) {
     val osmUrl = place.osmUrl()
     val osmEditUrl = place.osmEditUrl()
 
-    MenuItem(strings.viewOnBtcmap, alignEnd = alignEnd) {
+    if (PlaceHeaderAction.Directions in hiddenActions) {
+        MenuItem(strings.directions, glyph = "directions") {
+            onDismiss(); onAction(PlaceAction.Directions)
+        }
+    }
+    if (PlaceHeaderAction.ToggleBookmark in hiddenActions) {
+        MenuItem(
+            if (bookmarked) strings.unwatch else strings.watch,
+            glyph = if (bookmarked) "bookmark_remove" else "bookmark_add",
+        ) {
+            onDismiss(); onAction(PlaceAction.ToggleBookmark)
+        }
+    }
+    if (PlaceHeaderAction.Share in hiddenActions) {
+        MenuItem(strings.share, glyph = "share") {
+            onDismiss(); onAction(PlaceAction.Share)
+        }
+    }
+    MenuItem(strings.viewOnBtcmap, glyph = "public") {
         onDismiss(); onAction(PlaceAction.ViewOnBtcmap)
     }
     if (osmUrl != null) {
-        MenuItem(strings.viewOnOsm, alignEnd = alignEnd) {
+        MenuItem(strings.viewOnOsm, glyph = "public") {
             onDismiss(); onAction(PlaceAction.ViewOnOsm)
         }
     }
     if (osmEditUrl != null) {
-        MenuItem(strings.editOnOsm, alignEnd = alignEnd) {
+        MenuItem(strings.editOnOsm, glyph = "edit") {
             onDismiss(); onAction(PlaceAction.EditOnOsm)
+        }
+    }
+    if (PlaceHeaderAction.FullScreen in hiddenActions && onOpenFullScreen != null) {
+        MenuItem(strings.openFullScreen, glyph = "open_in_full") {
+            onDismiss(); onOpenFullScreen()
         }
     }
 }
@@ -573,18 +756,11 @@ private fun PlaceOverflowItems(
 @Composable
 private fun MenuItem(
     label: String,
-    alignEnd: Boolean = false,
     glyph: String? = null,
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        text = {
-            Text(
-                text = label,
-                textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
-                modifier = if (alignEnd) Modifier.fillMaxWidth() else Modifier,
-            )
-        },
+        text = { Text(text = label) },
         leadingIcon = glyph?.let { { MaterialSymbol(glyph = it, contentDescription = null) } },
         onClick = onClick,
     )
