@@ -2,7 +2,7 @@ package org.btcmap.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -66,8 +66,10 @@ class AreaClaimScreenTest {
             onNodeWithTag(AREA_CLAIM_SIGNED_IN_TAG).assertIsDisplayed()
             onNodeWithText("Signed in as Satoshi Nakamoto").assertIsDisplayed()
             onNodeWithTag(AREA_CLAIM_SIGN_IN_TAG).assertDoesNotExist()
-            val status = onNodeWithTag(AREA_CLAIM_SIGNED_IN_TAG).getBoundsInRoot()
-            val contact = onNodeWithTag(AREA_CLAIM_CONTACT_TAG).getBoundsInRoot()
+            // The scroll viewport can clip the contact button on hosts with different fonts.
+            // Compare both controls at their full layout height.
+            val status = onNodeWithTag(AREA_CLAIM_SIGNED_IN_TAG).getUnclippedBoundsInRoot()
+            val contact = onNodeWithTag(AREA_CLAIM_CONTACT_TAG).getUnclippedBoundsInRoot()
             assertEquals(
                 contact.bottom.value - contact.top.value,
                 status.bottom.value - status.top.value,
