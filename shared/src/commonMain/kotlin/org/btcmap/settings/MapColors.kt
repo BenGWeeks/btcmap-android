@@ -24,9 +24,9 @@ enum class MapColor(
     ButtonIcon("buttonIconColor", 0xFFFFFFFF.toInt()),
 
     /**
-     * The app's button accent colour. The marker filter no longer uses it after
-     * moving to opacity for its hidden kinds; the setting is retained for now.
-     * It has no colour of its own by default: it follows
+     * The app's button accent colour, used to tint the icon of the map marker
+     * filter's enabled toggles. It has no colour of its own by default: it
+     * follows
      * [BoostedMarkerBackground] until the user picks one, so changing the
      * boosted colour also changes the accent (see [mapColor]). [defaultArgb]
      * mirrors the boosted default for callers that need a standalone value, and

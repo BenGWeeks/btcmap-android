@@ -55,9 +55,6 @@ class ApiAuthorizationTest : ApiTestBase() {
         assertAuthorized { api.getInvoice("i") }
 
         enqueueJson("[]")
-        assertAuthorized { api.getActivity(areaIds = listOf("1")) }
-
-        enqueueJson("[]")
         assertAuthorized { api.getAreaActivity(areaId = "1") }
 
         enqueueJson("[]")

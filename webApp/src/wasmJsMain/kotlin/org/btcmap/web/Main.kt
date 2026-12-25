@@ -35,8 +35,6 @@ import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.browser.document
 import kotlinx.browser.window
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.btcmap.account.AccountSession
@@ -75,6 +73,7 @@ import org.btcmap.ui.AppRoot
 import org.btcmap.ui.AppTheme
 import org.btcmap.ui.AppRoute
 import org.btcmap.ui.AppServices
+import org.btcmap.ui.ImageStatsEventListener
 import org.btcmap.ui.MapStyleSpec
 import org.btcmap.ui.map.configureWebMapRuntime
 import org.btcmap.ui.appLabels
@@ -176,7 +175,7 @@ private fun WebApp() {
     }
 
     var loaded by remember { mutableStateOf<WebServices?>(null) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var openPlaceId by remember { mutableStateOf<Long?>(null) }
     // The event a link opened, resolved before the root renders so the app
@@ -267,7 +266,7 @@ private fun WebApp() {
             performanceMark("btcmap:deep-link-resolved")
             loaded = web
         } catch (t: Throwable) {
-            failure = t.message ?: t.toString()
+            failure = true
         }
     }
 
@@ -329,7 +328,10 @@ private fun WebApp() {
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             val web = loaded
             when {
-                failure != null -> StartupMessage(title = "BTC Map", body = failure.orEmpty())
+                failure -> StartupMessage(
+                    title = Strings.current()["could_not_start"],
+                    body = Strings.current()["could_not_start_message"],
+                )
                 web == null -> Loading()
                 else -> {
                     val labels = remember(labelsVersion, web) {
@@ -401,7 +403,7 @@ private fun Loading() {
     ) {
         CircularProgressIndicator()
         Text(
-            text = "Loading BTC Map…",
+            text = Strings.current()["loading_app"],
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 16.dp),
         )
@@ -502,6 +504,7 @@ private class WebServices(
     }
 
     companion object {
+        @OptIn(coil3.annotation.ExperimentalCoilApi::class)
         suspend fun create(
             onMessage: (String) -> Unit,
             onOpenPlace: (Long) -> Unit,
@@ -589,15 +592,16 @@ private class WebServices(
                     // register it explicitly.
                     add(SvgDecoder.Factory())
                 }
+                // Keep Coil's default empty disk cache: the browser has no
+                // okio FileSystem, and configuring one makes every image load
+                // fail with UnsupportedOperationException.
+                .eventListenerFactory(ImageStatsEventListener.Factory)
                 .build()
             // AsyncImage resolves through Coil's singleton, not through the
             // loader passed to AppServices, so make them the same instance.
             SingletonImageLoader.setSafe { imageLoader }
 
             val platform = WebAppPlatform(
-                db = db,
-                api = api,
-                scope = CoroutineScope(SupervisorJob()),
                 onOpenPlace = onOpenPlace,
                 onMessage = onMessage,
             )

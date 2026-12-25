@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.btcmap.settings.Appearance
+import org.btcmap.settings.MapColor
+import org.btcmap.settings.setMapColor
 import org.btcmap.settings.MapStyle
 import org.btcmap.settings.Settings
 import org.btcmap.settings.appearance
@@ -54,7 +56,6 @@ import org.btcmap.ui.resources.map_bright
 import org.btcmap.ui.resources.map_dark
 import org.btcmap.ui.resources.map_dark_matter
 import org.btcmap.ui.resources.map_liberty
-import org.btcmap.ui.resources.map_light
 import org.btcmap.ui.resources.map_positron
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -68,6 +69,9 @@ fun AppearancePage(
 ) {
     var selected by remember(settings) { mutableStateOf(settings.appearance) }
     var style by remember(settings) { mutableStateOf(settings.mapStyle) }
+    var hasOverrides by remember(settings) {
+        mutableStateOf(MapColor.entries.any { settings.getIntOrNull(it.key) != null })
+    }
     var picking by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val heading = MaterialTheme.typography.titleMedium
@@ -78,11 +82,17 @@ fun AppearancePage(
             selected = option
             onAppearanceChange(option)
         }) { ThemePreview(it) }
+        if (hasOverrides) {
+            androidx.compose.material3.TextButton(onClick = {
+                MapColor.entries.forEach { settings.setMapColor(it, null) }
+                hasOverrides = false
+            }) { Text(labels.resetMapColors) }
+        }
         Surface(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             ListItem(
                 colors = ListItemDefaults.colors(containerColor = colors.surfaceContainerLow),
                 headlineContent = { Text(labels.mapStyle) },
-                supportingContent = { Text(labels.mapStyleValue(style)) },
+                supportingContent = { Text(labels.mapStyleValue(style.previewStyle(bundledStyles))) },
                 leadingContent = { MaterialSymbol("map", null) },
                 trailingContent = { MaterialSymbol("chevron_right", null) },
                 modifier = Modifier.clickable { picking = true },
@@ -112,9 +122,9 @@ fun AppearancePage(
                     }
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         PreviewGrid(
-                            options = MapStyle.entries,
-                            selected = style,
-                            label = { labels.mapStyleValue(it).removePrefix("OpenFreeMap ") },
+                            options = MapStyle.entries.map { it.previewStyle(bundledStyles) }.distinct(),
+                            selected = style.previewStyle(bundledStyles),
+                            label = { it.previewLabel(labels) },
                             onSelect = {
                                 style = it
                                 settings.mapStyle = it
@@ -140,12 +150,27 @@ fun AppearancePage(
     }
 }
 
+// A stored Dark Matter preference on a hosted map resolves to the same style
+// as Dark. Show the effective choice without overwriting the user's setting.
+internal fun MapStyle.previewStyle(bundledStyles: Boolean): MapStyle =
+    if (!bundledStyles && this == MapStyle.DarkMatter) MapStyle.Dark else this
+
+// Only Automatic is translated. The rest are the names of OpenFreeMap styles.
+internal fun MapStyle.previewLabel(labels: SettingsPageLabels): String = when (this) {
+    MapStyle.Auto -> labels.mapStyleValue(this)
+    MapStyle.DarkMatter -> "Dark Matter"
+    MapStyle.Bright -> "Bright"
+    MapStyle.Dark -> "Dark"
+    MapStyle.Positron -> "Positron"
+    MapStyle.Liberty -> "Liberty"
+}
+
 // Static Cambridge snapshots keep the picker usable offline without opening six maps.
 // Web and iOS resolve both dark options to the same hosted Dark style.
 internal fun MapStyle.previews(bundledStyles: Boolean): List<DrawableResource> {
     val darkMatter = if (bundledStyles) Res.drawable.map_dark_matter else Res.drawable.map_dark
     return when (this) {
-        MapStyle.Auto -> listOf(Res.drawable.map_light, darkMatter)
+        MapStyle.Auto -> listOf(Res.drawable.map_liberty, darkMatter)
         MapStyle.Liberty -> listOf(Res.drawable.map_liberty)
         MapStyle.Positron -> listOf(Res.drawable.map_positron)
         MapStyle.Bright -> listOf(Res.drawable.map_bright)
@@ -209,6 +234,7 @@ private fun <T> PreviewGrid(
                         }
                     }
                 }
+                if (pair.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             }
         }
     }

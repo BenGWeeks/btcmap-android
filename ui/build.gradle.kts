@@ -42,6 +42,13 @@ kotlin {
         browser()
     }
 
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "BTCMapKit"
+            binaryOption("bundleId", "org.btcmap.BTCMapKit")
+        }
+    }
+
     applyDefaultHierarchyTemplate()
 
     sourceSets {
@@ -56,6 +63,22 @@ kotlin {
         }
         androidMain.dependsOn(jvmCommonMain)
         jvmMain.dependsOn(jvmCommonMain)
+
+        // MapLibre exposes offline storage on Android, desktop and iOS.
+        val offlineMain = create("offlineMain") {
+            dependsOn(commonMain)
+        }
+        jvmCommonMain.dependsOn(offlineMain)
+        iosMain.get().dependsOn(offlineMain)
+
+        iosMain.dependencies {
+            implementation(libs.okio)
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.ktor.client.core)
+            implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.coil.network.ktor3)
+            implementation(libs.coil.svg)
+        }
 
         commonMain.dependencies {
             implementation(compose.components.resources)

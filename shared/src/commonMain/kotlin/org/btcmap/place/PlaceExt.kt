@@ -30,8 +30,8 @@ fun SearchPlace.isBoosted(now: Instant = Clock.System.now()): Boolean {
  */
 fun Place.isWithin(geometry: AreaGeometry): Boolean = geometry.contains(lat, lon)
 
-/** The place on btcmap.org, e.g. "https://btcmap.org/merchant/123". */
-fun Place.btcmapUrl(): String = "https://btcmap.org/merchant/$id"
+/** The place on the web app, e.g. "https://app.btcmap.org/merchant/123". */
+fun Place.btcmapUrl(): String = "https://app.btcmap.org/merchant/$id"
 
 /**
  * OpenStreetMap directions to the place, from the browser's location when it is

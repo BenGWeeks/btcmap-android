@@ -18,6 +18,8 @@ class AppearanceTest {
     fun automaticPreviewShowsBothThemesAndRespectsTheHostStyleSet() {
         for (bundled in listOf(false, true)) {
             val auto = MapStyle.Auto.previews(bundled)
+            assertEquals(if (bundled) MapStyle.DarkMatter else MapStyle.Dark, MapStyle.DarkMatter.previewStyle(bundled))
+            assertEquals(MapStyle.Liberty.previews(bundled).single(), auto.first())
             val dark = MapStyle.Dark.previews(bundled).single()
             val darkMatter = MapStyle.DarkMatter.previews(bundled).single()
             assertEquals(2, auto.distinct().size)
@@ -51,6 +53,10 @@ class AppearanceTest {
                 AppTheme {
                     assertEquals(BitcoinScheme.primary, MaterialTheme.colorScheme.primary)
                     assertTrue(LocalAppDark.current)
+                }
+                AppTheme(darkTheme = false) {
+                    assertFalse(LocalAppDark.current)
+                    assertEquals(btcmapColorScheme(false).primary, MaterialTheme.colorScheme.primary)
                 }
             }
         }

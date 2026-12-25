@@ -31,7 +31,7 @@ class PlaceExtTest {
     @Test
     fun btcmapUrl_buildsFromThePlaceId() {
         Assert.assertEquals(
-            "https://btcmap.org/merchant/123",
+            "https://app.btcmap.org/merchant/123",
             place(boostedUntil = null).copy(id = 123).btcmapUrl(),
         )
     }

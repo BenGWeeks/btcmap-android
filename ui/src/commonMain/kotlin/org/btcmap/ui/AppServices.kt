@@ -64,6 +64,7 @@ class AppServices(
      * group. Null when the host has no network client, leaving local results.
      */
     val nominatimSearch: NominatimSearch? = null,
+    val bundledMapStyles: Boolean = false,
 )
 
 /**

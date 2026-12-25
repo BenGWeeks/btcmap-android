@@ -1,7 +1,6 @@
 package org.btcmap.ui
 
 import kotlinx.coroutines.flow.StateFlow
-import org.btcmap.api.ActivityFeedItem
 import org.btcmap.db.table.event.Event
 
 /**
@@ -68,12 +67,6 @@ interface AppPlatform {
 
     /** Records a failed action for diagnostics; hosts with a log surface override it. */
     fun logError(throwable: Throwable) {}
-
-    /**
-     * Opens the place a feed row is about: the map for a live place, or its
-     * OpenStreetMap page for a deleted one.
-     */
-    fun openFeedItem(item: ActivityFeedItem)
 
     /** Opens a place on the map, selecting it. */
     fun openPlace(placeId: Long)
