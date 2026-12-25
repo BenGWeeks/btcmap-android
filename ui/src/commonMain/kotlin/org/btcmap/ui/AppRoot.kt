@@ -503,7 +503,11 @@ fun AppRoot(
                 onBack = back,
                 backContentDescription = labels.back,
             ) {
-                AppearancePage(services.settings, labels.settings) { appearance = it }
+                AppearancePage(
+                    services.settings,
+                    labels.settings,
+                    bundledStyles = services.bundledMapStyles,
+                ) { appearance = it }
             }
 
             AppRoute.DbStats -> DbStatsRoute(

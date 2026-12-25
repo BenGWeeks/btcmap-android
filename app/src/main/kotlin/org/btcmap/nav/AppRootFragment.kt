@@ -129,6 +129,7 @@ class AppRootFragment : Fragment() {
                     offlineStyleFamily(downloaded) == offlineStyleFamily(selected)
                 },
                 usingOpenFreeMap = testStyle == null,
+                bundledMapStyles = true,
                 styleFor = { style ->
                     if (testStyle != null) {
                         MapStyleSpec(testStyle, null)
