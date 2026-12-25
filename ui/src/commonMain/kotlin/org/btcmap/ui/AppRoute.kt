@@ -101,16 +101,6 @@ sealed interface AppRoute {
     data object ImageStats : AppRoute
 
     /**
-     * The activity feed for the areas around the map, with their names and types
-     * so the filter can show the area chips (see `ActivityFeedPage`).
-     */
-    data class Feed(
-        val areaIds: List<String>,
-        val areaNames: List<String>,
-        val areaTypes: List<String>,
-    ) : AppRoute
-
-    /**
      * An area's description, offline panel and sections (see `AreaScreen`).
      * The optional name and url alias let the web host title a tab and mirror
      * the area's `/areas/<alias>` address for a link.
@@ -172,6 +162,13 @@ sealed interface AppRoute {
     data object ManagePlaceImages : AppRoute
 
     /**
+     * The admin-only open place-submission moderation list (see
+     * `ManageSubmissionsScreen`), reached from the settings row shown to admins
+     * and roots.
+     */
+    data object ManageSubmissions : AppRoute
+
+    /**
      * One area's cached fields, read-only, opened from the manage-areas list
      * (see `AreaAdminScreen`).
      */
@@ -221,7 +218,6 @@ fun AppRoute.key(): String = when (this) {
     is AppRoute.Colors -> "colors"
     is AppRoute.DbStats -> "db-stats"
     is AppRoute.ImageStats -> "image-stats"
-    is AppRoute.Feed -> "feed"
     is AppRoute.Area -> "area"
     is AppRoute.AreaClaim -> "area-claim"
     is AppRoute.AreaIssues -> "area-issues"
@@ -232,6 +228,7 @@ fun AppRoute.key(): String = when (this) {
     is AppRoute.ManageAreas -> "manage-areas"
     is AppRoute.ManageComments -> "manage-comments"
     is AppRoute.ManagePlaceImages -> "manage-place-images"
+    is AppRoute.ManageSubmissions -> "manage-submissions"
     is AppRoute.AreaAdmin -> "area-admin"
     is AppRoute.UserProfile -> "user-profile"
     is AppRoute.Place -> "place"

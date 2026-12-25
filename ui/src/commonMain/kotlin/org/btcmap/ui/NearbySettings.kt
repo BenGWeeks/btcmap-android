@@ -71,6 +71,7 @@ internal fun NearbySettings(session: NearbySession, starter: NearbyStarter, sign
                             }
                             Text(strings["nearby_privacy"], style = MaterialTheme.typography.bodySmall)
                             if (session.failed) {
+                                TextButton(onClick = starter::openSettings) { Text(strings["nearby_open_settings"]) }
                                 TextButton(onClick = { session.start(starter) }) { Text(strings["nearby_retry"]) }
                             }
                         }

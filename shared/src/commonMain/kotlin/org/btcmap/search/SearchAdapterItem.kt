@@ -7,6 +7,8 @@ sealed class SearchAdapterItem {
 
     data class Place(
         val placeId: Long,
+        val lat: Double,
+        val lon: Double,
         override val icon: String,
         override val name: String,
         override val distanceToUser: String?,
@@ -25,6 +27,8 @@ sealed class SearchAdapterItem {
 
     data class Event(
         val eventId: Long,
+        val lat: Double,
+        val lon: Double,
         override val icon: String,
         override val name: String,
         override val distanceToUser: String?,

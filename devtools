@@ -7,15 +7,13 @@ print_usage() {
 devtools — manage the BTC Map Android dev environment.
 
 Usage:
-  ./devtools run                   Run the app (desktop by default; --android for
-                                   Waydroid, which boots it first if needed)
-  ./devtools deploy                Build and deploy beta packages for the named platforms
-  ./devtools app prepare-release   Build the release binaries for every supported platform
-  ./devtools app deploy-web        Build the wasm app and deploy it to app.btcmap.org
+  ./devtools run                   Run the desktop app (--hot for hot reload)
+  ./devtools build                 Build the release binaries for every supported platform
+  ./devtools deploy                Build and deploy release packages for the named platforms
+  ./devtools deploy-beta           Build and deploy beta packages for the named platforms
   ./devtools app bundle-data       Download latest places, areas, comments and events snapshots
   ./devtools app bundle-map-styles Bundle MapLibre styles, sprites and glyphs (--force re-downloads)
   ./devtools app bundle-icons      Extract the icon-name list from the bundled font
-  ./devtools website deploy        Build the Hugo site and rsync it to android.btcmap.org
 EOF
 }
 
@@ -30,12 +28,6 @@ Usage: ./devtools app <command>
 Run the app with: ./devtools run
 
 Commands:
-  prepare-release    Build the release binaries for every supported platform
-                     and stage them in the repository's release/ directory
-  deploy-web         Build the wasm web app and rsync it to app.btcmap.org,
-                     purge its pull zone cache, and install the event page
-                     renderer and Caddy config that fill in their OpenGraph
-                     tags
   bundle-data        Download latest places, areas, comments and events
                      snapshots (always refreshes)
   bundle-map-styles  Bundle MapLibre styles, sprites and glyphs (--force
@@ -50,196 +42,35 @@ print_usage_deploy() {
   cat <<EOF
 Usage: ./devtools deploy <platform>...
 
-Build and deploy beta packages for the named platforms. At least one platform
+Build and deploy release packages for the named platforms. At least one platform
 is required:
-  --android          The APKs and update manifest
-  --linux            The AppImage
-  --windows          The Conveyor package
-  --macos            The Conveyor package
+  --windows          The Windows Conveyor package
+  --macos            The macOS Conveyor package
+  --web              The wasm web app (app.btcmap.org)
+EOF
+}
+
+print_usage_deploy_beta() {
+  cat <<EOF
+Usage: ./devtools deploy-beta <platform>...
+
+Build and deploy beta packages for the named platforms. At least one platform is required:
+  --android          The beta APKs and update manifest
+  --linux            The beta AppImage
 EOF
 }
 
 print_usage_run() {
   cat <<EOF
-Usage: ./devtools run [--android|--desktop] [gradle arguments...]
+Usage: ./devtools run [--hot] [gradle arguments...]
 
-Run the app. Runs the desktop app by default, or the Android build in Waydroid
-with --android, which boots Waydroid first if it is not already running.
+Run the desktop app. With --hot, runs it with Compose Hot Reload and reloads
+automatically when source files change.
 
 Remaining arguments go to Gradle. Running while the app is already running stops
 the running copy first, so there is only ever one.
 EOF
 }
-
-print_usage_website() {
-  cat <<EOF
-Usage: ./devtools website <command>
-
-Commands:
-  deploy    Build the Hugo site and rsync it to btcmap-api:/srv/http/android.btcmap.org
-EOF
-}
-
-# START emulator section
-
-# The Android target runs inside Waydroid — a container that boots a full
-# Android system on the host kernel — instead of Google's emulator: no AVD to
-# keep around, no emulator binary, no SDK system images. Waydroid is in Arch's
-# official repositories (`sudo pacman -S waydroid`) and fetches its image once
-# (`sudo waydroid init`). The session is driven through Waydroid's own CLI;
-# the app commands talk to the guest over adb (see the app section).
-emulator_log="waydroid.log"
-
-require_waydroid() {
-  if ! command -v waydroid >/dev/null 2>&1; then
-    err "waydroid is not installed. Install it with: sudo pacman -S waydroid"
-    return 1
-  fi
-  if waydroid status 2>&1 | grep -q "not initialized"; then
-    err "Waydroid is not initialized. Initialize it once with: sudo waydroid init"
-    return 1
-  fi
-}
-
-waydroid_session_running() {
-  # `waydroid status` separates the label from the value with a tab.
-  waydroid status 2>/dev/null | grep -qE '^Session:[[:space:]]*RUNNING'
-}
-
-waydroid_container_frozen() {
-  waydroid status 2>/dev/null | grep -qE '^Container:[[:space:]]*FROZEN'
-}
-
-# Waydroid suspends the guest when no app is on screen (suspend_action=freeze),
-# and a frozen guest stops answering adb — device commands would just hang.
-# Showing the full UI unfreezes it (the launcher counts as the active app).
-wake_waydroid() {
-  if waydroid_container_frozen; then
-    waydroid show-full-ui >/dev/null 2>&1 || true
-  fi
-}
-
-# Multi-window (one window per app, managed by the desktop instead of one
-# full-screen Android surface) is a persistent guest property. The guest only
-# reads it when the session starts, so changing it means restarting the session.
-waydroid_multi_window() {
-  waydroid prop get persist.waydroid.multi_windows 2>/dev/null \
-    | tr -d '[:space:]' | grep -qx true
-}
-
-start_waydroid_session() {
-  # Detached: the session manager blocks for as long as the guest runs, so this
-  # returns once Android is up, not when the session ends. Its details go to the
-  # log rather than to Waydroid's own log file, so a failed boot can be read with
-  # the tail below.
-  nohup setsid waydroid --details-to-stdout session start > "$emulator_log" 2>&1 \
-    < /dev/null & disown
-
-  echo "Booting Waydroid (logs: $emulator_log)..."
-  local waited=0
-  while [ "$waited" -lt 240 ]; do
-    if waydroid_session_running; then
-      return 0
-    fi
-    # A session manager that has died — no binder device, the container service
-    # not running — never reaches RUNNING, so stop waiting for it.
-    if ! pgrep -f '[w]aydroid .*session start' >/dev/null 2>&1; then
-      break
-    fi
-    sleep 0.5
-    waited=$((waited + 1))
-  done
-
-  echo "Error: Waydroid did not come up (see $emulator_log):" >&2
-  tail -n 20 "$emulator_log" >&2
-  return 1
-}
-
-stop_waydroid_session() {
-  waydroid session stop >/dev/null 2>&1 || true
-  local waited=0
-  while [ "$waited" -lt 40 ]; do
-    if ! waydroid_session_running; then
-      return 0
-    fi
-    sleep 0.5
-    waited=$((waited + 1))
-  done
-
-  err "Waydroid did not shut down"
-  return 1
-}
-
-# The session is what the guest's Android system runs under; without it every
-# `waydroid app` command logs "WayDroid session is stopped" and exits 0, so
-# check for it up front instead of after a silent failure.
-require_waydroid_session() {
-  require_waydroid || return 1
-  if ! waydroid_session_running; then
-    err "the Waydroid session is not running. Boot it with: ./devtools run --android"
-    return 1
-  fi
-}
-
-# `run --android` calls this, so there is no separate command to start
-# Waydroid: the session is a prerequisite of running the app, not a step of its
-# own. Boots it when it is not up, then applies the dev settings.
-ensure_waydroid_session() {
-  require_waydroid || return 1
-
-  local booted=0
-
-  if ! waydroid_session_running; then
-    # Waydroid's guest reaches the host through the Android binder driver. A
-    # kernel without it (or with binderfs left unmounted) can never start the
-    # container, and the failure only shows up as a session that never comes up.
-    if [ ! -e /dev/binder ] && [ ! -d /dev/binderfs ]; then
-      cat >&2 <<'EOF'
-Error: no Android binder device: /dev/binder is missing and /dev/binderfs is
-not mounted.
-
-Waydroid needs the Android binder driver. Either run a kernel that ships it
-(linux-zen), install binder_linux-dkms, or mount binderfs and link its devices
-into /dev. See https://wiki.archlinux.org/title/Waydroid.
-EOF
-      return 1
-    fi
-
-    start_waydroid_session || return 1
-    booted=1
-  fi
-
-  # The image's windowed mode (one window per app) turned out to be fragile —
-  # it regressed to fullscreen tasks and crashed SurfaceFlinger — so the dev
-  # session runs with the whole Android UI in one window instead.
-  if waydroid_multi_window; then
-    echo "Switching Waydroid back to fullscreen mode..."
-    if ! waydroid prop set persist.waydroid.multi_windows false; then
-      err "could not turn off Waydroid multi-window mode"
-      return 1
-    fi
-    # The guest reads the property when it starts, so the session has to be
-    # restarted for the display to leave freeform mode.
-    stop_waydroid_session || return 1
-    start_waydroid_session || return 1
-    booted=1
-  fi
-
-  # A frozen guest does not answer adb, so wake it, then apply the guest-side
-  # settings (screen stays on, no on-screen keyboard).
-  wake_waydroid
-  if ! configure_guest; then
-    echo "Note: could not apply the Waydroid guest settings (adb unavailable)." >&2
-  fi
-
-  if [ "$booted" -eq 1 ]; then
-    # Puts the guest on screen: the session alone has no visible window. When
-    # the session was already up, leave it where the user left it.
-    waydroid show-full-ui >/dev/null 2>&1 || true
-  fi
-}
-
-# END emulator section
 
 # START secrets section
 
@@ -474,38 +305,6 @@ assert_apk_signed() {
 }
 
 # END signing section
-
-# START website section
-
-cmd_website_deploy() {
-  if ! command -v hugo >/dev/null 2>&1; then
-    err "hugo is not installed; install Hugo to build the site."
-    return 1
-  fi
-
-  local dest="btcmap-api:/srv/http/android.btcmap.org/"
-
-  # Hugo does not prune its output, so clear it to avoid shipping stale pages
-  # from earlier builds.
-  echo "Building the Hugo site..."
-  rm -rf website/public
-  (cd website && hugo)
-
-  echo "Deploying to $dest..."
-  rsync -avz --delete --chmod=D755,F644 website/public/ "$dest"
-}
-
-cmd_website() {
-  local target="${1:-help}"
-  shift || true
-  case "$target" in
-    deploy) cmd_website_deploy "$@" ;;
-    help|-h|--help) print_usage_website ;;
-    *) err "Unknown website command: $target"; print_usage_website; return 1 ;;
-  esac
-}
-
-# END website section
 
 # START cdn section
 
@@ -820,8 +619,8 @@ DESKTOP
 
 # START conveyor section
 
-# Every Windows and macOS package Conveyor builds lives under one directory on
-# the CDN, one per channel.
+# The macOS Conveyor packages live under one directory on the CDN, one per
+# channel. The Windows release lives under /builds with the stable builds below.
 desktop_cdn_base="https://cdn.static.btcmap.org/desktop"
 desktop_dest="btcmap-api:/srv/http/static.btcmap.org/desktop"
 
@@ -976,18 +775,17 @@ purge_site_dir() {
   purge_cdn "${urls[@]}"
 }
 
-# The Windows beta is published beside the APKs and the AppImage under
-# /builds, with the same stable names the other betas use, instead of
-# Conveyor's versioned `btc-map-<version>-<revision>.*` files. Conveyor has no
-# setting for the MSIX name (only the EXE installer's), so this stages the site
-# with the stable name and rewrites the files that refer to the old one.
+# The Windows release is published under /builds with stable names so the
+# download links and update feed never change: btcmap.msix, btcmap.exe,
+# btcmap.appinstaller and btcmap.crt. Conveyor has no setting for the MSIX name
+# (only the EXE installer's), so this stages the site with the stable MSIX name
+# and rewrites the files that refer to the old one.
 #
-# The `.appinstaller` file is the update feed a Windows copy polls, and its own
-# URI is what Windows remembers: it keeps Conveyor's `btc-map.appinstaller`
-# name, which the installer EXE also has baked in, while its MainPackage URI
-# points at the stable `btcmap-beta.msix`. The certificate the installer trusts
-# keeps its Conveyor name too.
-prepare_windows_beta_site() {
+# The `.appinstaller` feed keeps Conveyor's `btcmap.appinstaller` name and the
+# certificate keeps `btcmap.crt`, because the installer EXE has both names baked
+# in. Its MainPackage URI points at the stable `btcmap.msix`, and its own URI
+# at the feed's real address.
+prepare_windows_release_site() {
   local dir="$1"
   local out="$2"
   local msix
@@ -997,31 +795,27 @@ prepare_windows_beta_site() {
     err "could not find the Windows MSIX in $dir"
     return 1
   fi
-  if [ ! -f "$dir/btcmap-beta.exe" ]; then
-    err "the EXE installer was not named btcmap-beta.exe (got: $(ls "$dir"/*.exe 2>/dev/null))"
+  if [ ! -f "$dir/btcmap.exe" ]; then
+    err "the EXE installer was not named btcmap.exe (got: $(ls "$dir"/*.exe 2>/dev/null))"
     return 1
   fi
 
   rm -rf "$out"
   mkdir -p "$out"
 
-  cp "$msix" "$out/btcmap-beta.msix"
-  cp "$dir/btcmap-beta.exe" "$out/btcmap-beta.exe"
+  cp "$msix" "$out/btcmap.msix"
+  cp "$dir/btcmap.exe" "$out/btcmap.exe"
 
-  # Conveyor always writes a download page, an extra copy of its update-check
-  # helper and a PowerShell installer, but none is needed here: the page and the
-  # script were alternatives to the EXE installer, and the MSIX already carries
-  # updatecheck.exe at its root (the manifest's escape hatch points at
-  # `ms-appx:///updatecheck.exe`). Only the package, its installer, the
-  # certificate the installer trusts and the update feed are published.
+  # Only the package, its installer, the certificate the installer trusts, the
+  # update feed and Conveyor's metadata are needed: the MSIX already carries
+  # updatecheck.exe at its root, and the generated download page and PowerShell
+  # installer duplicate the EXE installer.
   local file
-  for file in btc-map.crt metadata.properties; do
+  for file in btcmap.crt metadata.properties; do
     cp "$dir/$file" "$out/$file"
   done
 
-  # Point the update feed at the stable MSIX. The self URI has to name the
-  # feed's real address, or Windows rejects it as belonging elsewhere.
-  python3 - "$dir/btc-map.appinstaller" "$out/btc-map.appinstaller" "$builds_cdn_base" <<'PY'
+  python3 - "$dir/btcmap.appinstaller" "$out/btcmap.appinstaller" "$builds_cdn_base" <<'PY'
 import re
 import sys
 
@@ -1029,47 +823,17 @@ source, dest, base = sys.argv[1:]
 xml = open(source).read()
 xml = re.sub(
     r'(<MainPackage\b[^>]*\bUri=")[^"]*"',
-    lambda match: match.group(1) + base + '/btcmap-beta.msix"',
+    lambda match: match.group(1) + base + '/btcmap.msix"',
     xml,
 )
 xml = re.sub(
     r'(<AppInstaller\b[^>]*\bUri=")[^"]*"',
-    lambda match: match.group(1) + base + '/btc-map.appinstaller"',
+    lambda match: match.group(1) + base + '/btcmap.appinstaller"',
     xml,
 )
 with open(dest, 'w') as handle:
     handle.write(xml)
 PY
-}
-
-# The macOS beta archive is published under /builds with a stable name too, but
-# its Sparkle appcast stays on the desktop site: that feed's URL is baked into
-# every installed copy, so moving it would strand them. Conveyor has no setting
-# for the archive name, so the versioned zip is renamed and the appcast, the
-# download page and launch.mac are rewritten to point at the stable URL.
-prepare_macos_beta_site() {
-  local dir="$1"
-  local out="$2"
-  local zip old
-
-  zip="$(find "$dir" -maxdepth 1 -name '*-mac-aarch64.zip' | head -n1)"
-  if [ -z "$zip" ]; then
-    err "could not find the macOS zip in $dir"
-    return 1
-  fi
-  old="$(basename "$zip")"
-
-  rm -rf "$out"
-  mkdir -p "$out/site"
-
-  cp "$zip" "$out/btcmap-beta-mac.zip"
-
-  local file
-  for file in appcast-aarch64.rss download.html launch.mac; do
-    sed "s#/desktop/beta/$old#/builds/btcmap-beta-mac.zip#g" \
-      "$dir/$file" > "$out/site/$file"
-  done
-  cp "$dir/icon.png" "$dir/metadata.properties" "$out/site/"
 }
 
 # END conveyor section
@@ -1108,9 +872,7 @@ cmd_app_bundle_web_font() {
 # files are immutable, but the entry point, loader, worker, SQLite wasm and the
 # offline snapshots keep stable names, so the pull zone is purged after the
 # upload.
-cmd_app_deploy_web() {
-  load_team_secrets bunny-api-key || return 1
-  assert_bunny_api_key
+cmd_deploy_web() {
   if [ -z "$(pull_zone_id_for_hostname "app.btcmap.org")" ]; then
     err "the app.btcmap.org pull zone is not visible to the Bunny API key"
     return 1
@@ -1120,7 +882,7 @@ cmd_app_deploy_web() {
   python3 bundle_db.py
 
   echo "Building the web app..."
-  ./gradlew :webApp:wasmJsBrowserDistribution "$@"
+  ./gradlew :webApp:wasmJsBrowserDistribution
 
   local dist="webApp/build/dist/wasmJs/productionExecutable"
   if [ ! -f "$dist/index.html" ]; then
@@ -1190,144 +952,6 @@ install_app_caddy_config() {
     systemctl reload caddy"
 }
 
-# The application id of the debug build, which is the package it installs into
-# the guest.
-app_package="org.btcmap.debug"
-
-# The SDK is where both the build and adb come from. Gradle finds it only
-# through ANDROID_HOME/ANDROID_SDK_ROOT or `sdk.dir` in local.properties, which
-# is per checkout and gitignored; fall back to the usual per-user install so the
-# Android target works from a plain shell.
-require_android_sdk() {
-  local sdk
-  if ! sdk="$(android_sdk_dir)" || [ -z "$sdk" ] || [ ! -d "$sdk" ]; then
-    sdk="${HOME}/Android/Sdk"
-  fi
-  if [ -z "$sdk" ] || [ ! -d "$sdk" ]; then
-    err "the Android SDK was not found: set ANDROID_HOME or sdk.dir in local.properties"
-    return 1
-  fi
-
-  export ANDROID_HOME="$sdk"
-  case ":$PATH:" in
-    *":$sdk/platform-tools:"*) ;;
-    *) export PATH="$sdk/platform-tools:$PATH" ;;
-  esac
-  if ! command -v adb >/dev/null 2>&1; then
-    err "adb was not found in $sdk/platform-tools"
-    return 1
-  fi
-}
-
-# The guest is reached over adb on Waydroid's container network. Waydroid's own
-# `waydroid app install` logs its failures instead of failing (recent images
-# break it outright), so the app commands use adb, whose failures are visible.
-waydroid_device() {
-  require_waydroid_session || return 1
-  require_android_sdk || return 1
-  wake_waydroid
-
-  local ip serial waited=0
-  ip="$(waydroid status 2>/dev/null | sed -n 's/^IP address:[[:space:]]*//p' | head -n1)" || true
-  if [ -z "$ip" ]; then
-    err "could not read the Waydroid guest address from: waydroid status"
-    return 1
-  fi
-  serial="$ip:5555"
-
-  # The session reports RUNNING before Android has finished booting, and adb
-  # shows the guest as offline for a moment after a (re)start, so wait for the
-  # guest itself to say it is ready rather than race it.
-  while [ "$waited" -lt 120 ]; do
-    adb connect "$serial" >/dev/null 2>&1 || true
-    if [ "$(timeout 5 adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null \
-        | tr -d '\r[:space:]')" = "1" ]; then
-      echo "$serial"
-      return 0
-    fi
-    sleep 1
-    waited=$((waited + 1))
-  done
-
-  err "adb cannot reach the Waydroid guest at $serial; accept its debugging prompt in Waydroid"
-  return 1
-}
-
-# Guest-side settings applied on every start:
-# - keep the Android screen on: a sleeping guest hides the app window and lets
-#   Waydroid freeze the container, which adb then cannot talk to;
-# - keep the IME away from focused fields: Waydroid presents the host keyboard as
-#   a hardware keyboard, but the image asks for the virtual keyboard anyway.
-configure_guest() {
-  local serial
-
-  # Called in this shell, not the substitution below: require_android_sdk puts
-  # platform-tools on PATH, which a subshell would not pass back.
-  require_android_sdk || return 1
-  serial="$(waydroid_device)" || return 1
-
-  timeout 15 adb -s "$serial" shell settings put system screen_off_timeout 2147483647 >/dev/null
-  timeout 15 adb -s "$serial" shell settings put secure show_ime_with_hard_keyboard 0 >/dev/null
-}
-
-install_apk() {
-  local apk_path="$1" serial
-
-  serial="$(waydroid_device)" || return 1
-
-  echo "Installing $apk_path in Waydroid..."
-  if ! timeout 180 adb -s "$serial" install -r -t "$apk_path"; then
-    err "the APK did not install (see the failure above)"
-    return 1
-  fi
-}
-
-# `waydroid app launch` is Waydroid's own launch — it also records the active
-# app for the host — whereas `am start` only updates the activity. The CLI logs
-# a failed launch and still exits 0, so wait for the process instead.
-launch_app() {
-  local serial="$1" pid waited attempt=0
-
-  while [ "$attempt" -lt 3 ]; do
-    echo "Launching $app_package..."
-    waydroid app launch "$app_package"
-
-    waited=0
-    while [ "$waited" -lt 10 ]; do
-      pid="$(timeout 5 adb -s "$serial" shell pidof "$app_package" 2>/dev/null | tr -d '\r[:space:]')" || true
-      if [ -n "$pid" ]; then
-        return 0
-      fi
-      sleep 0.5
-      waited=$((waited + 1))
-    done
-    attempt=$((attempt + 1))
-  done
-
-  err "$app_package did not start; see: waydroid log"
-  return 1
-}
-
-cmd_app_run_android() {
-  local apk_path="./app/build/outputs/apk/debug/app-x86_64-debug.apk" serial
-
-  require_android_sdk || return 1
-  ensure_waydroid_session || return 1
-
-  echo "Assembling debug APK..."
-  ./gradlew assembleDebug "$@"
-
-  if [ ! -f "$apk_path" ]; then
-    err "APK not found at $apk_path"
-    return 1
-  fi
-
-  install_apk "$apk_path" || return 1
-
-  serial="$(waydroid_device)" || return 1
-  launch_app "$serial"
-}
-
 # The PIDs of the JVM running the desktop app. Filtering on the executable
 # keeps this to the app itself: `pgrep -f` alone also matches a shell or editor
 # whose command line merely mentions the main class.
@@ -1383,8 +1007,17 @@ cmd_app_run_desktop() {
   stop_desktop_app || return 1
 
   local task=":desktopApp:run"
+  local -a task_args=()
+  if [ "$run_hot" -eq 1 ]; then
+    task=":desktopApp:hotRun"
+    task_args+=(--auto)
+  fi
 
-  echo "Launching the desktop app (logs: $log)..."
+  if [ "$run_hot" -eq 1 ]; then
+    echo "Launching the desktop app in hot reload mode (logs: $log)..."
+  else
+    echo "Launching the desktop app (logs: $log)..."
+  fi
   echo "Waiting for the window to appear (build output: $log)..."
 
   # Truncated here rather than by the subshell's redirection: the wait loop
@@ -1397,7 +1030,7 @@ cmd_app_run_desktop() {
   # because `run` runs the app attached.
   (
     echo "btcmap: devtools run started at $(date +%H:%M:%S.%3N)"
-    exec ./gradlew "$task" "$@"
+    exec ./gradlew "$task" "${task_args[@]}" "$@"
   ) >> "$log" 2>&1 &
   local pid=$!
 
@@ -1426,62 +1059,78 @@ cmd_app_run_desktop() {
   return 1
 }
 
-# Chooses the app target from optional --android/--desktop flags (desktop by
-# default), leaving the remaining arguments (forwarded to Gradle) in
-# app_target_args. Prints the run usage and returns 1 when asked for help.
-app_target="desktop"
-app_target_args=()
+# Collects the run arguments forwarded to Gradle. Prints the run usage and
+# returns 1 when asked for help.
+run_hot=0
+run_args=()
 
-parse_app_target() {
-  app_target="desktop"
-  app_target_args=()
+parse_run_args() {
+  run_hot=0
+  run_args=()
   local arg
   for arg in "$@"; do
     case "$arg" in
-      --android) app_target="android" ;;
-      --desktop) app_target="desktop" ;;
+      --hot) run_hot=1 ;;
       help|-h|--help) print_usage_run; return 1 ;;
-      *) app_target_args+=("$arg") ;;
+      *) run_args+=("$arg") ;;
     esac
   done
 }
 
 cmd_app_run() {
-  parse_app_target "$@" || return 0
-  case "$app_target" in
-    android) cmd_app_run_android "${app_target_args[@]}" ;;
-    desktop) cmd_app_run_desktop "${app_target_args[@]}" ;;
-  esac
+  parse_run_args "$@" || return 0
+  cmd_app_run_desktop "${run_args[@]}"
 }
 
-# The platforms `deploy` can publish, each selectable on its own: the
-# Android APKs and update manifest (--android), the Linux AppImage (--linux) and
-# the packages Conveyor builds for Windows (--windows) and Apple Silicon macOS
-# (--macos). At least one has to be named; naming several narrows neither the
-# build nor the upload, it just does each.
+# The platforms `deploy-beta` can publish, each selectable on its own: the
+# Android APKs and update manifest (--android) and the Linux AppImage (--linux).
+# At least one has to be named; naming both narrows neither the build nor the
+# upload, it just does each.
 deploy_android=""
 deploy_linux=""
-deploy_windows=""
-deploy_macos=""
 
-parse_deploy_platforms() {
+parse_deploy_beta_platforms() {
   deploy_android=""
   deploy_linux=""
-  deploy_windows=""
-  deploy_macos=""
   local arg
   for arg in "$@"; do
     case "$arg" in
       --android) deploy_android=1 ;;
       --linux) deploy_linux=1 ;;
+      help|-h|--help) print_usage_deploy_beta; return 1 ;;
+      *) err "Unknown deploy-beta parameter: $arg"; print_usage_deploy_beta; return 1 ;;
+    esac
+  done
+  if [ -z "$deploy_android$deploy_linux" ]; then
+    err "deploy-beta needs at least one platform: --android or --linux."
+    print_usage_deploy_beta
+    return 1
+  fi
+}
+
+# The platforms `deploy` can publish for release, each selectable on its own:
+# the Conveyor packages for Windows (--windows) and Apple Silicon macOS
+# (--macos), and the wasm web app (--web). At least one has to be named.
+deploy_windows=""
+deploy_macos=""
+deploy_web=""
+
+parse_deploy_platforms() {
+  deploy_windows=""
+  deploy_macos=""
+  deploy_web=""
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
       --windows) deploy_windows=1 ;;
       --macos) deploy_macos=1 ;;
+      --web) deploy_web=1 ;;
       help|-h|--help) print_usage_deploy; return 1 ;;
       *) err "Unknown deploy parameter: $arg"; print_usage_deploy; return 1 ;;
     esac
   done
-  if [ -z "$deploy_android$deploy_linux$deploy_windows$deploy_macos" ]; then
-    err "deploy needs at least one platform: --android, --linux, --windows or --macos."
+  if [ -z "$deploy_windows$deploy_macos$deploy_web" ]; then
+    err "deploy needs at least one platform: --windows, --macos or --web."
     print_usage_deploy
     return 1
   fi
@@ -1528,8 +1177,8 @@ PY
   purge_cdn "$builds_cdn_base/metadata.json"
 }
 
-cmd_app_deploy() {
-  parse_deploy_platforms "$@" || return 1
+cmd_app_deploy_beta() {
+  parse_deploy_beta_platforms "$@" || return 1
   local secret_names=(bunny-api-key)
   if [ -n "$deploy_android" ]; then
     secret_names+=(android-keystore-password android-key-password)
@@ -1537,34 +1186,14 @@ cmd_app_deploy() {
   load_team_secrets "${secret_names[@]}" || return 1
   assert_bunny_api_key
 
-  # Windows and macOS come from Conveyor, but their download sites are separate:
-  # the Windows beta lives under /builds with the other betas, while macOS keeps
-  # its own /desktop/<channel> site.
-  local desktop=""
-  if [ -n "$deploy_windows$deploy_macos" ]; then
-    desktop=1
-  fi
-
-  # The Conveyor signing root key has to exist before Gradle runs: the generated
-  # config includes it, so writeConveyorConfig embeds it.
-  local conveyor=""
-  if [ -n "$desktop" ]; then
-    conveyor="$(prepare_conveyor)"
-    ensure_conveyor_key "$conveyor"
-  fi
-
   # Assemble only what the selected platforms need. The APKs need the beta build
-  # type; the Linux AppImage comes from the jpackage app image; the Windows and
-  # macOS packages share the ordinary jars and the generated Conveyor config.
+  # type; the Linux AppImage comes from the jpackage app image.
   local gradle_tasks=()
   if [ -n "$deploy_android" ]; then
     gradle_tasks+=(assembleBeta)
   fi
   if [ -n "$deploy_linux" ]; then
     gradle_tasks+=(:desktopApp:createDistributable)
-  fi
-  if [ -n "$desktop" ]; then
-    gradle_tasks+=(:shared:jvmJar :ui:jvmJar :desktopApp:jar :desktopApp:writeConveyorConfig)
   fi
 
   echo "Assembling: ${gradle_tasks[*]}"
@@ -1573,11 +1202,9 @@ cmd_app_deploy() {
   # Android manifest reads the stamp back from BuildConfig and the desktop one
   # from the resource :desktopApp writes, so each agrees with its package.
   local gradle_properties=()
-  if [ -n "$deploy_android$deploy_linux" ]; then
-    local build_time
-    build_time="$(date +%s%3N)"
-    gradle_properties+=("-PbtcmapBuildTime=$build_time")
-  fi
+  local build_time
+  build_time="$(date +%s%3N)"
+  gradle_properties+=("-PbtcmapBuildTime=$build_time")
   if [ -n "$deploy_linux" ]; then
     gradle_properties+=("-PbtcmapChannel=beta")
   fi
@@ -1588,9 +1215,6 @@ cmd_app_deploy() {
   fi
 
   local appimage_out="desktopApp/build/compose/appimage/BTC-Map-x86_64.AppImage"
-  local windows_out="desktopApp/build/conveyor/beta-windows"
-  local mac_out="desktopApp/build/conveyor/beta-mac"
-  local beta_dest="$desktop_dest/beta/"
 
   if [ -n "$deploy_android" ]; then
     local apk_dir="app/build/outputs/apk/beta"
@@ -1682,38 +1306,53 @@ JSON
     purge_cdn "$builds_cdn_base/btcmap-beta.AppImage"
   fi
 
-  if [ -n "$deploy_windows" ]; then
-    # The Windows beta lives under /builds with the APKs and the AppImage, and
-    # with the same stable names they use, so the download a link points at
-    # never changes (see prepare_windows_beta_site for the renames).
-    build_desktop_packages "$conveyor" beta "$windows_out" "[windows.amd64]" \
-      "$builds_cdn_base" "btcmap-beta"
+}
 
-    local windows_site="$windows_out/site"
-    prepare_windows_beta_site "$windows_out" "$windows_site"
+cmd_deploy() {
+  parse_deploy_platforms "$@" || return 1
+  load_team_secrets bunny-api-key || return 1
+  assert_bunny_api_key
 
-    rsync -avz --progress --mkpath --chmod=D755,F644 "$windows_site"/ "$builds_dest"
-    purge_site_dir "$builds_cdn_base" "$windows_site"
+  # Windows and macOS are Conveyor packages; the web app has nothing in common
+  # with them, so a web-only deploy skips Conveyor and the Gradle jar build.
+  if [ -n "$deploy_windows$deploy_macos" ]; then
+    # Resolve the signing key before Gradle runs: the generated Conveyor config
+    # includes it, so writeConveyorConfig has to embed it.
+    local conveyor
+    conveyor="$(prepare_conveyor)"
+    ensure_conveyor_key "$conveyor"
+
+    # The release desktop packages come from the ordinary jars and the generated
+    # Conveyor config; no Android build type is involved.
+    local gradle_tasks=(:shared:jvmJar :ui:jvmJar :desktopApp:jar :desktopApp:writeConveyorConfig)
+    echo "Assembling: ${gradle_tasks[*]}"
+    ./gradlew "${gradle_tasks[@]}"
+
+    if [ -n "$deploy_windows" ]; then
+      # The Windows release lives under /builds with stable names, so the
+      # download and update links never change (see prepare_windows_release_site).
+      local windows_out="desktopApp/build/conveyor/release-windows"
+      build_desktop_packages "$conveyor" release "$windows_out" "[windows.amd64]" \
+        "$builds_cdn_base" "btcmap"
+
+      local windows_site="$windows_out/site"
+      prepare_windows_release_site "$windows_out" "$windows_site"
+
+      rsync -avz --progress --mkpath --chmod=D755,F644 "$windows_site"/ "$builds_dest"
+      purge_site_dir "$builds_cdn_base" "$windows_site"
+    fi
+
+    if [ -n "$deploy_macos" ]; then
+      local mac_out="desktopApp/build/conveyor/release-mac"
+      build_desktop_packages "$conveyor" release "$mac_out" "[mac.aarch64]"
+
+      rsync -avz --progress --mkpath --chmod=D755,F644 "$mac_out"/ "$desktop_dest/release/"
+      purge_site_dir "$desktop_cdn_base/release" "$mac_out"
+    fi
   fi
 
-  if [ -n "$deploy_macos" ]; then
-    build_desktop_packages "$conveyor" beta "$mac_out" "[mac.aarch64]"
-
-    local mac_site="$mac_out/site"
-    prepare_macos_beta_site "$mac_out" "$mac_site"
-
-    # The archive lives with the other betas; the appcast and the rest of the
-    # update site stay on the desktop site because installed apps have that feed
-    # URL baked in.
-    rsync -avz --progress --mkpath --chmod=F644 \
-      "$mac_site/btcmap-beta-mac.zip" "$builds_dest/btcmap-beta-mac.zip"
-    rsync -avz --progress --mkpath --chmod=D755,F644 "$mac_site/site/" "$beta_dest"
-
-    # The part of the site whose names do not carry a version (the update
-    # metadata, the download page and the appcast) is overwritten in place, so
-    # the pull zone would keep serving its cached copy unless we purge it.
-    purge_site_dir "$desktop_cdn_base/beta" "$mac_site/site"
-    purge_cdn "$builds_cdn_base/btcmap-beta-mac.zip"
+  if [ -n "$deploy_web" ]; then
+    cmd_deploy_web
   fi
 }
 
@@ -1721,7 +1360,7 @@ JSON
 # the Linux AppImage and the Windows and macOS packages — and stages them in a
 # `release/` directory in the repository root. Nothing is uploaded; this only
 # prepares the files.
-cmd_app_prepare_release() {
+cmd_build() {
   load_team_secrets android-keystore-password android-key-password || return 1
 
   # Resolve the signing key before Gradle runs: the generated Conveyor config
@@ -1774,8 +1413,6 @@ cmd_app() {
   local target="${1:-help}"
   shift || true
   case "$target" in
-    prepare-release) cmd_app_prepare_release "$@" ;;
-    deploy-web) cmd_app_deploy_web "$@" ;;
     bundle-data) cmd_app_bundle_data "$@" ;;
     bundle-map-styles) cmd_app_bundle_map_styles "$@" ;;
     bundle-icons) cmd_app_bundle_icons "$@" ;;
@@ -1792,9 +1429,10 @@ main() {
   shift || true
   case "$cmd" in
     run) cmd_app_run "$@" ;;
-    deploy) cmd_app_deploy "$@" ;;
+    build) cmd_build "$@" ;;
+    deploy) cmd_deploy "$@" ;;
+    deploy-beta) cmd_app_deploy_beta "$@" ;;
     app) cmd_app "$@" ;;
-    website) cmd_website "$@" ;;
     help|-h|--help) print_usage ;;
     *) err "Unknown command: $cmd"; print_usage; return 1 ;;
   esac

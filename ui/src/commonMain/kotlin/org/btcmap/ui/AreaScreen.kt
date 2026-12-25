@@ -166,6 +166,7 @@ data class AreaStrings(
     val offlineDialogTooLarge: (size: String) -> String,
     val offlineDialogEstimateNote: String,
     val formatBytes: (Long) -> String,
+    val activityText: ActivityTextLabels = defaultActivityTextLabels(),
 )
 
 /** The region and labels the offline download dialog needs. */
@@ -202,8 +203,10 @@ fun AreaScreen(
     onOpenActivity: (AreaActivityItem) -> Unit = {},
     /** Resolved public names of linked BTC Map users, keyed by user id. */
     activityUserNames: Map<Long, String> = emptyMap(),
-    /** Avatar URL for an activity author, when one is known. */
+    /** Avatar URL for an activity author's linked BTC Map account. */
     userAvatarUrl: (Long) -> String? = { null },
+    /** OSM avatar URLs keyed by OSM user id, used when a BTC Map avatar is absent. */
+    activityOsmAvatarUrls: Map<Long, String> = emptyMap(),
     issues: AreaIssues?,
     offlineState: OfflineAreaState?,
     offlineStyleMatches: (styleUrl: String) -> Boolean,
@@ -305,6 +308,7 @@ fun AreaScreen(
                             onOpenActivity = onOpenActivity,
                             activityUserNames = activityUserNames,
                             userAvatarUrl = userAvatarUrl,
+                            activityOsmAvatarUrls = activityOsmAvatarUrls,
                             maintainers = maintainers,
                             maintainerAvatarUrls = maintainerAvatarUrls,
                             onClaimArea = onClaimArea,
@@ -353,6 +357,7 @@ fun AreaScreen(
                             onOpenActivity = onOpenActivity,
                             activityUserNames = activityUserNames,
                             userAvatarUrl = userAvatarUrl,
+                            activityOsmAvatarUrls = activityOsmAvatarUrls,
                             maintainers = maintainers,
                             maintainerAvatarUrls = maintainerAvatarUrls,
                             onClaimArea = onClaimArea,
@@ -394,6 +399,7 @@ fun AreaScreen(
                     onOpenActivity = onOpenActivity,
                     activityUserNames = activityUserNames,
                     userAvatarUrl = userAvatarUrl,
+                    activityOsmAvatarUrls = activityOsmAvatarUrls,
                     maintainers = maintainers,
                     maintainerAvatarUrls = maintainerAvatarUrls,
                     onClaimArea = onClaimArea,
@@ -445,6 +451,7 @@ private fun AreaOverview(
     onOpenActivity: (AreaActivityItem) -> Unit,
     activityUserNames: Map<Long, String>,
     userAvatarUrl: (Long) -> String?,
+    activityOsmAvatarUrls: Map<Long, String>,
     maintainers: List<PublicUser>?,
     maintainerAvatarUrls: Map<Long, String>,
     onClaimArea: () -> Unit,
@@ -496,6 +503,7 @@ private fun AreaOverview(
             strings = strings,
             activityUserNames = activityUserNames,
             userAvatarUrl = userAvatarUrl,
+            activityOsmAvatarUrls = activityOsmAvatarUrls,
             onOpenActivity = onOpenActivity,
         )
     }
@@ -627,6 +635,7 @@ private fun AreaActivityCard(
     strings: AreaStrings,
     activityUserNames: Map<Long, String>,
     userAvatarUrl: (Long) -> String?,
+    activityOsmAvatarUrls: Map<Long, String>,
     onOpenActivity: (AreaActivityItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -658,10 +667,13 @@ private fun AreaActivityCard(
                         .testTag(AREA_ACTIVITY_ROW_TAG),
                 ) {
                     val userId = item.userId
-                    if (userId != null) {
+                    val osmUserName = item.osmUserName
+                    val osmAvatarUrl = item.osmUserId?.let { activityOsmAvatarUrls[it] }
+                    if (userId != null || !osmUserName.isNullOrBlank() || osmAvatarUrl != null) {
                         UserAvatar(
-                            name = activityUserNames[userId] ?: item.osmUserName.orEmpty(),
-                            imageUrl = userAvatarUrl(userId),
+                            name = userId?.let { activityUserNames[it] } ?: osmUserName.orEmpty(),
+                            imageUrl = userId?.let { userAvatarUrl(it) },
+                            fallbackImageUrl = osmAvatarUrl,
                             textStyle = MaterialTheme.typography.titleSmall,
                             size = 40.dp,
                         )
@@ -674,7 +686,7 @@ private fun AreaActivityCard(
                             .padding(start = 16.dp),
                     ) {
                         Text(
-                            text = item.activityText(),
+                            text = item.activityText(labels = strings.activityText),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )

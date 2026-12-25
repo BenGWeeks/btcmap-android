@@ -39,6 +39,8 @@ data class SettingsStrings(
     val manageCommentsSecondary: String,
     val managePlaceImages: String,
     val managePlaceImagesSecondary: String,
+    val manageSubmissions: String,
+    val manageSubmissionsSecondary: String,
     val sectionGeneral: String,
     val sectionMap: String,
     val sectionData: String,
@@ -66,11 +68,10 @@ data class SettingsStrings(
  * account row is passed in already resolved because its text depends on the
  * cached user, which is read off the main thread.
  *
- * [includeImageStats] is false on the desktop, which has no image-cache
- * telemetry to show. [includeManageUsers], [includeManageAreas],
- * [includeManageComments] and [includeManagePlaceImages] are set by the page
- * from the cached user's roles; the shared "Admin" header is added only when
- * at least one of their rows is.
+ * [includeManageUsers], [includeManageAreas], [includeManageComments],
+ * [includeManagePlaceImages] and [includeManageSubmissions] are set by the page
+ * from the cached user's roles;
+ * the shared "Admin" header is added only when at least one of their rows is.
  * [includeAbout] adds the "About" group with the running version and a manual
  * update check; only a host with an update channel (the Android beta) sets it.
  */
@@ -80,11 +81,11 @@ fun settingsItems(
     mapRotationEnabled: Boolean,
     mapTiltEnabled: Boolean,
     globeModeEnabled: Boolean = true,
-    includeImageStats: Boolean = true,
     includeManageUsers: Boolean = false,
     includeManageAreas: Boolean = false,
     includeManageComments: Boolean = false,
     includeManagePlaceImages: Boolean = false,
+    includeManageSubmissions: Boolean = false,
     includeAbout: Boolean = false,
     nearby: SettingsItem.Action? = null,
 ): List<SettingsItem> = buildList {
@@ -178,21 +179,20 @@ fun settingsItems(
             icon = "database",
         )
     )
-    if (includeImageStats) {
-        add(
-            SettingsItem.Action(
-                "imageStats",
-                strings.imageStats,
-                strings.imageStatsSecondary,
-                icon = "image",
-            )
+    add(
+        SettingsItem.Action(
+            "imageStats",
+            strings.imageStats,
+            strings.imageStatsSecondary,
+            icon = "image",
         )
-    }
+    )
     if (
         includeManageUsers ||
         includeManageAreas ||
         includeManageComments ||
-        includeManagePlaceImages
+        includeManagePlaceImages ||
+        includeManageSubmissions
     ) {
         add(SettingsItem.Header("headerAdmin", strings.sectionAdmin))
         if (includeManageUsers) {
@@ -232,6 +232,16 @@ fun settingsItems(
                     strings.managePlaceImages,
                     strings.managePlaceImagesSecondary,
                     icon = "photo_library",
+                )
+            )
+        }
+        if (includeManageSubmissions) {
+            add(
+                SettingsItem.Action(
+                    "manageSubmissions",
+                    strings.manageSubmissions,
+                    strings.manageSubmissionsSecondary,
+                    icon = "storefront",
                 )
             )
         }

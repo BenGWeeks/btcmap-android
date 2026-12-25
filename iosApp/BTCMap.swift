@@ -37,15 +37,21 @@ private final class NearbyDriver: NSObject, UIApplicationDelegate, CLLocationMan
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         center.delegate = self
-        let route = UNNotificationAction(identifier: directions, title: "Directions", options: [.foreground])
-        center.setNotificationCategories([UNNotificationCategory(identifier: category, actions: [route],
-            intentIdentifiers: [], options: [])])
         NotificationCenter.default.addObserver(self, selector: #selector(resumeStart),
             name: UIApplication.didBecomeActiveNotification, object: nil)
         return true
     }
 
+    func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
+    }
+
     func start(session: NearbySession, requestPermissions: Bool) {
+        let route = UNNotificationAction(identifier: directions, title: session.directionsLabel, options: [.foreground])
+        center.setNotificationCategories([UNNotificationCategory(identifier: category, actions: [route],
+            intentIdentifiers: [], options: [])])
         self.session = session
         starting = true
         requesting = requestPermissions

@@ -78,7 +78,7 @@ private fun IosApp(nearby: NearbyStarter) {
             app == null -> CircularProgressIndicator()
             else -> {
                 val platform = remember(app) {
-                    IosPlatform(app, scope, nearby, { placeId = it }) {
+                    IosPlatform(app, nearby, { placeId = it }) {
                         scope.launch { messages.showSnackbar(it) }
                     }
                 }
@@ -140,10 +140,16 @@ private suspend fun startServices(): AppServices {
         refreshUser = { AccountSession.refresh(api, db, settings) },
         syncNotes = { Notes.sync(api, db, settings) },
     )
-    val images = ImageLoader.Builder(PlatformContext.INSTANCE).components {
-        add(KtorNetworkFetcherFactory(http))
-        add(SvgDecoder.Factory())
-    }.build()
+    val imageCacheDirectory = "$home/Caches/coil3_disk_cache"
+    FileSystem.SYSTEM.createDirectories(imageCacheDirectory.toPath())
+    val images = ImageLoader.Builder(PlatformContext.INSTANCE)
+        .components {
+            add(KtorNetworkFetcherFactory(http))
+            add(SvgDecoder.Factory())
+        }
+        .withImageDiskCacheLimit(imageCacheDirectory.toPath())
+        .eventListenerFactory(ImageStatsEventListener.Factory)
+        .build()
     SingletonImageLoader.setSafe { images }
     val app = AppServices(
         api = api,

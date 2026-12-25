@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
@@ -57,36 +55,13 @@ fun statsDetailTag(sectionKey: String, entryLabel: String, detailLabel: String):
     "stats-detail-$sectionKey-$entryLabel-$detailLabel"
 
 /**
- * Renders a list of label/value cards, the shape shared by the database and
- * image stats screens.
- *
- * The theme and the icon font come from the surrounding [AppTheme]; the section
- * icons are omitted when no icon font is provided.
- */
-@Composable
-fun StatsScreen(
-    sections: List<StatsSection>,
-    modifier: Modifier = Modifier,
-) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize().testTag(STATS_LIST_TAG),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(sections, key = { it.key }) { section ->
-            StatsCard(section)
-        }
-    }
-}
-
-/**
- * Renders the cards in an adaptive staggered grid: a phone shows one column,
- * while a wide window shows as many [minColumnWidth]-wide columns as fit. Each
- * column packs its cards independently, so a card taller than its neighbours
- * does not leave a hole beneath the shorter ones and the vertical space is
- * filled. Cards keep the same shape [StatsScreen] draws. When fewer cards than
- * the window has room for are shown, the used columns are centred instead of
- * leaving the right half of a large window empty.
+ * Renders label/value cards in an adaptive staggered grid: a phone shows one
+ * column, while a wide window shows as many [minColumnWidth]-wide columns as
+ * fit. Each column packs its cards independently, so a card taller than its
+ * neighbours does not leave a hole beneath the shorter ones and the vertical
+ * space is filled. When fewer cards than the window has room for are shown, the
+ * used columns are centred instead of leaving the right half of a large window
+ * empty.
  *
  * [contentTopPadding] is the space above the first row; a screen whose app bar
  * already separates the grid from the rest can set it to zero.

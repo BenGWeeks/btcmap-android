@@ -60,7 +60,7 @@ internal fun SavedScreen(
     delete: suspend (SavedItemUi) -> Unit,
     onOpen: (AppRoute) -> Unit,
 ) {
-    ScreenPage(title = labels.feedSavedTab, onBack = onBack, backContentDescription = labels.back) {
+    ScreenPage(title = labels.mapMenu.saved, onBack = onBack, backContentDescription = labels.back) {
         Column(Modifier.fillMaxSize()) {
             PrimaryTabRow(selectedTabIndex = if (areas) 1 else 0) {
                 Tab(selected = !areas, onClick = { onSelectAreas(false) }, text = { Text(labels.savedPlacesTitle) })

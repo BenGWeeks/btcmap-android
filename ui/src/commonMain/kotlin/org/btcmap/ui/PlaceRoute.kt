@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,7 @@ import org.btcmap.api.PlaceHistoryItem
 import org.btcmap.api.addPlaceImage
 import org.btcmap.api.deletePlaceImage
 import org.btcmap.api.getPlaceHistory
+import org.btcmap.api.getOsmUserAvatarUrl
 import org.btcmap.api.getPlaceImages
 import org.btcmap.api.getPublicUser
 import org.btcmap.api.preferredName
@@ -58,6 +60,7 @@ import org.btcmap.db.table.place.Place
 import org.btcmap.db.table.place.toMarker
 import org.btcmap.i18n.getLocalizedName
 import org.btcmap.platform.ioDispatcher
+import org.btcmap.place.btcmapUrl
 import org.btcmap.place.canDeletePlaceImage
 import org.btcmap.place.osmEditUrl
 import org.btcmap.place.osmUrl
@@ -118,9 +121,6 @@ internal fun PlaceRoute(
     var place by remember { mutableStateOf<Place?>(null) }
     var comments by remember { mutableStateOf(emptyList<CommentsAdapterItem>()) }
     var photos by remember { mutableStateOf(emptyList<PlacePhoto>()) }
-    var history by remember { mutableStateOf<List<PlaceHistoryItem>?>(null) }
-    var historyUserNames by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
-    var historyFailed by remember { mutableStateOf(false) }
     var historyRetryKey by remember { mutableIntStateOf(0) }
     var bookmarked by remember { mutableStateOf(false) }
     var addingPhoto by remember { mutableStateOf(false) }
@@ -150,29 +150,19 @@ internal fun PlaceRoute(
         bookmarked = SavedItems.isPlaceSaved(services.db, loaded.id)
     }
 
-    LaunchedEffect(route.placeId, historyRetryKey) {
-        history = null
-        historyUserNames = emptyMap()
-        historyFailed = false
-        try {
-            val loadedHistory = services.api.getPlaceHistory(
-                placeId = route.placeId.toString(),
+    val history = rememberPlaceHistory(
+        placeId = route.placeId,
+        loadHistory = { id ->
+            services.api.getPlaceHistory(
+                placeId = id.toString(),
                 days = PLACE_HISTORY_DAYS,
                 limit = PLACE_HISTORY_LIMIT,
             )
-            history = loadedHistory
-            launch {
-                loadedHistory.mapNotNull { it.userId }.resolveAuthorNames(
-                    loadAuthorName = { id -> services.api.getPublicUser(id).preferredName },
-                ) { id, name ->
-                    historyUserNames = historyUserNames + (id to name)
-                }
-            }
-        } catch (t: Throwable) {
-            t.rethrowIfCancellation()
-            historyFailed = true
-        }
-    }
+        },
+        loadAuthorName = { id -> services.api.getPublicUser(id).preferredName },
+        loadOsmAvatar = { id -> services.api.getOsmUserAvatarUrl(id) },
+        retryKey = historyRetryKey,
+    )
 
     // A background sync can rewrite the cached place or comments this screen is
     // showing, including a comment published after its invoice was paid.
@@ -236,7 +226,7 @@ internal fun PlaceRoute(
         }
     }
 
-    val shareUrl = "https://btcmap.org/merchant/${loaded.id}"
+    val shareUrl = loaded.btcmapUrl()
     val directions: () -> Unit = { platform.openDirections(loaded.lat, loaded.lon) }
     val share: () -> Unit = { platform.shareText(shareUrl) }
 
@@ -432,9 +422,10 @@ internal fun PlaceRoute(
         val tabsPanel: @Composable (Modifier, Boolean) -> Unit = { panelModifier, scrollable ->
             PlaceTabsPanel(
                 comments = comments,
-                history = history,
-                historyUserNames = historyUserNames,
-                historyFailed = historyFailed,
+                history = history.history,
+                historyUserNames = history.userNames,
+                historyOsmAvatarUrls = history.osmAvatarUrls,
+                historyFailed = history.failed,
                 onRetryHistory = { historyRetryKey++ },
                 strings = labels.placeStrings,
                 onOpenUrl = platform::openUrl,
@@ -528,6 +519,7 @@ fun PlaceTabsPanel(
     onOpenUrl: (String) -> Unit,
     scrollable: Boolean,
     historyUserNames: Map<Long, String> = emptyMap(),
+    historyOsmAvatarUrls: Map<Long, String> = emptyMap(),
     userAvatarUrl: (Long) -> String? = { null },
     modifier: Modifier = Modifier,
 ) {
@@ -536,7 +528,10 @@ fun PlaceTabsPanel(
     Column(
         modifier = modifier.testTag(PLACE_TABS_TAG),
     ) {
-        PrimaryTabRow(selectedTabIndex = tab) {
+        PrimaryTabRow(
+            selectedTabIndex = tab,
+            containerColor = Color.Transparent,
+        ) {
             Tab(
                 selected = tab == 0,
                 onClick = { tab = 0 },
@@ -572,6 +567,7 @@ fun PlaceTabsPanel(
             ActivityTabContent(
                 history = history,
                 historyUserNames = historyUserNames,
+                historyOsmAvatarUrls = historyOsmAvatarUrls,
                 failed = historyFailed,
                 onRetry = onRetryHistory,
                 strings = strings,
@@ -617,6 +613,7 @@ private fun CommentsTabContent(
 private fun ActivityTabContent(
     history: List<PlaceHistoryItem>?,
     historyUserNames: Map<Long, String>,
+    historyOsmAvatarUrls: Map<Long, String>,
     failed: Boolean,
     onRetry: () -> Unit,
     strings: PlaceSheetStrings,
@@ -660,6 +657,7 @@ private fun ActivityTabContent(
                     isFirstOsmEvent = item == firstOsmEvent,
                     strings = strings,
                     historyUserNames = historyUserNames,
+                    historyOsmAvatarUrls = historyOsmAvatarUrls,
                     userAvatarUrl = userAvatarUrl,
                     onOpenUrl = onOpenUrl,
                 )
@@ -674,6 +672,7 @@ private fun ActivityTabContent(
                     isFirstOsmEvent = item == firstOsmEvent,
                     strings = strings,
                     historyUserNames = historyUserNames,
+                    historyOsmAvatarUrls = historyOsmAvatarUrls,
                     userAvatarUrl = userAvatarUrl,
                     onOpenUrl = onOpenUrl,
                 )
@@ -703,12 +702,15 @@ private fun PlaceHistoryRow(
     isFirstOsmEvent: Boolean,
     strings: PlaceSheetStrings,
     historyUserNames: Map<Long, String>,
+    historyOsmAvatarUrls: Map<Long, String>,
     userAvatarUrl: (Long) -> String?,
     onOpenUrl: (String) -> Unit,
 ) {
     val text = item.activityTabText(strings, isFirstOsmEvent)
     val url = item.osmUrl.takeIf { item.type == PlaceHistoryItem.TYPE_OSM }
     val userId = item.userId
+    val osmUserName = item.osmUserName
+    val osmAvatarUrl = item.osmUserId?.let { historyOsmAvatarUrls[it] }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -716,15 +718,23 @@ private fun PlaceHistoryRow(
             .then(if (url != null) Modifier.clickable { onOpenUrl(url) } else Modifier)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        if (userId != null) {
-            UserAvatar(
-                name = historyUserNames[userId] ?: item.osmUserName.orEmpty(),
+        when {
+            userId != null -> UserAvatar(
+                name = historyUserNames[userId] ?: osmUserName.orEmpty(),
                 imageUrl = userAvatarUrl(userId),
+                fallbackImageUrl = osmAvatarUrl,
                 textStyle = MaterialTheme.typography.titleSmall,
                 size = 40.dp,
             )
-        } else {
-            AnonymousAvatar()
+
+            item.type == PlaceHistoryItem.TYPE_OSM && !osmUserName.isNullOrBlank() -> UserAvatar(
+                name = osmUserName,
+                imageUrl = osmAvatarUrl,
+                textStyle = MaterialTheme.typography.titleSmall,
+                size = 40.dp,
+            )
+
+            else -> AnonymousAvatar()
         }
         Column(
             modifier = Modifier

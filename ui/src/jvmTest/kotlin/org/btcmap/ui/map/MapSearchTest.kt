@@ -247,6 +247,39 @@ class MapSearchTest {
     }
 
     @Test
+    fun nominatimResults_excludesPlacesAlreadyInBtcMapResults() = runBlocking<Unit> {
+        val results = nominatimResults(
+            search = { _, _ ->
+                listOf(
+                    // Same name and effectively the same point as the local place.
+                    NominatimPlace(48.8567, 2.3522, "burger junkie"),
+                    // Same name but far away: a different place.
+                    NominatimPlace(48.90, 2.3522, "Burger Junkie"),
+                    // Same point but a different name.
+                    NominatimPlace(48.8566, 2.3522, "Another Place"),
+                )
+            },
+            referenceLat = 48.8566,
+            referenceLon = 2.3522,
+            formatDistance = { it.toString() },
+            viewbox = null,
+            existing = listOf(
+                SearchAdapterItem.Place(
+                    placeId = 1L,
+                    lat = 48.8566,
+                    lon = 2.3522,
+                    icon = "local_cafe",
+                    name = "Burger Junkie",
+                    distanceToUser = "0",
+                    boosted = false,
+                ),
+            ),
+        )
+
+        assertEquals(listOf("Another Place", "Burger Junkie"), results.map { it.name })
+    }
+
+    @Test
     fun nominatimResults_swallowsFailures() = runBlocking<Unit> {
         val results = nominatimResults(
             search = { _, _ -> throw IllegalStateException("boom") },

@@ -17,6 +17,7 @@ import org.btcmap.util.rethrowIfCancellation
 
 /** Native hosts request permissions only on a user action, never on a routine relaunch. */
 interface NearbyStarter {
+    fun openSettings() {}
     fun start(session: NearbySession, requestPermissions: Boolean)
 }
 
@@ -73,6 +74,8 @@ class NearbySession internal constructor(
         refreshPower()
         scheduleExpiry()
     }
+
+    val directionsLabel: String get() = Strings.current()["directions"]
 
     internal fun resume(starter: NearbyStarter) {
         if (enabled && !needsDisclosure && !failed) start(starter, false)

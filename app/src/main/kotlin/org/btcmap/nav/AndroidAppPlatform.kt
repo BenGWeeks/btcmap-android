@@ -13,21 +13,13 @@ import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
-import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.btcmap.App
 import org.btcmap.BuildConfig
-import org.btcmap.api.ActivityFeedItem
-import org.btcmap.api.getPlaceOsmId
 import org.btcmap.db.table.event.Event
 import org.btcmap.event.displayWebsite
 import org.btcmap.i18n.Strings
 import org.btcmap.map.UpdateNotificationController
-import org.btcmap.platform.ioDispatcher
-import org.btcmap.place.toOsmUrl
 import org.btcmap.ui.AppPlatform
 import org.btcmap.util.markdownLinksAsText
 import org.btcmap.util.userFacingMessage
@@ -204,31 +196,4 @@ class AndroidAppPlatform(
         }
     }
 
-    override fun openFeedItem(item: ActivityFeedItem) {
-        if (item.type == ActivityFeedItem.TYPE_PLACE_DELETED) {
-            openDeletedPlace(item.placeId)
-        }
-    }
-
-    /**
-     * A deleted place has no screen to open, so its feed row opens the
-     * OpenStreetMap page instead. The OSM id comes from the local tombstone when
-     * present, and from the server otherwise.
-     */
-    private fun openDeletedPlace(placeId: Long) {
-        activity.lifecycleScope.launch {
-            val app = activity.applicationContext as App
-            val osmId = withContext(ioDispatcher) {
-                app.db.place.selectByIdIncludingDeleted(placeId)?.osmId
-                    ?: try {
-                        app.api.getPlaceOsmId(placeId)
-                    } catch (t: Throwable) {
-                        null
-                    }
-            } ?: return@launch
-
-            val url = osmId.toOsmUrl() ?: return@launch
-            activity.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-        }
-    }
 }

@@ -1,6 +1,7 @@
 package org.btcmap.api
 
 import io.ktor.http.HttpMethod
+import kotlinx.coroutines.yield
 import org.btcmap.util.toJsonArray
 
 /** A public, location-independent index. Older place snapshots only contain the marker icon. */
@@ -14,13 +15,16 @@ suspend fun Api.getBusinessTags(): Map<Long, BusinessTags> {
     val url = buildUrl("v4", "places") {
         parameters.append("fields", (typeFields + "osm:cuisine").joinToString(","))
     }
-    return call(HttpMethod.Get, url, withoutAuth = true, parse = ::parseBusinessTags)
+    val rows = call(HttpMethod.Get, url, withoutAuth = true, parse = String::toJsonArray)
+    return parseBusinessTags(rows)
 }
 
 private fun String.tokens() = split(';').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
 
-internal fun parseBusinessTags(text: String): Map<Long, BusinessTags> = buildMap {
-    for (row in text.toJsonArray()) {
+private suspend fun parseBusinessTags(rows: List<kotlinx.serialization.json.JsonObject>): Map<Long, BusinessTags> = buildMap {
+    for ((index, row) in rows.withIndex()) {
+        // Wasm shares the browser thread. Let it process input between batches.
+        if (index % 256 == 0) yield()
         val types = buildList {
             for (field in typeFields) {
                 val value = row.nonBlankStringOrNull(field) ?: continue

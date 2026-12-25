@@ -7,20 +7,44 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
+import android.net.Uri
+import android.provider.Settings
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import org.btcmap.App
 import org.btcmap.ui.NearbySession
 import org.btcmap.ui.NearbyStarter
 
 class NearbyPermissions(private val fragment: Fragment) : NearbyStarter {
+    private var awaitingResult: NearbySession? = null
+
+    init {
+        fragment.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) {
+                awaitingResult?.requestInterrupted()
+                awaitingResult = null
+            }
+        })
+    }
+
+    override fun openSettings() {
+        val context = fragment.requireContext()
+        val intent = if (!context.getSystemService(LocationManager::class.java).isLocationEnabled) {
+            Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        }
+        if (intent.resolveActivity(context.packageManager) != null) fragment.startActivity(intent)
+    }
+
     private val request = fragment.registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        val session = (fragment.requireActivity().application as App).nearby
-        start(session, false)
+        awaitingResult?.let { start(it, false) }
+        awaitingResult = null
     }
 
     override fun start(session: NearbySession, requestPermissions: Boolean) {
@@ -37,7 +61,10 @@ class NearbyPermissions(private val fragment: Fragment) : NearbyStarter {
                     }
                 }
                 when {
-                    permissions.isNotEmpty() && requestPermissions -> request.launch(permissions.toTypedArray())
+                    permissions.isNotEmpty() && requestPermissions -> {
+                        awaitingResult = session
+                        request.launch(permissions.toTypedArray())
+                    }
                     permissions.isNotEmpty() || !context.alertsAvailable() -> session.unavailable()
                     else -> try {
                         context.startForegroundService(Intent(context, NearbyService::class.java))
