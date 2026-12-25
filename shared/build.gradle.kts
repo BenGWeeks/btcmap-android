@@ -31,6 +31,9 @@ kotlin {
         browser()
     }
 
+    iosArm64()
+    iosSimulatorArm64()
+
     applyDefaultHierarchyTemplate()
 
     sourceSets {
@@ -45,6 +48,16 @@ kotlin {
         }
         androidMain.dependsOn(jvmCommonMain)
         jvmMain.dependsOn(jvmCommonMain)
+
+        // The JVM and iOS drivers use blocking SQLite and a local filesystem.
+        val blockingMain by creating {
+            dependsOn(commonMain)
+        }
+        jvmCommonMain.dependsOn(blockingMain)
+        iosMain.get().dependsOn(blockingMain)
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
+        }
 
         commonMain.dependencies {
             implementation(libs.androidx.sqlite)

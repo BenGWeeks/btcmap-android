@@ -119,6 +119,8 @@ internal val TEST_SETTINGS_PAGE_LABELS = SettingsPageLabels(
     manageCommentsSecondary = "Review and moderate place comments",
     managePlaceImages = "Manage place images",
     managePlaceImagesSecondary = "Review recent uploads and remove spam",
+    manageSubmissions = "Manage submissions",
+    manageSubmissionsSecondary = "Review open place submissions",
     sectionMap = "Map",
     sectionData = "Data",
     sectionAdmin = "Admin",
@@ -144,6 +146,7 @@ internal val TEST_PROFILE_LABELS = UserProfileLabels(
     editPassword = "Change password",
     uploadedImages = "My images",
     myEvents = "My events",
+    mySubmissions = "My submissions",
     myNotes = "My notes",
     myComments = "My comments",
     profilePhoto = "Profile photo",
@@ -188,6 +191,18 @@ internal val TEST_MY_EVENTS_LABELS = MyEventsLabels(
     upcoming = "Upcoming",
     past = "Past",
     dateRange = { date, start, end -> "$date, $start - $end" },
+)
+
+internal val TEST_MY_SUBMISSIONS_LABELS = MySubmissionsLabels(
+    empty = "You haven't submitted any places yet.",
+    failed = "Couldn't load your submissions",
+    retry = "Retry",
+    statusPending = "Pending review",
+    statusClosed = "Closed",
+    statusRevoked = "Revoked",
+    date = { "date:$it" },
+    viewTicket = "View ticket",
+    moreActions = "More actions",
 )
 
 internal val TEST_MY_NOTES_LABELS = MyNotesLabels(

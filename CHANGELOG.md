@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Add a "Manage submissions" screen to the admin settings panel, listing every open place submission across origins with its category, source, date and review-ticket link, laid out like My events with per-card map banners on narrow windows and a card rail beside a fitted submissions map on wide ones; a single filter action in the top action bar opens a popup with date window (1, 7 or 30 days) and origin (user, square, btcmap-website) options first, followed by selected area chips and an add button that opens the searchable area picker, all off by default; active filters are summarised after the screen title in the action bar, e.g. "Manage submissions (1 day, square, France)"
+
+- Replace the add-place post-submit screen with a confirmation dialog saying the place was submitted and that its status can be tracked in Profile → My submissions, returning to the map when dismissed
+
+- Add a "My submissions" row to the user profile and a submissions screen listing the signed-in user's place submissions from `GET /v4/users/me/place-submissions`, laid out like My events with review-status pills, per-card map banners, a wide-window card rail beside a fitted submissions map, and an overflow action opening a submission's review ticket when one exists
+
+- Hide the place sheet's mini map when the sheet is narrower than the screen and open the full-screen place page automatically when such a sheet is expanded, so wide windows use the available space instead of showing a narrow panel with a duplicate map
+
+- Move the map's add action out of the search bar into its own FAB just above the location button, expanding the place, event and note actions in an animated Material 3-style FAB menu
+
+- Give the map's search bar, results panel and overlay controls a matching shadow and outline so they stand out from both light and dark map tiles, show OpenStreetMap search results with icons for the kind of feature they are, and hide OpenStreetMap results already shown in the BTC Map group
+
+- Tint the icons of the map's enabled marker toggles with the configurable button accent colour
+
 - Serve the web database worker and SQLite wasm runtime under a content-addressed directory generated at build time, so a cached old `sqlite3.wasm` can no longer be paired with a newer SQLite JS module after a deploy and fail with "Expecting WasmDisposalNotifier to have been exported"
 
 - Show an event's creator ("Created by") on its details screen and sheet and on the event review queue card, resolving the API's `submitted_by` attribution when present, with the submitter's avatar and letter initials as the fallback when no picture is set or it fails to load and preferring the account's public display name over the cached username

@@ -110,6 +110,7 @@ fun BoostScreen(
         )
     }
 
+    var orderedPlan by remember(flow) { mutableStateOf<String?>(null) }
     val invoice = state.invoice
     if (invoice != null) {
         ContentColumn(scroll = true, margin = true, modifier = Modifier.padding(vertical = 16.dp)) {
@@ -117,7 +118,7 @@ fun BoostScreen(
             InvoicePaymentSection(
                 invoice = invoice,
                 labels = labels.invoice,
-                summary = options.first { it.key == selectedKey }.label,
+                summary = orderedPlan.orEmpty(),
                 onPay = onPay,
                 onCopy = onCopy,
                 onStartOver = {
@@ -144,8 +145,10 @@ fun BoostScreen(
             onContinue = {
                 BoostPlan.entries.firstOrNull { it.name == selectedKey }?.let { plan ->
                     error = null
+                    val label = options.firstOrNull { it.key == plan.name }?.label ?: labels.planLabel(plan)
                     flow.order {
                         val response = api.boostPlace(placeId = placeId, days = plan.days)
+                        orderedPlan = label
                         PaymentInvoice(id = response.invoiceId, bolt11 = response.invoice)
                     }
                 }

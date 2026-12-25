@@ -5,6 +5,16 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.DateTimePeriod
 import kotlin.time.Clock
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.material3.SheetValue
+import org.btcmap.api.PlaceHistoryItem
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,6 +102,14 @@ const val PLACE_SHARE_CONFIRMATION_TAG = "place-share-confirmation"
 /** Test tag prefix for a photo thumbnail in the strip; the suffix is its index. */
 const val PLACE_PHOTO_TAG_PREFIX = "place-photo-"
 
+/** Test tag on the former placeholder tile; the add tile now stands alone when there are no photos. */
+const val PLACE_PHOTO_PLACEHOLDER_TAG = "place-photo-placeholder"
+
+/** Test tag on the sheet's preview map, shown while the sheet is expanded. */
+const val PLACE_SHEET_MAP_TAG = "place-sheet-map"
+
+private val PLACE_SHEET_MAP_HEIGHT = 160.dp
+
 /**
  * The place details shown when a marker is selected, the map's place sheet: the
  * name, the verification state, the contact details and the main actions.
@@ -116,39 +134,157 @@ fun PlaceSheet(
      * opens the chooser.
      */
     shareConfirmation: String? = null,
-    /** Whether the header's overflow actions are laid out inline (see [PlaceDetails]). */
-    overflowInline: Boolean = false,
+    history: List<PlaceHistoryItem>? = null,
+    historyUserNames: Map<Long, String> = emptyMap(),
+    historyOsmAvatarUrls: Map<Long, String> = emptyMap(),
+    historyFailed: Boolean = false,
+    onRetryHistory: () -> Unit = {},
+    onOpenUrl: (String) -> Unit = {},
+    userAvatarUrl: (Long) -> String? = { null },
 ) {
-    // Open at the half-expanded height the Views sheet used, so the map stays
-    // visible behind it; the user can drag it up to full screen.
+    // Open at the half-expanded height so the map stays visible behind it; the
+    // user can drag it up to full screen. The body fills the sheet's height so
+    // the expanded anchor is the full screen rather than the content height,
+    // which otherwise made the sheet stop a few percent higher when dragged.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = PlaceColors.surface,
-        dragHandle = {
-            Box(
-                Modifier.padding(vertical = 12.dp).size(42.dp, 5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp)),
-            )
-        },
+    // Track the settled anchors so the map's height follows the sheet's drag
+    // offset continuously instead of jumping in and out with the snap state.
+    var expandedOffset by remember { mutableStateOf<Float?>(null) }
+    var partiallyExpandedOffset by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(sheetState.currentValue) {
+        val offset = runCatching { sheetState.requireOffset() }.getOrNull()
+            ?: return@LaunchedEffect
+        when (sheetState.currentValue) {
+            SheetValue.Expanded -> expandedOffset = offset
+            SheetValue.PartiallyExpanded -> partiallyExpandedOffset = offset
+            else -> Unit
+        }
+    }
+    val sheetOffset = runCatching { sheetState.requireOffset() }.getOrNull()
+    val expanded = expandedOffset
+    val partiallyExpanded = partiallyExpandedOffset
+    val dragFraction = if (expanded != null && partiallyExpanded != null && sheetOffset != null) {
+        val span = partiallyExpanded - expanded
+        if (span > 0f) {
+            (1f - (sheetOffset - expanded) / span).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    } else {
+        null
+    }
+    // The expanded anchor is only known once the sheet has settled there the
+    // first time; fade the map in smoothly then, and follow the drag offset
+    // directly on every later drag.
+    val firstExpandFraction by animateFloatAsState(
+        targetValue = if (expanded != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 250),
+        label = "place-sheet-map",
+    )
+    val mapFraction = when {
+        dragFraction != null -> dragFraction * firstExpandFraction
+        expanded != null && sheetState.currentValue == SheetValue.Expanded -> firstExpandFraction
+        else -> 0f
+    }
+    BoxWithConstraints {
+        val screenWidth = maxWidth
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+            containerColor = PlaceColors.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            dragHandle = {
+                Box(
+                    Modifier.padding(vertical = 12.dp).size(42.dp, 5.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp)),
+                )
+            },
+        ) {
+            BoxWithConstraints {
+                val minHeight = if (maxHeight.value.isFinite()) maxHeight else 0.dp
+                // The mini map is for narrow mobile screens where the sheet spans
+                // the window. On a wider window Material caps and centres the sheet
+                // at SheetMaxWidth, leaving the map visible behind it, so the preview
+                // would only repeat it inside a panel narrower than the screen.
+                val sheetSpansScreen = maxWidth >= screenWidth
+                // On a wide window the sheet is a narrow panel, so dragging it
+                // fully open hands off to the full-screen place page instead of
+                // growing a tall panel that leaves the map visible beside it.
+                LaunchedEffect(sheetSpansScreen, sheetState.currentValue) {
+                    if (!sheetSpansScreen && sheetState.currentValue == SheetValue.Expanded) {
+                        onOpenFullScreen?.invoke()
+                    }
+                }
+                val animatedPreviewMap: (@Composable () -> Unit)? =
+                    if (sheetSpansScreen) {
+                        previewMap?.let { map ->
+                            {
+                                PlaceSheetPreviewMap(fraction = mapFraction) { map() }
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                PlaceDetails(
+                    place = place,
+                    comments = comments,
+                    photos = photos,
+                    bookmarked = bookmarked,
+                    strings = strings,
+                    onAction = onAction,
+                    onDeletePhoto = onDeletePhoto,
+                    previewMap = animatedPreviewMap,
+                    onOpenFullScreen = onOpenFullScreen,
+                    showHeader = true,
+                    onDismiss = onDismiss,
+                    addingPhoto = addingPhoto,
+                    shareConfirmation = shareConfirmation,
+                    showComments = false,
+                    footer = {
+                        PlaceTabsPanel(
+                            comments = comments,
+                            history = history,
+                            historyUserNames = historyUserNames,
+                            historyOsmAvatarUrls = historyOsmAvatarUrls,
+                            historyFailed = historyFailed,
+                            onRetryHistory = onRetryHistory,
+                            strings = strings,
+                            onOpenUrl = onOpenUrl,
+                            userAvatarUrl = userAvatarUrl,
+                            scrollable = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = minHeight),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The sheet's preview map, clipped to [fraction] of its height as the sheet is
+ * dragged. The map stays composed at full size even at zero height so its
+ * first appearance is a smooth reveal rather than a map initialisation pop.
+ */
+@Composable
+private fun PlaceSheetPreviewMap(fraction: Float, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(PLACE_SHEET_MAP_HEIGHT * fraction)
+            .clipToBounds()
+            .testTag(PLACE_SHEET_MAP_TAG),
     ) {
-        PlaceDetails(
-            place = place,
-            comments = comments,
-            photos = photos,
-            bookmarked = bookmarked,
-            strings = strings,
-            onAction = onAction,
-            onDeletePhoto = onDeletePhoto,
-            previewMap = previewMap,
-            onOpenFullScreen = onOpenFullScreen,
-            onDismiss = onDismiss,
-            showHeader = true,
-            addingPhoto = addingPhoto,
-            shareConfirmation = shareConfirmation,
-            overflowInline = overflowInline,
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .requiredHeight(PLACE_SHEET_MAP_HEIGHT),
+        ) {
+            content()
+        }
     }
 }
 
@@ -191,6 +327,7 @@ fun PlaceDetails(
     scrollable: Boolean = true,
     /** Whether the comments section is drawn here; the standalone screen renders them in its own tab. */
     showComments: Boolean = true,
+    footer: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var overflowExpanded by remember { mutableStateOf(false) }
@@ -301,7 +438,9 @@ fun PlaceDetails(
                 PlaceButton(
                     if (bookmarked) strings.saved else strings.save,
                     if (bookmarked) "bookmark_added" else "bookmark",
-                    Modifier.weight(1f).testTag(PLACE_WATCH_TAG),
+                    Modifier.weight(1f).testTag(PLACE_WATCH_TAG).semantics {
+                        onClick(label = if (bookmarked) strings.removeSaved else strings.save, action = null)
+                    },
                     style = if (bookmarked) ActionStyle.Primary else ActionStyle.Secondary,
                 ) { onAction(PlaceAction.ToggleBookmark) }
                 PlaceButton(strings.share, "share", Modifier.weight(1f).testTag(PLACE_SHARE_TAG)) {
@@ -460,7 +599,7 @@ fun PlaceDetails(
             InfoRow(glyph = "comment", text = strings.commentsTitle(comments.size.toLong()))
             comments.forEach { CommentRow(item = it) }
         }
-
+        footer?.invoke()
     }
 }
 

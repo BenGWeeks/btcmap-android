@@ -24,6 +24,7 @@ data class PlaceSheetStrings(
     val comment: String,
     val save: String,
     val saved: String,
+    val removeSaved: String,
     val close: String,
     val moreActions: String,
     val collapse: String,
@@ -43,4 +44,5 @@ data class PlaceSheetStrings(
     val activityError: String,
     val activityTime: (date: String) -> String,
     val boostLabel: (days: Long) -> String,
+    val activityText: ActivityTextLabels = defaultActivityTextLabels(),
 )

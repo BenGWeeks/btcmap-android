@@ -16,7 +16,7 @@ val releaseKeyPassword = providers.environmentVariable("BTCMAP_KEY_PASSWORD").or
 /*
  * When this build was made, in epoch milliseconds, used by the beta update
  * check to tell one deploy from the next (a beta is rebuilt at one version
- * code). `devtools deploy --android` passes an explicit
+ * code). `devtools deploy-beta --android` passes an explicit
  * `-PbtcmapBuildTime=…` so the APK and the manifest it publishes agree; other
  * builds leave it at 0, which never looks newer than a deployed beta.
  */

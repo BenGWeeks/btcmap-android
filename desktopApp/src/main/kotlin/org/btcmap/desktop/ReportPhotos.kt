@@ -3,6 +3,7 @@ package org.btcmap.desktop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.withContext
+import org.btcmap.i18n.Strings
 import org.btcmap.platform.ioDispatcher
 import java.awt.FileDialog
 import java.awt.Frame
@@ -25,15 +26,15 @@ private const val PHOTO_JPEG_QUALITY = 0.85f
  * read and encoded off it. Returns the photos that decoded as images.
  */
 internal fun reportPhotoPicker(window: Frame): suspend () -> List<ByteArray> =
-    uploadPhotoPicker(window, title = "Choose photos", multiple = true)
+    uploadPhotoPicker(window, title = Strings.current()["choose_photos"], multiple = true)
 
 /** A file picker for a single place photo to upload. */
 internal fun placePhotoPicker(window: Frame): suspend () -> List<ByteArray> =
-    uploadPhotoPicker(window, title = "Choose photo", multiple = false)
+    uploadPhotoPicker(window, title = Strings.current()["choose_photo"], multiple = false)
 
 /** A file picker for the account's profile photo. */
 internal fun avatarPhotoPicker(window: Frame): suspend () -> ByteArray? = {
-    uploadPhotoPicker(window, title = "Choose photo", multiple = false)().firstOrNull()
+    uploadPhotoPicker(window, title = Strings.current()["choose_photo"], multiple = false)().firstOrNull()
 }
 
 /**
