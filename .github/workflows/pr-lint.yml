@@ -29,25 +29,26 @@ jobs:
 
           errors = []
           prefixes = "feat|fix|perf|refactor|chore|ci|docs|deps|test|build|style"
-          if not re.fullmatch(rf"({prefixes}): \S.*", pr["title"]):
+          if not re.fullmatch(rf'(?:({prefixes})(?:\([\w./-]+\))?!?: \S.*|Revert ".+")', pr["title"]):
               errors.append("Use a title such as 'fix: prevent duplicate saves'. Allowed prefixes are " +
                             ", ".join(prefixes.split("|")) + ".")
 
           body = (pr["body"] or "").replace("\r\n", "\n")
           body = re.sub(r"<!--.*?(?:-->|\Z)", "", body, flags=re.S)
           # Permit a free-form introduction or a Summary heading.
-          summary = re.split(r"^##\s+(?:Test plan|Screenshots|Verification|Before and after)\b",
+          summary = re.split(r"^##[ \t]+(?:Test plan|Screenshots|Verification|Before and after)\b",
                              body, maxsplit=1, flags=re.I | re.M)[0]
-          if not re.search(r"^(?!#|[-*] \[).*\w", summary, re.M):
+          if not re.search(r"^(?!#{1,6}[ \t]|[-*] \[).*\w", summary, re.M):
               errors.append("Explain what changed and why above the test plan.")
 
-          plan = re.search(r"^## Test plan\b[^\n]*\n(.*?)(?=^## |\Z)", body, re.I | re.M | re.S)
+          plan = re.search(r"^##[ \t]+Test plan\b[^\n]*\n(.*?)(?=^##[ \t]+|\Z)", body, re.I | re.M | re.S)
           if not plan or not re.search(r"\w", plan[1]):
               errors.append("Include a non-empty '## Test plan for QA' section with steps or checks.")
 
           media = (
               r"!\[[^\]\n]*\]\(<?https://[^\s)>]+",
               r"""<(?:img|video)\b[^>]*\bsrc\s*=\s*['"]https://[^\s'"]+""",
+              r"https://github\.com/[\w.-]+/[\w.-]+/assets/\d+/[\w-]+",
               r"https://github\.com/user-attachments/assets/[\w-]+",
               r"""https://[^\s<>]+?\.(?:png|jpe?g|gif|webp|mp4|mov|webm)(?=[?#\s<>)'"]|$)""",
           )

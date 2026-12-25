@@ -96,7 +96,7 @@ fun AppRoot(
     labels: AppLabels,
     startRoute: AppRoute,
     onExit: () -> Unit,
-    /** A place a deep link or feed row wants the map to open. */
+    /** A place a deep link wants the map to open. */
     openPlaceId: Long? = null,
     onOpenPlaceConsumed: () -> Unit = {},
     /** An event a deep link wants the root to open. */
@@ -514,15 +514,6 @@ fun AppRoot(
                 onBack = back,
             )
 
-            is AppRoute.Feed -> FeedRoute(
-                services = services,
-                platform = platform,
-                labels = labels,
-                route = route,
-                onBack = back,
-                onOpenPlace = { placeId -> nav.push(AppRoute.Place(placeId)) },
-            )
-
             is AppRoute.Area -> AreaRoute(
                 services = services,
                 platform = platform,
@@ -578,7 +569,6 @@ fun AppRoot(
                     settings = services.settings,
                     db = services.db,
                     labels = labels.settings,
-                    includeImageStats = true,
                     api = services.api,
                     onOpenAccount = {
                         if (services.settings.authorized) {
@@ -849,8 +839,8 @@ private fun EventDetailsRoute(
 /**
  * The account route: the shared [ProfileScreen] under a bar whose title follows
  * the profile's current sub-screen (saved places, saved areas, uploaded images,
- * my events, my notes or my comments), so the back affordance returns to the
- * profile before leaving the screen.
+ * my events, my submissions, my notes or my comments), so the back affordance
+ * returns to the profile before leaving the screen.
  */
 @Composable
 private fun UserProfileRoute(
@@ -865,6 +855,7 @@ private fun UserProfileRoute(
     onOpenNoteOnMap: (MyNoteUi) -> Unit,
 ) {
     var showUploadedImages by remember { mutableStateOf(false) }
+    var showMySubmissions by remember { mutableStateOf(false) }
     var showMyNotes by remember { mutableStateOf(false) }
     var showMyComments by remember { mutableStateOf(false) }
     var showSavedPlaces by remember { mutableStateOf(false) }
@@ -876,6 +867,7 @@ private fun UserProfileRoute(
         title = when {
             showUploadedImages -> labels.uploadedImagesTitle
             showMyEvents -> labels.myEventsTitle
+            showMySubmissions -> labels.mySubmissionsTitle
             showMyNotes -> labels.myNotesTitle
             showMyComments -> labels.myCommentsTitle
             showSavedPlaces -> labels.savedPlacesTitle
@@ -886,6 +878,7 @@ private fun UserProfileRoute(
             when {
                 showUploadedImages -> showUploadedImages = false
                 showMyEvents -> onShowMyEventsChange(false)
+                showMySubmissions -> showMySubmissions = false
                 showMyNotes -> showMyNotes = false
                 showMyComments -> showMyComments = false
                 showSavedPlaces -> showSavedPlaces = false
@@ -903,7 +896,9 @@ private fun UserProfileRoute(
             formLabels = labels.profileForm,
             imagesLabels = labels.uploadedImages,
             eventsLabels = labels.myEvents,
+            submissionsLabels = labels.mySubmissions,
             notesLabels = labels.myNotes,
+            onOpenSubmissionTicket = platform::openUrl,
             commentsLabels = labels.myComments,
             savedPlacesLabels = labels.savedPlaces,
             savedAreasLabels = labels.savedAreas,
@@ -913,6 +908,8 @@ private fun UserProfileRoute(
             onShowUploadedImagesChange = { showUploadedImages = it },
             showMyEvents = showMyEvents,
             onShowMyEventsChange = onShowMyEventsChange,
+            showMySubmissions = showMySubmissions,
+            onShowMySubmissionsChange = { showMySubmissions = it },
             showMyNotes = showMyNotes,
             onShowMyNotesChange = { showMyNotes = it },
             showMyComments = showMyComments,
@@ -1057,7 +1054,7 @@ private fun UserAdminRoute(
                 services.db.area.selectAll().map {
                     GeofenceAreaUi(
                         id = it.id,
-                        name = it.getLocalizedName().ifBlank { EARTH_NAME },
+                        name = it.getLocalizedName().ifBlank { org.btcmap.i18n.Strings.current()["earth"] },
                         type = it.type,
                     )
                 }

@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import kotlin.random.Random
 import org.btcmap.api.Api
 import org.btcmap.api.userAvatarUrl
 import org.btcmap.platform.ioDispatcher
@@ -159,7 +158,6 @@ fun SettingsPage(
     settings: Settings,
     db: Database,
     labels: SettingsPageLabels,
-    includeImageStats: Boolean = true,
     api: Api? = null,
     onOpenAccount: () -> Unit,
     onOpenColors: () -> Unit,
@@ -193,9 +191,6 @@ fun SettingsPage(
     var accountSecondary by remember { mutableStateOf(labels.logIn) }
     var accountAvatarName by remember { mutableStateOf<String?>(null) }
     var accountAvatarUrl by remember { mutableStateOf<String?>(null) }
-    // A fresh nonce each time the settings screen opens avoids reusing a cached
-    // missing-avatar response from before the user uploaded a photo.
-    val avatarNonce = remember { Random.nextInt(1, Int.MAX_VALUE) }
     // The admin and moderation rows are only shown to the roles that may use
     // them, resolved from the same cached user as the account row.
     var canManageUsers by remember { mutableStateOf(false) }
@@ -225,7 +220,7 @@ fun SettingsPage(
                 userId = signedIn.id,
                 width = USER_AVATAR_IMAGE_SIZE,
                 height = USER_AVATAR_IMAGE_SIZE,
-            )?.let { "$it&v=$avatarNonce" }
+            )
         }
         canManageUsers = user?.isAdmin() == true
         canManageAreas = user?.canManageAreas() == true
@@ -284,7 +279,6 @@ fun SettingsPage(
             mapRotationEnabled = rotation,
             mapTiltEnabled = tilt,
             globeModeEnabled = globe,
-            includeImageStats = includeImageStats,
             includeManageUsers = canManageUsers,
             includeManageAreas = canManageAreas,
             includeManageComments = canManageComments,

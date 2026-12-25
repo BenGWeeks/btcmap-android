@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import org.btcmap.api.AreaActivityChange
 import org.btcmap.api.AreaActivityItem
 import org.btcmap.api.GetEventsItem
 import org.btcmap.api.PublicUser
@@ -167,6 +166,7 @@ data class AreaStrings(
     val offlineDialogTooLarge: (size: String) -> String,
     val offlineDialogEstimateNote: String,
     val formatBytes: (Long) -> String,
+    val activityText: ActivityTextLabels = defaultActivityTextLabels(),
 )
 
 /** The region and labels the offline download dialog needs. */
@@ -201,6 +201,12 @@ fun AreaScreen(
     activity: List<AreaActivityItem> = emptyList(),
     /** Opens an activity entry's OpenStreetMap page. */
     onOpenActivity: (AreaActivityItem) -> Unit = {},
+    /** Resolved public names of linked BTC Map users, keyed by user id. */
+    activityUserNames: Map<Long, String> = emptyMap(),
+    /** Avatar URL for an activity author's linked BTC Map account. */
+    userAvatarUrl: (Long) -> String? = { null },
+    /** OSM avatar URLs keyed by OSM user id, used when a BTC Map avatar is absent. */
+    activityOsmAvatarUrls: Map<Long, String> = emptyMap(),
     issues: AreaIssues?,
     offlineState: OfflineAreaState?,
     offlineStyleMatches: (styleUrl: String) -> Boolean,
@@ -300,6 +306,9 @@ fun AreaScreen(
                             onOpenWebsite = onOpenWebsite,
                             activity = activity,
                             onOpenActivity = onOpenActivity,
+                            activityUserNames = activityUserNames,
+                            userAvatarUrl = userAvatarUrl,
+                            activityOsmAvatarUrls = activityOsmAvatarUrls,
                             maintainers = maintainers,
                             maintainerAvatarUrls = maintainerAvatarUrls,
                             onClaimArea = onClaimArea,
@@ -346,6 +355,9 @@ fun AreaScreen(
                             onOpenWebsite = onOpenWebsite,
                             activity = activity,
                             onOpenActivity = onOpenActivity,
+                            activityUserNames = activityUserNames,
+                            userAvatarUrl = userAvatarUrl,
+                            activityOsmAvatarUrls = activityOsmAvatarUrls,
                             maintainers = maintainers,
                             maintainerAvatarUrls = maintainerAvatarUrls,
                             onClaimArea = onClaimArea,
@@ -385,6 +397,9 @@ fun AreaScreen(
                     onOpenWebsite = onOpenWebsite,
                     activity = activity,
                     onOpenActivity = onOpenActivity,
+                    activityUserNames = activityUserNames,
+                    userAvatarUrl = userAvatarUrl,
+                    activityOsmAvatarUrls = activityOsmAvatarUrls,
                     maintainers = maintainers,
                     maintainerAvatarUrls = maintainerAvatarUrls,
                     onClaimArea = onClaimArea,
@@ -434,6 +449,9 @@ private fun AreaOverview(
     onOpenWebsite: (() -> Unit)?,
     activity: List<AreaActivityItem>,
     onOpenActivity: (AreaActivityItem) -> Unit,
+    activityUserNames: Map<Long, String>,
+    userAvatarUrl: (Long) -> String?,
+    activityOsmAvatarUrls: Map<Long, String>,
     maintainers: List<PublicUser>?,
     maintainerAvatarUrls: Map<Long, String>,
     onClaimArea: () -> Unit,
@@ -483,6 +501,9 @@ private fun AreaOverview(
         AreaActivityCard(
             activity = activity,
             strings = strings,
+            activityUserNames = activityUserNames,
+            userAvatarUrl = userAvatarUrl,
+            activityOsmAvatarUrls = activityOsmAvatarUrls,
             onOpenActivity = onOpenActivity,
         )
     }
@@ -612,6 +633,9 @@ private fun AreaVerificationRow(
 private fun AreaActivityCard(
     activity: List<AreaActivityItem>,
     strings: AreaStrings,
+    activityUserNames: Map<Long, String>,
+    userAvatarUrl: (Long) -> String?,
+    activityOsmAvatarUrls: Map<Long, String>,
     onOpenActivity: (AreaActivityItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -635,22 +659,34 @@ private fun AreaActivityCard(
                     )
                 }
                 Row(
-                    verticalAlignment = Alignment.Top,
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onOpenActivity(item) }
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                         .testTag(AREA_ACTIVITY_ROW_TAG),
                 ) {
-                    MaterialSymbol(
-                        glyph = item.activityGlyph(),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 12.dp),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
+                    val userId = item.userId
+                    val osmUserName = item.osmUserName
+                    val osmAvatarUrl = item.osmUserId?.let { activityOsmAvatarUrls[it] }
+                    if (userId != null || !osmUserName.isNullOrBlank() || osmAvatarUrl != null) {
+                        UserAvatar(
+                            name = userId?.let { activityUserNames[it] } ?: osmUserName.orEmpty(),
+                            imageUrl = userId?.let { userAvatarUrl(it) },
+                            fallbackImageUrl = osmAvatarUrl,
+                            textStyle = MaterialTheme.typography.titleSmall,
+                            size = 40.dp,
+                        )
+                    } else {
+                        AnonymousAvatar()
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 16.dp),
+                    ) {
                         Text(
-                            text = item.summary,
+                            text = item.activityText(labels = strings.activityText),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -679,28 +715,6 @@ private fun AreaActivityCard(
             }
         }
     }
-}
-
-private val ACTIVITY_UPDATED_WORD = Regex("""\bupdated\b""", RegexOption.IGNORE_CASE)
-private val ACTIVITY_ADDED_WORD = Regex("""\badded\b""", RegexOption.IGNORE_CASE)
-
-internal fun AreaActivityItem.activityGlyph(): String = activityGlyph(summary, changes)
-
-internal fun activityGlyph(summary: String, changes: List<AreaActivityChange>): String {
-    if (changes.any { it.type == AreaActivityChange.TYPE_DELETED }) return "delete"
-    if (changes.any { it.type == AreaActivityChange.TYPE_RESTORED }) return "restore"
-    if (changes.any { it.type == AreaActivityChange.TYPE_MOVED }) return "location_on"
-    val verificationKeys = setOf("check_date", "check_date:currency:XBT")
-    val verification = changes.isNotEmpty() && changes.all { change ->
-        change.type in setOf(
-            AreaActivityChange.TYPE_TAG_ADDED,
-            AreaActivityChange.TYPE_TAG_CHANGED,
-        ) && change.key in verificationKeys
-    }
-    if (verification) return "verified"
-    if (ACTIVITY_UPDATED_WORD.containsMatchIn(summary)) return "edit"
-    if (ACTIVITY_ADDED_WORD.containsMatchIn(summary)) return "add_location"
-    return "history"
 }
 
 /** The maintenance card: verification, maintainers and the area's open issues. */

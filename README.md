@@ -23,13 +23,6 @@
 <img alt="" src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="204">
 </div>
 
-## Documentation
-
-User guides are published at [android.btcmap.org](https://android.btcmap.org/),
-starting with [Install the app](website/content/getting-started/install.md) and
-standalone pages for each feature. The sources live in the Hugo site under
-[`website/`](website/README.md).
-
 ## Contributing
 
 See the [contribution guide](CONTRIBUTING.md) for local checks and what to

@@ -22,6 +22,15 @@ data class DashboardPlaces(
     val deleted: DashboardWindow = DashboardWindow(),
 )
 
+/** Newly created event counts over the three windows plus pending approval. */
+@Serializable
+data class DashboardEvents(
+    val d1: Long = 0,
+    val d7: Long = 0,
+    val d30: Long = 0,
+    val pending: Long = 0,
+)
+
 /** Imported-place counts for one import origin. */
 @Serializable
 data class DashboardImport(
@@ -171,6 +180,7 @@ data class Dashboard(
     @SerialName("finished_at") val finishedAt: String = "",
     @SerialName("generation_time_ms") val generationTimeMs: Long = 0,
     val places: DashboardPlaces = DashboardPlaces(),
+    val events: DashboardEvents = DashboardEvents(),
     val imports: List<DashboardImport> = emptyList(),
     val logs: DashboardLogs = DashboardLogs(),
     @SerialName("unique_ips_24h") val uniqueIps24h: DashboardUniqueIps = DashboardUniqueIps(),

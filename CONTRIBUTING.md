@@ -4,13 +4,14 @@ For missing places or incorrect map data, start with the
 [mapping guide](https://btcmap.org/join-us). For app bugs and feature requests,
 check the [issue tracker](https://github.com/teambtcmap/btcmap-app/issues)
 for an existing discussion. Keep suspected vulnerabilities private and follow
-the [security policy](https://github.com/teambtcmap/btcmap-app/security/policy).
+the [private reporting guidance](https://github.com/teambtcmap/btcmap-app/security) when available.
 
 ## Make a change
 
 Branch from `master` and keep each pull request focused on one change.
 Shared Kotlin code lives in `shared/` and Compose screens in `ui/`. The
 Android, desktop and web apps live in `app/`, `desktopApp/` and `webApp/`.
+See the [iOS simulator guide](iosApp/README.md) for the SwiftUI host.
 
 Use the Gradle wrapper from the repository root. Gradle can provision the
 JDK toolchains. Android builds use SDK platform 37.2. For the web build,
@@ -33,6 +34,9 @@ Start the title with a type, a colon and a space, followed by a short
 description. For example, `fix: prevent duplicate saves` or
 `feat: filter saved places by business type`. Use one of `feat`, `fix`, `perf`,
 `refactor`, `chore`, `ci`, `docs`, `deps`, `test`, `build` or `style`.
+An optional scope and breaking change marker are allowed, as in
+`fix(map): restore zoom` or `feat!: update the API`. GitHub-generated
+`Revert "…"` titles are also accepted.
 
 Explain the problem and how the change addresses it. Link the related issue
 or discussion if one exists. If your work depends on another pull request,

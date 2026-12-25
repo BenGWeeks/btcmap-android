@@ -3,9 +3,12 @@ package org.btcmap.ui
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.coroutines.delay
 import kotlin.test.Test
@@ -116,11 +119,11 @@ class InfraDashboardScreenTest {
                 InfraDashboardScreen(load = { dashboard })
             }
 
-            onNodeWithText("Outbound liquidity").assertIsDisplayed()
-            onNodeWithText("Inbound liquidity").assertIsDisplayed()
-            onNodeWithText("Total balance").assertIsDisplayed()
-            onNodeWithText("On-chain total").performClick()
-            onNodeWithText("Confirmed").assertIsDisplayed()
+            onNodeWithText("Outbound liquidity").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Inbound liquidity").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Total balance").performScrollTo().assertIsDisplayed()
+            onNodeWithText("On-chain total").performScrollTo().performClick()
+            onNodeWithText("Confirmed").performScrollTo().assertIsDisplayed()
         }
     }
 
@@ -140,10 +143,12 @@ class InfraDashboardScreenTest {
                 InfraDashboardScreen(load = { dashboard })
             }
 
-            onNodeWithText("Spending").performScrollTo().assertIsDisplayed()
+            onNode(hasScrollAction()).performScrollToNode(hasText("Spending"))
+            onNodeWithText("Spending").assertIsDisplayed()
             onNodeWithText("Cached").assertDoesNotExist()
-            onNodeWithText("Spending").performScrollTo().performClick()
-            onNodeWithText("Cached").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Spending").performClick()
+            onNode(hasScrollAction()).performScrollToNode(hasText("Cached"))
+            onNodeWithText("Cached").assertIsDisplayed()
         }
     }
 
@@ -172,8 +177,10 @@ class InfraDashboardScreenTest {
                 InfraDashboardScreen(load = { dashboard }, onOpenUrl = { opened = it })
             }
 
-            onNodeWithText("Spending").performScrollTo().performClick()
-            onNodeWithText("abcdef012345…").performScrollTo().performClick()
+            onNode(hasScrollAction()).performScrollToNode(hasText("Spending"))
+            onNodeWithText("Spending").performClick()
+            onNode(hasScrollAction()).performScrollToNode(hasText("abcdef012345…"))
+            onNodeWithText("abcdef012345…").performClick()
         }
 
         assertEquals("https://mempool.space/tx/$txId", opened)
@@ -199,9 +206,11 @@ class InfraDashboardScreenTest {
                 InfraDashboardScreen(load = { dashboard })
             }
 
+            onNode(hasScrollAction()).performScrollToNode(hasText("Success rate"))
             onNodeWithText("1/1").assertIsDisplayed()
             onNodeWithText("10.0s · +3 ~4 -5").assertDoesNotExist()
             onNodeWithText("Success rate").performClick()
+            onNode(hasScrollAction()).performScrollToNode(hasText("10.0s · +3 ~4 -5"))
             onNodeWithText("10.0s · +3 ~4 -5").assertIsDisplayed()
         }
     }

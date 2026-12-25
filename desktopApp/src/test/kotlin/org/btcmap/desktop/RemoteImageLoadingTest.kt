@@ -14,6 +14,8 @@ import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
 import javax.imageio.ImageIO
 
 /**
@@ -102,5 +104,27 @@ class RemoteImageLoadingTest {
             "btcmap-desktop",
             serverRule.server.takeRequest().headers["User-Agent"],
         )
+    }
+
+    @Test
+    fun imageLoaderUsesTheConfiguredCacheDirectoryAndLimit() {
+        val cacheDirectory = Files.createTempDirectory("btcmap-image-cache").toFile()
+        try {
+            val loader = buildImageLoader(PlatformContext.INSTANCE, cacheDirectory)
+            val diskCache = loader.diskCache!!
+
+            assertEquals(
+                File(cacheDirectory, "coil3_disk_cache").absoluteFile,
+                File(diskCache.directory.toString()).absoluteFile,
+            )
+            // Coil computes 2% of free space; only a missing directory falls to
+            // the 10 MiB minimum, so a normal filesystem must be above it.
+            assertTrue(
+                "expected a limit above 10 MiB, got ${diskCache.maxSize}",
+                diskCache.maxSize > 10L * 1024 * 1024,
+            )
+        } finally {
+            cacheDirectory.deleteRecursively()
+        }
     }
 }
