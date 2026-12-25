@@ -27,11 +27,14 @@ abstract class ApiTestBase {
 
     protected fun url(path: String): Url = server.url(path).toString().toUrl()
 
-    protected fun api(): Api {
+    protected fun api(
+        osmApiBaseUrl: String = "https://api.openstreetmap.org",
+    ): Api {
         return Api(
             httpClient = httpClient(),
             baseUrl = { baseUrl() },
             userAgent = userAgent,
+            osmApiBaseUrl = osmApiBaseUrl,
         )
     }
 

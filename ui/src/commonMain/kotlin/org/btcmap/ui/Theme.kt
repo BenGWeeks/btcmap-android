@@ -46,7 +46,7 @@ fun AppTheme(
     content: @Composable () -> Unit,
 ) {
     val dark = darkTheme ?: appearance.isDark(isSystemInDarkTheme())
-    val scheme = if (appearance == Appearance.Bitcoin) BitcoinScheme else btcmapColorScheme(dark)
+    val scheme = if (dark && appearance == Appearance.Bitcoin) BitcoinScheme else btcmapColorScheme(dark)
 
     CompositionLocalProvider(
         LocalIconFont provides iconFont,

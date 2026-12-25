@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import kotlin.random.Random
 import org.btcmap.api.Api
 import org.btcmap.api.userAvatarUrl
 import org.btcmap.platform.ioDispatcher
@@ -86,6 +85,7 @@ data class SettingsPageLabels(
     val openProfile: String,
     val themeTitle: String,
     val themeName: (Appearance) -> String,
+    val resetMapColors: String,
     val automaticStyleDescription: String,
     val mapStyle: String,
     val mapStyleValue: (MapStyle) -> String,
@@ -114,6 +114,8 @@ data class SettingsPageLabels(
     val manageCommentsSecondary: String,
     val managePlaceImages: String,
     val managePlaceImagesSecondary: String,
+    val manageSubmissions: String,
+    val manageSubmissionsSecondary: String,
     val sectionMap: String,
     val sectionData: String,
     val sectionAdmin: String,
@@ -155,7 +157,6 @@ fun SettingsPage(
     settings: Settings,
     db: Database,
     labels: SettingsPageLabels,
-    includeImageStats: Boolean = true,
     api: Api? = null,
     onOpenAccount: () -> Unit,
     onOpenAppearance: () -> Unit,
@@ -165,6 +166,7 @@ fun SettingsPage(
     onOpenManageAreas: () -> Unit = {},
     onOpenManageComments: () -> Unit = {},
     onOpenManagePlaceImages: () -> Unit = {},
+    onOpenManageSubmissions: () -> Unit = {},
     onLanguageChanged: () -> Unit = {},
     reloadKey: Int = 0,
     versionLabel: String? = null,
@@ -188,15 +190,13 @@ fun SettingsPage(
     var accountSecondary by remember { mutableStateOf(labels.logIn) }
     var accountAvatarName by remember { mutableStateOf<String?>(null) }
     var accountAvatarUrl by remember { mutableStateOf<String?>(null) }
-    // A fresh nonce each time the settings screen opens avoids reusing a cached
-    // missing-avatar response from before the user uploaded a photo.
-    val avatarNonce = remember { Random.nextInt(1, Int.MAX_VALUE) }
     // The admin and moderation rows are only shown to the roles that may use
     // them, resolved from the same cached user as the account row.
     var canManageUsers by remember { mutableStateOf(false) }
     var canManageAreas by remember { mutableStateOf(false) }
     var canManageComments by remember { mutableStateOf(false) }
     var canManagePlaceImages by remember { mutableStateOf(false) }
+    var canManageSubmissions by remember { mutableStateOf(false) }
     LaunchedEffect(reloadKey) {
         val user = withContext(ioDispatcher) {
             if (!settings.authorized) {
@@ -220,12 +220,13 @@ fun SettingsPage(
                 userId = signedIn.id,
                 width = USER_AVATAR_IMAGE_SIZE,
                 height = USER_AVATAR_IMAGE_SIZE,
-            )?.let { "$it&v=$avatarNonce" }
+            )
         }
         canManageUsers = user?.isAdmin() == true
         canManageAreas = user?.canManageAreas() == true
         canManageComments = user?.canModerateComments() == true
         canManagePlaceImages = user?.isAdmin() == true
+        canManageSubmissions = user?.isAdmin() == true
     }
 
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
@@ -261,6 +262,8 @@ fun SettingsPage(
                 manageCommentsSecondary = labels.manageCommentsSecondary,
                 managePlaceImages = labels.managePlaceImages,
                 managePlaceImagesSecondary = labels.managePlaceImagesSecondary,
+                manageSubmissions = labels.manageSubmissions,
+                manageSubmissionsSecondary = labels.manageSubmissionsSecondary,
                 sectionMap = labels.sectionMap,
                 sectionData = labels.sectionData,
                 sectionAdmin = labels.sectionAdmin,
@@ -277,11 +280,11 @@ fun SettingsPage(
             mapRotationEnabled = rotation,
             mapTiltEnabled = tilt,
             globeModeEnabled = globe,
-            includeImageStats = includeImageStats,
             includeManageUsers = canManageUsers,
             includeManageAreas = canManageAreas,
             includeManageComments = canManageComments,
             includeManagePlaceImages = canManagePlaceImages,
+            includeManageSubmissions = canManageSubmissions,
             includeAbout = versionLabel != null,
         ),
         onItemClick = { key ->
@@ -296,6 +299,7 @@ fun SettingsPage(
                 "manageAreas" -> onOpenManageAreas()
                 "manageComments" -> onOpenManageComments()
                 "managePlaceImages" -> onOpenManagePlaceImages()
+                "manageSubmissions" -> onOpenManageSubmissions()
                 "checkForUpdates" -> {
                     updateMessage = null
                     onCheckForUpdates { message -> updateMessage = message }

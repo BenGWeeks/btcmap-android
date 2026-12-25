@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.btcmap.settings.Appearance
+import org.btcmap.settings.MapColor
+import org.btcmap.settings.setMapColor
 import org.btcmap.settings.MapStyle
 import org.btcmap.settings.Settings
 import org.btcmap.settings.appearance
@@ -45,6 +47,9 @@ fun AppearancePage(
 ) {
     var selected by remember(settings) { mutableStateOf(settings.appearance) }
     var style by remember(settings) { mutableStateOf(settings.mapStyle) }
+    var hasOverrides by remember(settings) {
+        mutableStateOf(MapColor.entries.any { settings.getIntOrNull(it.key) != null })
+    }
     var picking by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val heading = MaterialTheme.typography.titleMedium
@@ -86,6 +91,12 @@ fun AppearancePage(
                     }
                 }
             }
+        }
+        if (hasOverrides) {
+            androidx.compose.material3.TextButton(onClick = {
+                MapColor.entries.forEach { settings.setMapColor(it, null) }
+                hasOverrides = false
+            }) { Text(labels.resetMapColors) }
         }
         Surface(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             ListItem(

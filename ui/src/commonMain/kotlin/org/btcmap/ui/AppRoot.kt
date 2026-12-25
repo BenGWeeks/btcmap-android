@@ -30,6 +30,7 @@ import org.btcmap.api.editEvent
 import org.btcmap.api.getDashboard
 import org.btcmap.api.getEvent
 import org.btcmap.api.createNote
+import org.btcmap.api.getOpenPlaceSubmissions
 import org.btcmap.api.getRecentPlaceImages
 import org.btcmap.api.restoreComment
 import org.btcmap.api.searchComments
@@ -47,6 +48,7 @@ import org.btcmap.api.submitPlace
 import org.btcmap.api.toEvent
 import org.btcmap.api.verifyArea
 import org.btcmap.db.table.area.Area
+import org.btcmap.db.table.area.geoJsonGeometry
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.db.table.place.toMarker
@@ -71,6 +73,9 @@ import org.btcmap.ui.map.CommentMapPoint
 import org.btcmap.ui.map.CommentsMap
 import org.btcmap.ui.map.EventMiniMap
 import org.btcmap.ui.map.MarkerKind
+import org.btcmap.ui.map.SubmissionMapPoint
+import org.btcmap.ui.map.SubmissionMiniMap
+import org.btcmap.ui.map.SubmissionsMap
 import org.btcmap.ui.map.VISIBLE_MARKER_KINDS_SAVER
 import org.btcmap.ui.map.visibleMarkerKinds
 import org.maplibre.compose.camera.CameraPosition
@@ -96,7 +101,7 @@ fun AppRoot(
     labels: AppLabels,
     startRoute: AppRoute,
     onExit: () -> Unit,
-    /** A place a deep link or feed row wants the map to open. */
+    /** A place a deep link wants the map to open. */
     openPlaceId: Long? = null,
     onOpenPlaceConsumed: () -> Unit = {},
     /** An event a deep link wants the root to open. */
@@ -515,15 +520,6 @@ fun AppRoot(
                 onBack = back,
             )
 
-            is AppRoute.Feed -> FeedRoute(
-                services = services,
-                platform = platform,
-                labels = labels,
-                route = route,
-                onBack = back,
-                onOpenPlace = { placeId -> nav.push(AppRoute.Place(placeId)) },
-            )
-
             is AppRoute.Area -> AreaRoute(
                 services = services,
                 platform = platform,
@@ -579,7 +575,6 @@ fun AppRoot(
                     settings = services.settings,
                     db = services.db,
                     labels = labels.settings,
-                    includeImageStats = true,
                     api = services.api,
                     onOpenAccount = {
                         if (services.settings.authorized) {
@@ -596,6 +591,7 @@ fun AppRoot(
                     onOpenManageAreas = { nav.push(AppRoute.ManageAreas) },
                     onOpenManageComments = { nav.push(AppRoute.ManageComments) },
                     onOpenManagePlaceImages = { nav.push(AppRoute.ManagePlaceImages) },
+                    onOpenManageSubmissions = { nav.push(AppRoute.ManageSubmissions) },
                     onLanguageChanged = onLanguageChanged,
                     reloadKey = authReload,
                     versionLabel = platform.updateVersionLabel,
@@ -632,6 +628,13 @@ fun AppRoot(
 
             AppRoute.ManagePlaceImages -> ManagePlaceImagesRoute(
                 services = services,
+                labels = labels,
+                onBack = back,
+            )
+
+            AppRoute.ManageSubmissions -> ManageSubmissionsRoute(
+                services = services,
+                platform = platform,
                 labels = labels,
                 onBack = back,
             )
@@ -850,8 +853,8 @@ private fun EventDetailsRoute(
 /**
  * The account route: the shared [ProfileScreen] under a bar whose title follows
  * the profile's current sub-screen (saved places, saved areas, uploaded images,
- * my events, my notes or my comments), so the back affordance returns to the
- * profile before leaving the screen.
+ * my events, my submissions, my notes or my comments), so the back affordance
+ * returns to the profile before leaving the screen.
  */
 @Composable
 private fun UserProfileRoute(
@@ -866,6 +869,7 @@ private fun UserProfileRoute(
     onOpenNoteOnMap: (MyNoteUi) -> Unit,
 ) {
     var showUploadedImages by remember { mutableStateOf(false) }
+    var showMySubmissions by remember { mutableStateOf(false) }
     var showMyNotes by remember { mutableStateOf(false) }
     var showMyComments by remember { mutableStateOf(false) }
     var showSavedPlaces by remember { mutableStateOf(false) }
@@ -877,6 +881,7 @@ private fun UserProfileRoute(
         title = when {
             showUploadedImages -> labels.uploadedImagesTitle
             showMyEvents -> labels.myEventsTitle
+            showMySubmissions -> labels.mySubmissionsTitle
             showMyNotes -> labels.myNotesTitle
             showMyComments -> labels.myCommentsTitle
             showSavedPlaces -> labels.savedPlacesTitle
@@ -887,6 +892,7 @@ private fun UserProfileRoute(
             when {
                 showUploadedImages -> showUploadedImages = false
                 showMyEvents -> onShowMyEventsChange(false)
+                showMySubmissions -> showMySubmissions = false
                 showMyNotes -> showMyNotes = false
                 showMyComments -> showMyComments = false
                 showSavedPlaces -> showSavedPlaces = false
@@ -904,7 +910,9 @@ private fun UserProfileRoute(
             formLabels = labels.profileForm,
             imagesLabels = labels.uploadedImages,
             eventsLabels = labels.myEvents,
+            submissionsLabels = labels.mySubmissions,
             notesLabels = labels.myNotes,
+            onOpenSubmissionTicket = platform::openUrl,
             commentsLabels = labels.myComments,
             savedPlacesLabels = labels.savedPlaces,
             savedAreasLabels = labels.savedAreas,
@@ -914,6 +922,8 @@ private fun UserProfileRoute(
             onShowUploadedImagesChange = { showUploadedImages = it },
             showMyEvents = showMyEvents,
             onShowMyEventsChange = onShowMyEventsChange,
+            showMySubmissions = showMySubmissions,
+            onShowMySubmissionsChange = { showMySubmissions = it },
             showMyNotes = showMyNotes,
             onShowMyNotesChange = { showMyNotes = it },
             showMyComments = showMyComments,
@@ -1058,7 +1068,7 @@ private fun UserAdminRoute(
                 services.db.area.selectAll().map {
                     GeofenceAreaUi(
                         id = it.id,
-                        name = it.getLocalizedName().ifBlank { EARTH_NAME },
+                        name = it.getLocalizedName().ifBlank { org.btcmap.i18n.Strings.current()["earth"] },
                         type = it.type,
                     )
                 }
@@ -1239,6 +1249,103 @@ private fun ManagePlaceImagesRoute(
             delete = { image ->
                 services.api.deletePlaceImage(image.placeId, image.imageId)
             },
+        )
+    }
+}
+
+/**
+ * The manage-submissions route: the shared [ManageSubmissionsScreen] under the
+ * standard top bar, listing every open place submission across origins for
+ * moderation. Only the settings row (itself hidden from non-admins) opens it.
+ */
+@Composable
+private fun ManageSubmissionsRoute(
+    services: AppServices,
+    platform: AppPlatform,
+    labels: AppLabels,
+    onBack: () -> Unit,
+) {
+    val mapStyle = services.rememberMapStyle()
+    val filterState = rememberManageSubmissionsFilterState(
+        loadAreas = {
+            withContext(ioDispatcher) {
+                services.db.area.selectAll().map { area ->
+                    ManageSubmissionAreaUi(
+                        id = area.id,
+                        name = area.getLocalizedName().ifBlank {
+                            labels.manageSubmissions.earth
+                        },
+                        geometry = area.geoJsonGeometry(),
+                    )
+                }
+            }
+        },
+    )
+
+    ScreenPage(
+        title = manageSubmissionsActionBarTitle(
+            title = labels.manageSubmissionsTitle,
+            labels = labels.manageSubmissions,
+            state = filterState,
+        ),
+        onBack = onBack,
+        backContentDescription = labels.back,
+        actions = {
+            ManageSubmissionsFilterActions(
+                state = filterState,
+                labels = labels.manageSubmissions,
+            )
+        },
+    ) {
+        ManageSubmissionsScreen(
+            labels = labels.manageSubmissions,
+            load = {
+                withContext(ioDispatcher) {
+                    services.api.getOpenPlaceSubmissions().map { submission ->
+                        ManageSubmissionUi(
+                            id = submission.id,
+                            origin = submission.origin,
+                            name = submission.name,
+                            category = submission.category,
+                            lat = submission.lat,
+                            lon = submission.lon,
+                            createdAt = submission.createdAt,
+                            ticketUrl = submission.ticketUrl,
+                        )
+                    }
+                }
+            },
+            filterState = filterState,
+            map = { submission, mapModifier ->
+                SubmissionMiniMap(
+                    lat = submission.lat,
+                    lon = submission.lon,
+                    styleUrl = mapStyle.url,
+                    styleJson = mapStyle.json,
+                    palette = markerPalette(services.settings),
+                    modifier = mapModifier,
+                )
+            },
+            overviewMap = { submissions, fitSubmissions, selectedId, onSelect, onDeselect, mapModifier ->
+                SubmissionsMap(
+                    points = submissions.map { SubmissionMapPoint(it.id, it.lat, it.lon) },
+                    fitPoints = fitSubmissions.map { SubmissionMapPoint(it.id, it.lat, it.lon) },
+                    selectedId = selectedId,
+                    styleUrl = mapStyle.url,
+                    styleJson = mapStyle.json,
+                    palette = markerPalette(services.settings),
+                    fallbackCamera = CameraPosition(
+                        center = Position(services.settings.mapCenterLon, services.settings.mapCenterLat),
+                        zoom = services.settings.mapZoom,
+                        bearing = services.settings.mapBearing,
+                        pitch = services.settings.mapTilt,
+                    ),
+                    onSelect = onSelect,
+                    onDeselect = onDeselect,
+                    modifier = mapModifier,
+                )
+            },
+            onOpenTicket = platform::openUrl,
         )
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.pow
+import org.btcmap.map.normalizeLongitude
 import org.maplibre.compose.camera.VisibleBounds
 import org.maplibre.compose.camera.Viewport
 import org.maplibre.spatialk.geojson.Position
@@ -104,13 +105,6 @@ data class ViewportBounds(
             listOf(-180.0 to east, west to 180.0)
         }
     }
-}
-
-private fun normalizeLongitude(longitude: Double): Double {
-    var normalized = longitude
-    while (normalized > 180.0) normalized -= 360.0
-    while (normalized < -180.0) normalized += 360.0
-    return normalized
 }
 
 /**

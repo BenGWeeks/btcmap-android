@@ -40,6 +40,10 @@ class AppearanceTest {
                     assertEquals(BitcoinScheme.primary, MaterialTheme.colorScheme.primary)
                     assertTrue(LocalAppDark.current)
                 }
+                AppTheme(darkTheme = false) {
+                    assertFalse(LocalAppDark.current)
+                    assertEquals(btcmapColorScheme(false).primary, MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }

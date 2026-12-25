@@ -2,6 +2,7 @@ package org.btcmap.desktop
 
 import org.btcmap.settings.appearance
 import org.btcmap.ui.LocalAppDark
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -16,10 +17,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.ui.window.application
 import kotlinx.io.files.Path
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -32,6 +32,10 @@ import org.maplibre.compose.map.rememberDesktopAwtMapPresentationHost
 import org.maplibre.compose.map.DefaultMapRuntime
 import org.maplibre.compose.ExperimentalMaplibreComposeApi
 import java.awt.Color as AwtColor
+import java.awt.GraphicsEnvironment
+import java.awt.Image as AwtImage
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 import androidx.compose.ui.graphics.Color
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.compose.foundation.Image
@@ -61,7 +65,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,10 +74,9 @@ import org.btcmap.account.canManageArea
 import org.btcmap.account.canManageEvents
 import org.btcmap.account.isAdmin
 import org.btcmap.account.isRoot
-import org.btcmap.api.ActivityFeedItem
 import org.btcmap.api.AreaActivityItem
 import org.btcmap.api.PlaceHistoryItem
-import org.btcmap.api.getActivity
+import org.btcmap.api.getOsmUserAvatarUrl
 import org.btcmap.api.getPlaceHistory
 import org.btcmap.api.getDashboard
 import org.btcmap.api.getPendingEvents
@@ -91,15 +93,13 @@ import org.btcmap.api.PublicUser
 import org.btcmap.api.getPublicUser
 import org.btcmap.api.preferredName
 import org.btcmap.api.preferredPublicUserName
+import org.btcmap.api.getOpenPlaceSubmissions
 import org.btcmap.api.getRecentPlaceImages
 import org.btcmap.api.restoreComment
 import org.btcmap.api.searchComments
 import org.btcmap.api.placeImageUrl
 import org.btcmap.api.searchUsers
 import org.btcmap.api.updateUser
-import org.btcmap.feed.feedKey
-import org.btcmap.feed.iconGlyph
-import org.btcmap.map.MapAreasController
 import org.btcmap.comment.commentDateFormatter
 import org.btcmap.comment.resolveAuthorNames
 import org.btcmap.comment.toAdapterItems
@@ -110,19 +110,17 @@ import org.btcmap.place.osmEditUrl as placeOsmEditUrl
 import org.btcmap.place.osmUrl as placeOsmUrl
 import org.btcmap.i18n.Strings
 import org.btcmap.platform.currentLocale
-import org.btcmap.ui.ActivityFeedRow
 import org.btcmap.ui.AppLabels
-import org.btcmap.ui.activityFeedRow
 import org.btcmap.ui.appLabels
-import org.btcmap.ui.ActivityFeedScreen
-import org.btcmap.ui.ActivityFeedState
 import org.btcmap.ui.MaterialSymbol
 import org.btcmap.ui.map.AddLocationLabels
 import org.btcmap.ui.map.AreaPreviewMap
 import org.btcmap.ui.map.CommentMapPoint
 import org.btcmap.ui.map.CommentsMap
 import org.btcmap.ui.map.EventMiniMap
-import org.btcmap.ui.map.MapContextMenuLabels
+import org.btcmap.ui.map.SubmissionMapPoint
+import org.btcmap.ui.map.SubmissionMiniMap
+import org.btcmap.ui.map.SubmissionsMap
 import org.btcmap.ui.map.PlacePreviewMap
 import org.btcmap.ui.map.MarkerKind
 import org.btcmap.ui.map.MapLibreOfflinePacks
@@ -130,8 +128,6 @@ import org.btcmap.ui.map.OfflinePacks
 import org.btcmap.ui.map.SearchActions
 import org.btcmap.ui.map.categoryToken
 import org.btcmap.ui.map.visibleMarkerKinds
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -233,6 +229,8 @@ import org.btcmap.ui.EventReviewScreen
 import org.btcmap.ui.InfraDashboardActionState
 import org.btcmap.ui.InfraDashboardActions
 import org.btcmap.ui.InfraDashboardScreen
+import org.btcmap.ui.ImageStatsEventListener
+import org.btcmap.ui.ImageStatsPage
 import org.btcmap.ui.InfraRefreshInterval
 import org.btcmap.ui.InvoicePaymentLabels
 import org.btcmap.ui.InvoicePaymentSection
@@ -243,13 +241,22 @@ import org.btcmap.ui.ManageCommentUi
 import org.btcmap.ui.ManageCommentsScreen
 import org.btcmap.ui.ManagePlaceImageUi
 import org.btcmap.ui.ManagePlaceImagesScreen
+import org.btcmap.ui.ManageSubmissionAreaUi
+import org.btcmap.ui.ManageSubmissionUi
+import org.btcmap.ui.ManageSubmissionsFilterActions
+import org.btcmap.ui.ManageSubmissionsScreen
+import org.btcmap.ui.manageSubmissionsActionBarTitle
+import org.btcmap.ui.rememberManageSubmissionsFilterState
 import org.btcmap.ui.CallerRoles
-import org.btcmap.ui.EARTH_NAME
 import org.btcmap.ui.GeofenceAreaUi
 import org.btcmap.ui.ManageUserUi
 import org.btcmap.ui.ManageUsersScreen
 import org.btcmap.ui.UserAdminPage
+import org.btcmap.ui.rememberPlaceHistory
+import org.btcmap.ui.resolveActivityParticipants
 import org.btcmap.ui.toManageUserUi
+import org.btcmap.ui.withImageDiskCacheLimit
+import okio.Path.Companion.toPath
 import org.btcmap.ui.ProfileFormLabels
 import org.btcmap.ui.MyEventsLabels
 import org.btcmap.ui.ProfileScreen
@@ -262,7 +269,6 @@ import org.btcmap.ui.ReportPlaceScreen
 import org.btcmap.ui.ScreenPage
 import org.btcmap.ui.SettingsPage
 import org.btcmap.ui.SettingsPageLabels
-import org.btcmap.ui.StatsScreen
 import org.btcmap.ui.UserProfileLabels
 import org.btcmap.ui.AreaAdminPage
 import org.btcmap.ui.AreaClaimScreen
@@ -305,6 +311,7 @@ import org.btcmap.area.osmEditUrl
 import org.btcmap.area.shouldShowWebsite
 import org.btcmap.area.websiteDisplayText
 import org.btcmap.db.table.area.Area
+import org.btcmap.db.table.area.geoJsonGeometry
 import org.btcmap.db.table.event.Event
 import org.btcmap.db.table.event.EventAuthor
 import org.btcmap.db.table.user.preferredName
@@ -329,7 +336,8 @@ import okio.source
  * follow.
  */
 fun main(args: Array<String>) {
-    configureImageLoader()
+    val home = DesktopHome()
+    configureImageLoader(home.cacheDirectory)
     val screenshot = args.firstOrNull { it.startsWith(SCREENSHOT_ARG) }
     if (screenshot != null) {
         renderScreen(screenshot.removePrefix(SCREENSHOT_ARG))
@@ -345,10 +353,29 @@ fun main(args: Array<String>) {
     // starting up. The window is not created until this has finished (see
     // [runApp]), so it appears with content it can draw right away instead of
     // showing an empty window whose GL surface has not painted yet.
-    val home = DesktopHome()
     val services = CompletableFuture.supplyAsync { createAppServices(home) }
     runApp(home, services)
 }
+
+/** The insets AWT reports for a default decorated frame, e.g. 5/5 by 25/5. */
+private fun awtFrameInsets(): java.awt.Insets = runCatching {
+    var result: java.awt.Insets? = null
+    val read = {
+        val frame = javax.swing.JFrame()
+        frame.addNotify()
+        try {
+            result = frame.insets
+        } finally {
+            frame.dispose()
+        }
+    }
+    if (java.awt.EventQueue.isDispatchThread()) {
+        read()
+    } else {
+        java.awt.EventQueue.invokeAndWait { read() }
+    }
+    result ?: java.awt.Insets(0, 0, 0, 0)
+}.getOrDefault(java.awt.Insets(0, 0, 0, 0))
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaplibreComposeApi::class)
 private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServices>) = application {
@@ -368,6 +395,27 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         plugins = listOf(LocationPuckPlugin)
     }
 
+    // WindowState sizes are multiplied by AWT's density, which on Linux is 1
+    // even on a fractional-scaled Wayland session (see waylandUiScale). KWin
+    // still interprets the resulting XWayland pixels in compositor units, so
+    // scale the requested default by the ratio to get 800x600 logical pixels.
+    val toolkitScale = GraphicsEnvironment.getLocalGraphicsEnvironment()
+        .defaultScreenDevice
+        .defaultConfiguration
+        .defaultTransform
+        .scaleX
+        .toFloat()
+    val unitScale = toolkitScale.takeIf { it > 0f } ?: 1f
+    val displayScale = remember(unitScale) { waylandUiScale(unitScale) }
+    val windowScale = displayScale / unitScale
+    // ComposeWindow subtracts its AWT frame insets from the requested size;
+    // account for them so 800x600 is the visible client area, as in Ghostty.
+    val frameInsets = remember { awtFrameInsets() }
+    val initialWindowSize = DpSize(
+        (800f * windowScale + (frameInsets.left + frameInsets.right) / unitScale).dp,
+        (600f * windowScale + (frameInsets.top + frameInsets.bottom) / unitScale).dp,
+    )
+
     Window(
         // Halting rather than exiting: AWT tears the window down from a shutdown
         // hook, which un-maximizes it for a frame (the resize flash on quit) and
@@ -378,40 +426,32 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         title = "BTC Map",
         // Without this the frame falls back to AWT's Java mascot on Linux.
         icon = painterResource("btc-map.png"),
-        state = rememberWindowState(placement = WindowPlacement.Maximized),
+        // The window manager stays free to remember and restore whatever size
+        // the user last chose. The initial default matches Ghostty's 800x600
+        // logical pixels and starts centered on the screen.
+        state = rememberWindowState(
+            size = initialWindowSize,
+            position = WindowPosition(Alignment.Center),
+        ),
     ) {
-        // Compose composes its first frame at the window's pre-maximize size, so
-        // anything drawn before the window manager has maximized it lands in the
-        // corner of the screen. Hold the content back until the window reports
-        // the maximized state, painting only the window background meanwhile.
-        var windowMaximized by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            val deadline = System.nanoTime() + 800_000_000L
-            while (
-                System.nanoTime() < deadline &&
-                window.extendedState and java.awt.Frame.MAXIMIZED_BOTH != java.awt.Frame.MAXIMIZED_BOTH
-            ) {
-                delay(10)
-            }
-            // One frame for the resize to reach the composition.
-            withFrameNanos { }
-            windowMaximized = true
-        }
-        if (!windowMaximized) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF1B1B1F)))
-            return@Window
-        }
-
         // Skiko's surface stays black until it presents its first frame, and AWT
         // paints the window itself before that. The window is painted in the app
         // background, not the toolkit's default light colour, so the moment
         // before the surface is up looks like the app rather than a glitch.
         val windowBackground = Color(0xFF1B1B1F)
+        val windowIcons = remember { windowIconImages() }
         androidx.compose.runtime.SideEffect {
             val awtBackground = java.awt.Color(windowBackground.red, windowBackground.green, windowBackground.blue)
             window.background = awtBackground
             window.contentPane.background = awtBackground
             window.contentPane.components.forEach { it.background = awtBackground }
+        }
+        // AWT's default single 192 px icon is scaled poorly by some window
+        // managers; hand it pre-filtered images for the common titlebar sizes
+        // after Compose's own icon update has run.
+        LaunchedEffect(window, windowIcons) {
+            withFrameNanos { }
+            window.setIconImages(windowIcons)
         }
 
         // The load is already running (see [main]); this only picks up its
@@ -427,10 +467,12 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                 startupError = t.message ?: t.toString()
                 null
             }
-            // Give the splash frame time to reach the surface before switching to
-            // the full UI: the composition of that UI takes close to a second, so
-            // without this the splash would never be the window's first frame.
-            delay(100)
+            loaded?.let { refreshDesktopLabels(it.settings) }
+            // Keep the splash on screen long enough for the window to map and
+            // its first frame to reach the surface before composing the full
+            // UI, which takes close to a second and blocks the frame dispatcher.
+            while (!window.isShowing) withFrameNanos { }
+            delay(800)
             value = loaded
         }
         val app = services
@@ -445,6 +487,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         val nominatimSearch = app.nominatimSearch
         val syncManager = app.syncManager
         val iconFont = app.iconFont
+        val imageLoader = app.imageLoader
+        val imageHomeDirectory = app.imageHomeDirectory
 
         // Runs once the first composition has been applied — the closest thing
         // to "a window is on screen" this side of the surface can see. It is
@@ -459,16 +503,13 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
         // Outside a Wayland session, and on the other platforms, the helper
         // returns the toolkit's value unchanged.
         val toolkitDensity = LocalDensity.current
-        val uiScale = remember(toolkitDensity.density) {
-            waylandUiScale(toolkitDensity.density)
-        }
-        val uiDensity = remember(uiScale, toolkitDensity.fontScale) {
-            Density(uiScale, toolkitDensity.fontScale)
+        val uiDensity = remember(displayScale, toolkitDensity.fontScale) {
+            Density(displayScale, toolkitDensity.fontScale)
         }
 
         // One offline manager per window, mirroring Android's app-scoped one: a
         // download continues across screens and is torn down with the window.
-        val pixelRatio = uiScale
+        val pixelRatio = displayScale
         val offlinePacks = remember { MapLibreOfflinePacks(pixelRatio) }
         DisposableEffect(offlinePacks) { onDispose { offlinePacks.dispose() } }
         val mapHost = rememberDesktopAwtMapPresentationHost(window)
@@ -556,10 +597,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             }
                         } ?: emptyList()
                     }
-                    // The place a feed row asked the map to show. Leaving the
-                    // map disposes it and coming back rebuilds it, so opening a
-                    // row always lands on the map with that place selected.
-                    var feedPlaceId by remember { mutableStateOf<Long?>(null) }
+                    // The place an area screen asked the map to show. Leaving
+                    // the map disposes it and coming back rebuilds it, so
+                    // opening a place always lands on the map with it selected.
+                    var openPlaceId by remember { mutableStateOf<Long?>(null) }
                     // A coordinate a screen asked the map to centre on (a note's
                     // banner), cleared once the map has moved there.
                     var mapFocus by remember { mutableStateOf<Pair<Double, Double>?>(null) }
@@ -574,11 +615,6 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                         visibleMarkerKinds = kinds
                         settings.visibleMarkerKinds = kinds
                     }
-                    // Where the map is looking, tracked so the feed lists the
-                    // areas the user is actually around rather than a fixed
-                    // point. Starts where the map was last left.
-                    var mapCenterLat by remember { mutableStateOf(settings.mapCenterLat) }
-                    var mapCenterLon by remember { mutableStateOf(settings.mapCenterLon) }
                     // Where the add-place screen was opened from, and what it is
                     // pre-filled with: blank from the map, a basemap POI's name
                     // and category when added as a merchant.
@@ -721,7 +757,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                     if (route == Route.Map || mapShown) {
                         MapScreen(
                             db = db,
-                            openPlaceId = feedPlaceId,
+                            openPlaceId = openPlaceId,
                             // Reopen the place that was selected before leaving
                             // the map, so returning from the report form keeps it.
                             initialPlaceId = selectedPlaceId,
@@ -758,12 +794,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             reloadKey = reloadKey,
                             iconFont = iconFont,
                             placeSheetStrings = PLACE_SHEET_STRINGS,
-                            // The sheet is a dialog on the desktop: its overflow
-                            // is laid out inline rather than as a mispositioned
-                            // dropdown, and the share action confirms the copy
-                            // under the header (a snackbar would sit behind it).
+                            // The sheet is a dialog on the desktop, so the share
+                            // action confirms the copy under the header (a
+                            // snackbar would sit behind it).
                             placeShareConfirmation = STRINGS["place_link_copied"],
-                            placeOverflowInline = true,
                             placeSheetActive = route == Route.Map,
                             noteSheetLabels = LABELS.noteSheet,
                             poiSheetLabels = LABELS.poiSheet,
@@ -778,7 +812,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 Notes.delete(api, db, id)
                                 reloadKey++
                             },
-                            attributionText = "© OpenStreetMap contributors",
+                            attributionText = LABELS.osmAttribution,
                             attributionTextColor = attributionColor,
                             searchActions = SearchActions(onSettings = { nav.push(Route.Settings) }),
                             onAddPlace = { lat, lon ->
@@ -834,13 +868,12 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             onOpenUrl = { openUrl(it) },
                             addLocationLabels = ADD_LOCATION_LABELS,
                             locationErrorLabels = LABELS.mapLocationError,
-                            mapContextMenuLabels = MAP_CONTEXT_MENU_LABELS,
+                            mapContextMenuLabels = LABELS.mapContextMenu,
                             onCopyCoordinates = { copyToClipboard(it) },
                             // A right-click offers the same add-location choices
                             // as the search field's action, plus copying the
                             // point's coordinates, at the clicked point.
                             contextMenuOnSecondaryClick = true,
-                            onOpenFeed = { nav.push(Route.Feed) },
                             onOpenInfra = if (isAdmin) {
                                 { nav.push(Route.Infra) }
                             } else {
@@ -851,6 +884,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             } else {
                                 null
                             },
+                            infraContentDescription = LABELS.infraTitle,
+                            eventReviewContentDescription = LABELS.eventReviewTitle,
                             pendingEventCount = pendingEventCount,
                             bookmarked = bookmarked,
                             photos = selectedPhotos,
@@ -868,9 +903,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             onPlaceSelected = { selectedPlaceId = it.id },
                             onPlaceDismissed = {
                                 selectedPlaceId = null
-                                // The feed row that opened this place has been
-                                // seen; do not reopen it when the map returns.
-                                feedPlaceId = null
+                                openPlaceId = null
                             },
                             onOpenPlaceFullScreen = { place ->
                                 selectedPlaceId = null
@@ -879,6 +912,14 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             },
                             loadCommentAuthor = { id -> api.getPublicUser(id).preferredName },
                             loadCommentAvatarUrl = { id -> api.commentAuthorAvatarUrl(id) },
+                            loadPlaceHistory = { id ->
+                                api.getPlaceHistory(
+                                    placeId = id.toString(),
+                                    days = 3650,
+                                    limit = 1000,
+                                )
+                            },
+                            loadOsmUserAvatar = { id -> api.getOsmUserAvatarUrl(id) },
                             onPlaceAction = { place, action ->
                                 when (action) {
                                     // Verify and Report are the same form, one
@@ -975,8 +1016,8 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 nav.push(Route.Area)
                             },
                             onCameraIdle = { camera ->
-                                // Remember the camera for the feed and for the
-                                // next launch, as Android's map route does.
+                                // Remember the camera for the next launch, as
+                                // Android's map route does.
                                 settings.saveMapCamera(
                                     lat = camera.lat,
                                     lon = camera.lon,
@@ -984,12 +1025,11 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     bearing = camera.bearing,
                                     tilt = camera.tilt,
                                 )
-                                mapCenterLat = camera.lat
-                                mapCenterLon = camera.lon
                             },
                             formatDistance = LABELS.formatDistance,
                             nominatimSearch = nominatimSearch,
                             searchPlaceholder = LABELS.searchHint,
+                            searchEmptyMessage = LABELS.searchNoResults,
                             nominatimHeader = STRINGS["search_openstreetmap"],
                         )
                     }
@@ -1379,7 +1419,6 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 settings = settings,
                                 db = db,
                                 labels = SETTINGS_PAGE_LABELS,
-                                includeImageStats = false,
                                 api = api,
                                 versionLabel = updater?.versionLabel,
                                 onCheckForUpdates = { onResult ->
@@ -1406,10 +1445,13 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 },
                                 onOpenAppearance = { nav.push(Route.Colors) },
                                 onOpenDbStats = { nav.push(Route.DbStats) },
+                                onOpenImageStats = { nav.push(Route.ImageStats) },
                                 onOpenManageUsers = { nav.push(Route.ManageUsers) },
                                 onOpenManageAreas = { nav.push(Route.ManageAreas) },
                                 onOpenManageComments = { nav.push(Route.ManageComments) },
                                 onOpenManagePlaceImages = { nav.push(Route.ManagePlaceImages) },
+                                onOpenManageSubmissions = { nav.push(Route.ManageSubmissions) },
+                                onLanguageChanged = { refreshDesktopLabels(settings) },
                             )
                         }
 
@@ -1457,7 +1499,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             db.area.selectAll().map {
                                                 GeofenceAreaUi(
                                                     id = it.id,
-                                                    name = it.getLocalizedName().ifBlank { EARTH_NAME },
+                                                    name = it.getLocalizedName().ifBlank { STRINGS["earth"] },
                                                     type = it.type,
                                                 )
                                             }
@@ -1602,6 +1644,96 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             )
                         }
 
+                        Route.ManageSubmissions -> {
+                            val filterState = rememberManageSubmissionsFilterState(
+                                loadAreas = {
+                                    withContext(ioDispatcher) {
+                                        db.area.selectAll().map { area ->
+                                            ManageSubmissionAreaUi(
+                                                id = area.id,
+                                                name = area.getLocalizedName().ifBlank {
+                                                    LABELS.manageSubmissions.earth
+                                                },
+                                                geometry = area.geoJsonGeometry(),
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                            ScreenPage(
+                                title = manageSubmissionsActionBarTitle(
+                                    title = LABELS.manageSubmissionsTitle,
+                                    labels = LABELS.manageSubmissions,
+                                    state = filterState,
+                                ),
+                                onBack = { nav.pop() },
+                                actions = {
+                                    ManageSubmissionsFilterActions(
+                                        state = filterState,
+                                        labels = LABELS.manageSubmissions,
+                                    )
+                                },
+                            ) {
+                                ManageSubmissionsScreen(
+                                    labels = LABELS.manageSubmissions,
+                                    load = {
+                                        withContext(ioDispatcher) {
+                                            api.getOpenPlaceSubmissions().map { submission ->
+                                                ManageSubmissionUi(
+                                                    id = submission.id,
+                                                    origin = submission.origin,
+                                                    name = submission.name,
+                                                    category = submission.category,
+                                                    lat = submission.lat,
+                                                    lon = submission.lon,
+                                                    createdAt = submission.createdAt,
+                                                    ticketUrl = submission.ticketUrl,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    filterState = filterState,
+                                    map = { submission, mapModifier ->
+                                        SubmissionMiniMap(
+                                            lat = submission.lat,
+                                            lon = submission.lon,
+                                            styleUrl = HOSTED_STYLE_URL,
+                                            styleJson = styleJson,
+                                            palette = markerPalette(settings),
+                                            modifier = mapModifier,
+                                        )
+                                    },
+                                    overviewMap = { submissions, fitSubmissions, selectedId, onSelect, onDeselect, mapModifier ->
+                                        SubmissionsMap(
+                                            points = submissions.map {
+                                                SubmissionMapPoint(it.id, it.lat, it.lon)
+                                            },
+                                            fitPoints = fitSubmissions.map {
+                                                SubmissionMapPoint(it.id, it.lat, it.lon)
+                                            },
+                                            selectedId = selectedId,
+                                            styleUrl = HOSTED_STYLE_URL,
+                                            styleJson = styleJson,
+                                            palette = markerPalette(settings),
+                                            fallbackCamera = CameraPosition(
+                                                center = Position(
+                                                    settings.mapCenterLon,
+                                                    settings.mapCenterLat,
+                                                ),
+                                                zoom = settings.mapZoom,
+                                                bearing = settings.mapBearing,
+                                                pitch = settings.mapTilt,
+                                            ),
+                                            onSelect = onSelect,
+                                            onDeselect = onDeselect,
+                                            modifier = mapModifier,
+                                        )
+                                    },
+                                    onOpenTicket = { openUrl(it) },
+                                )
+                            }
+                        }
+
                         Route.AreaAdmin -> {
                             val areaId = selectedAreaId
                             if (areaId == null) {
@@ -1661,6 +1793,45 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                             AppearancePage(settings, SETTINGS_PAGE_LABELS) { appearance = it }
                         }
 
+                        Route.ImageStats -> {
+                            var refreshKey by remember { mutableStateOf(0) }
+                            var errorMessage by remember { mutableStateOf<String?>(null) }
+                            ScreenPage(
+                                title = LABELS.imageStatsTitle,
+                                onBack = { nav.pop() },
+                                actions = {
+                                    IconButton(onClick = { refreshKey++ }) {
+                                        MaterialSymbol(
+                                            glyph = "refresh",
+                                            contentDescription = LABELS.refresh,
+                                        )
+                                    }
+                                },
+                            ) {
+                                ImageStatsPage(
+                                    imageLoader = imageLoader,
+                                    homeDirectory = imageHomeDirectory,
+                                    labels = LABELS.imageStats,
+                                    refreshKey = refreshKey,
+                                    onError = { error ->
+                                        errorMessage = error.message ?: error.toString()
+                                    },
+                                )
+                            }
+                            errorMessage?.let { message ->
+                                AlertDialog(
+                                    onDismissRequest = { errorMessage = null },
+                                    confirmButton = {
+                                        TextButton(onClick = { errorMessage = null }) {
+                                            Text(LABELS.ok)
+                                        }
+                                    },
+                                    title = { Text(LABELS.errorTitle) },
+                                    text = { Text(message) },
+                                )
+                            }
+                        }
+
                         Route.DbStats -> {
                             val lastSyncStats by syncManager.lastSyncStats.collectAsState()
                             ScreenPage(
@@ -1706,11 +1877,13 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
 
                         Route.Account -> {
                             // Saved places, saved areas, uploaded images, my
-                            // events, my notes and my comments are inside the
-                            // profile, so the screen's back arrow returns to the
-                            // profile page before leaving the account screen.
+                            // events, my submissions, my notes and my comments
+                            // are inside the profile, so the screen's back arrow
+                            // returns to the profile page before leaving the
+                            // account screen.
                             var showUploadedImages by remember { mutableStateOf(false) }
                             val showMyEvents = profileShowsMyEvents
+                            var showMySubmissions by remember { mutableStateOf(false) }
                             var showMyNotes by remember { mutableStateOf(false) }
                             var showMyComments by remember { mutableStateOf(false) }
                             var showSavedPlaces by remember { mutableStateOf(false) }
@@ -1719,6 +1892,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 title = when {
                                     showUploadedImages -> PROFILE_LABELS.uploadedImages
                                     showMyEvents -> PROFILE_LABELS.myEvents
+                                    showMySubmissions -> PROFILE_LABELS.mySubmissions
                                     showMyNotes -> PROFILE_LABELS.myNotes
                                     showMyComments -> PROFILE_LABELS.myComments
                                     showSavedPlaces -> PROFILE_LABELS.savedPlaces
@@ -1729,6 +1903,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     when {
                                         showUploadedImages -> showUploadedImages = false
                                         showMyEvents -> profileShowsMyEvents = false
+                                        showMySubmissions -> showMySubmissions = false
                                         showMyNotes -> showMyNotes = false
                                         showMyComments -> showMyComments = false
                                         showSavedPlaces -> showSavedPlaces = false
@@ -1755,7 +1930,9 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             formLabels = PROFILE_FORM_LABELS,
                                             imagesLabels = UPLOADED_IMAGES_LABELS,
                                             eventsLabels = MY_EVENTS_LABELS,
+                                            submissionsLabels = MY_SUBMISSIONS_LABELS,
                                             notesLabels = MY_NOTES_LABELS,
+                                            onOpenSubmissionTicket = { openUrl(it) },
                                             commentsLabels = MY_COMMENTS_LABELS,
                                             savedPlacesLabels = SAVED_PLACES_LABELS,
                                             savedAreasLabels = SAVED_AREAS_LABELS,
@@ -1767,6 +1944,10 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             },
                                             showMyEvents = showMyEvents,
                                             onShowMyEventsChange = { profileShowsMyEvents = it },
+                                            showMySubmissions = showMySubmissions,
+                                            onShowMySubmissionsChange = {
+                                                showMySubmissions = it
+                                            },
                                             showMyNotes = showMyNotes,
                                             onShowMyNotesChange = { showMyNotes = it },
                                             showMyComments = showMyComments,
@@ -1803,6 +1984,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                             onLoggedOut = {
                                                 showUploadedImages = false
                                                 profileShowsMyEvents = false
+                                                showMySubmissions = false
                                                 showMyNotes = false
                                                 showMyComments = false
                                                 showSavedPlaces = false
@@ -1832,7 +2014,7 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                     boostedMarkerColor = markerPalette(settings).boostedMarkerBackground,
                                     onBack = { nav.pop() },
                                     onOpenPlace = { placeId ->
-                                        feedPlaceId = placeId
+                                        openPlaceId = placeId
                                         nav.reset(Route.Map)
                                     },
                                     onOpenEvent = { event ->
@@ -2067,21 +2249,6 @@ private fun runApp(home: DesktopHome, servicesFuture: CompletableFuture<AppServi
                                 }
                             }
                         }
-
-                        Route.Feed -> ScreenPage(
-                            title = LABELS.feedTitle,
-                            onBack = { nav.pop() },
-                        ) {
-                            DesktopFeedScreen(
-                                api = api,
-                                db = db,
-                                lat = mapCenterLat,
-                                lon = mapCenterLon,
-                            ) { placeId ->
-                                feedPlaceId = placeId
-                                nav.reset(Route.Map)
-                            }
-                        }
                     }
 
                     // The event sheet overlays the map, so it is rendered after
@@ -2166,6 +2333,8 @@ private class AppServices(
     val nominatimSearch: NominatimSearch,
     val syncManager: SyncManager,
     val iconFont: FontFamily?,
+    val imageLoader: ImageLoader,
+    val imageHomeDirectory: String,
 )
 
 /**
@@ -2177,8 +2346,8 @@ private class AppServices(
 private fun createAppServices(home: DesktopHome): AppServices {
     val db = home.database()
     val settings = runBlocking { home.settings(db).apply { preload() } }
-    // Resolve the shared strings against the user's chosen language: the label
-    // values below are built lazily, so they pick this up on first use.
+    // Apply the stored language override before the UI is composed; the label
+    // state is refreshed on the UI side once these services are ready.
     settings.applyLanguage()
 
     // A fresh install starts from the prebuilt database copied before opening,
@@ -2206,9 +2375,26 @@ private fun createAppServices(home: DesktopHome): AppServices {
         nominatimSearch = nominatimSearch,
         syncManager = syncManager,
         iconFont = loadIconFont(),
+        imageLoader = SingletonImageLoader.get(PlatformContext.INSTANCE),
+        imageHomeDirectory = home.homeDirectory,
     )
 }
 
+
+/** Renders the app mark at the sizes window managers request for the titlebar. */
+private fun windowIconImages(): List<BufferedImage> {
+    val source = ImageIO.read(object {}.javaClass.getResourceAsStream("/btc-map.png"))
+        ?: return emptyList()
+    val sizes = listOf(16, 22, 24, 32, 48, 64, 128, 256, 512)
+    return sizes.map { size ->
+        val scaled = source.getScaledInstance(size, size, AwtImage.SCALE_SMOOTH)
+        val target = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
+        val graphics = target.createGraphics()
+        graphics.drawImage(scaled, 0, 0, null)
+        graphics.dispose()
+        target
+    }
+}
 
 /**
  * What the window draws until [createAppServices] finishes. It has to stay cheap
@@ -2230,12 +2416,16 @@ private fun StartupScreen(error: String?) {
                 modifier = Modifier.size(192.dp),
             )
         } else {
+            val strings = Strings.current()
             Column(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("BTC Map could not start", color = foreground)
-                Text(error, color = foreground.copy(alpha = 0.7f))
+                Text(strings["could_not_start"], color = foreground)
+                Text(
+                    strings["could_not_start_message"],
+                    color = foreground.copy(alpha = 0.7f),
+                )
             }
         }
     }
@@ -2267,9 +2457,6 @@ private fun DesktopPlaceScreen(
     var place by remember(placeId) { mutableStateOf<Place?>(null) }
     var comments by remember(placeId) { mutableStateOf<List<org.btcmap.comment.CommentsAdapterItem>>(emptyList()) }
     var photos by remember(placeId) { mutableStateOf<List<PlacePhoto>>(emptyList()) }
-    var history by remember(placeId) { mutableStateOf<List<PlaceHistoryItem>?>(null) }
-    var historyUserNames by remember(placeId) { mutableStateOf<Map<Long, String>>(emptyMap()) }
-    var historyFailed by remember(placeId) { mutableStateOf(false) }
     var historyRetryKey by remember(placeId) { mutableIntStateOf(0) }
     var bookmarked by remember(placeId) { mutableStateOf(false) }
     var addingPhoto by remember { mutableStateOf(false) }
@@ -2316,25 +2503,13 @@ private fun DesktopPlaceScreen(
         bookmarked = SavedItems.isPlaceSaved(db, loaded.id)
     }
 
-    LaunchedEffect(placeId, historyRetryKey) {
-        history = null
-        historyUserNames = emptyMap()
-        historyFailed = false
-        try {
-            val loadedHistory = api.getPlaceHistory(placeId.toString(), days = 3650, limit = 1000)
-            history = loadedHistory
-            launch {
-                loadedHistory.mapNotNull { it.userId }.resolveAuthorNames(
-                    loadAuthorName = { id -> api.getPublicUser(id).preferredName },
-                ) { id, name ->
-                    historyUserNames = historyUserNames + (id to name)
-                }
-            }
-        } catch (t: Throwable) {
-            t.rethrowIfCancellation()
-            historyFailed = true
-        }
-    }
+    val history = rememberPlaceHistory(
+        placeId = placeId,
+        loadHistory = { id -> api.getPlaceHistory(id.toString(), days = 3650, limit = 1000) },
+        loadAuthorName = { id -> api.getPublicUser(id).preferredName },
+        loadOsmAvatar = { id -> api.getOsmUserAvatarUrl(id) },
+        retryKey = historyRetryKey,
+    )
 
     LaunchedEffect(placeId) {
         syncManager.events.collect { event ->
@@ -2454,9 +2629,10 @@ private fun DesktopPlaceScreen(
     val tabsPanel: @Composable (Modifier, Boolean) -> Unit = { panelModifier, scrollable ->
         PlaceTabsPanel(
             comments = comments,
-            history = history,
-            historyUserNames = historyUserNames,
-            historyFailed = historyFailed,
+            history = history.history,
+            historyUserNames = history.userNames,
+            historyOsmAvatarUrls = history.osmAvatarUrls,
+            historyFailed = history.failed,
             onRetryHistory = { historyRetryKey++ },
             strings = PLACE_SHEET_STRINGS,
             onOpenUrl = { url -> openUrl(url) },
@@ -2675,6 +2851,8 @@ private fun DesktopAreaScreen(
     var maintainers by remember(areaId) { mutableStateOf<List<PublicUser>?>(null) }
     var maintainerAvatarUrls by remember(areaId) { mutableStateOf(emptyMap<Long, String>()) }
     var activity by remember(areaId) { mutableStateOf(emptyList<AreaActivityItem>()) }
+    var activityUserNames by remember(areaId) { mutableStateOf(emptyMap<Long, String>()) }
+    var activityOsmAvatarUrls by remember(areaId) { mutableStateOf(emptyMap<Long, String>()) }
     var packed by remember(areaId) { mutableStateOf<OfflineAreaState?>(null) }
     var showOfflineDialog by remember(areaId) { mutableStateOf(false) }
     var showDeleteConfirm by remember(areaId) { mutableStateOf(false) }
@@ -2698,7 +2876,22 @@ private fun DesktopAreaScreen(
         maintainerAvatarUrls = loadedMaintainers.orEmpty().associate { maintainer ->
             maintainer.id to api.avatarThumbnailUrl(maintainer.id)
         }
-        activity = loadSection { AreaSections.activity(api, areaId) } ?: emptyList()
+        val loadedActivity = loadSection { AreaSections.activity(api, areaId) } ?: emptyList()
+        activity = loadedActivity
+        launch {
+            resolveActivityParticipants(
+                userIds = loadedActivity.mapNotNull { it.userId },
+                osmUserIds = loadedActivity.mapNotNull { it.osmUserId },
+                loadAuthorName = { id -> api.getPublicUser(id).preferredName },
+                loadOsmAvatar = { id -> api.getOsmUserAvatarUrl(id) },
+                onUserName = { id, name ->
+                    activityUserNames = activityUserNames + (id to name)
+                },
+                onOsmAvatarUrl = { id, url ->
+                    activityOsmAvatarUrls = activityOsmAvatarUrls + (id to url)
+                },
+            )
+        }
     }
 
     // The offline pack state for this area, tracked in the app-scoped manager so
@@ -2722,10 +2915,10 @@ private fun DesktopAreaScreen(
                 .padding(8.dp),
         ) {
             IconButton(onClick = onBack) {
-                MaterialSymbol(glyph = "arrow_back", contentDescription = "Back")
+                MaterialSymbol(glyph = "arrow_back", contentDescription = LABELS.back)
             }
             Text(
-                text = area?.getLocalizedName() ?: "Area",
+                text = area?.getLocalizedName() ?: STRINGS["area"],
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )
@@ -2762,6 +2955,9 @@ private fun DesktopAreaScreen(
                 events = events,
                 activity = activity,
                 onOpenActivity = { item -> openUrl(item.osmUrl) },
+                activityUserNames = activityUserNames,
+                userAvatarUrl = { id -> api.commentAuthorAvatarUrl(id) },
+                activityOsmAvatarUrls = activityOsmAvatarUrls,
                 issues = issues,
                 offlineState = packed ?: OfflineAreaState.None,
                 offlineStyleMatches = { downloaded ->
@@ -2858,7 +3054,7 @@ private fun DesktopAreaScreen(
 private const val JOIN_US_URL = "https://btcmap.org/join-us"
 
 /** The desktop app's full-window pages. */
-private enum class Route { Map, Area, AreaClaim, AreaIssues, AreaAdmin, Place, Event, EditEvent, Feed, Settings, Colors, DbStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
+private enum class Route { Map, Area, AreaClaim, AreaIssues, AreaAdmin, Place, Event, EditEvent, Settings, Colors, DbStats, ImageStats, ManageUsers, UserAdmin, ManageAreas, ManageComments, ManagePlaceImages, ManageSubmissions, Account, Report, AddPlace, AddEvent, AddNote, AddComment, Boost, Infra, EventReview }
 
 /**
  * What the add-event screen opens with. From the map it is just the centre; from
@@ -2940,7 +3136,6 @@ private fun renderScreen(spec: String) {
                         settings = settings,
                         db = db,
                         labels = SETTINGS_PAGE_LABELS,
-                        includeImageStats = false,
                         onOpenAccount = {},
                         onOpenAppearance = {},
                         onOpenDbStats = {},
@@ -2965,6 +3160,11 @@ private fun renderScreen(spec: String) {
                     )
 
                     "colors" -> AppearancePage(settings, SETTINGS_PAGE_LABELS) {}
+                    "managesubmissions" -> ManageSubmissionsScreen(
+                        labels = LABELS.manageSubmissions,
+                        load = { emptyList() },
+                    )
+
                     "dbstats" -> DbStatsPage(
                         db = db,
                         settings = settings,
@@ -2989,6 +3189,7 @@ private fun renderScreen(spec: String) {
                         )
                         var showUploadedImages by remember { mutableStateOf(false) }
                         var showMyEvents by remember { mutableStateOf(false) }
+                        var showMySubmissions by remember { mutableStateOf(false) }
                         var showMyNotes by remember { mutableStateOf(false) }
                         var showMyComments by remember { mutableStateOf(false) }
                         var showSavedPlaces by remember { mutableStateOf(false) }
@@ -3008,7 +3209,9 @@ private fun renderScreen(spec: String) {
                                     formLabels = PROFILE_FORM_LABELS,
                                     imagesLabels = UPLOADED_IMAGES_LABELS,
                                     eventsLabels = MY_EVENTS_LABELS,
+                                    submissionsLabels = MY_SUBMISSIONS_LABELS,
                                     notesLabels = MY_NOTES_LABELS,
+                                    onOpenSubmissionTicket = { openUrl(it) },
                                     commentsLabels = MY_COMMENTS_LABELS,
                                     savedPlacesLabels = SAVED_PLACES_LABELS,
                                     savedAreasLabels = SAVED_AREAS_LABELS,
@@ -3020,6 +3223,10 @@ private fun renderScreen(spec: String) {
                                     },
                                     showMyEvents = showMyEvents,
                                     onShowMyEventsChange = { showMyEvents = it },
+                                    showMySubmissions = showMySubmissions,
+                                    onShowMySubmissionsChange = {
+                                        showMySubmissions = it
+                                    },
                                     showMyNotes = showMyNotes,
                                     onShowMyNotesChange = { showMyNotes = it },
                                     showMyComments = showMyComments,
@@ -3044,7 +3251,6 @@ private fun renderScreen(spec: String) {
 
                     "addplace" -> AddPlaceForm(
                         busy = false,
-                        submitted = false,
                         labels = ADD_PLACE_LABELS,
                         onSubmit = { _, _, _, _, _ -> },
                         onBack = {},
@@ -3095,66 +3301,6 @@ private fun renderScreen(spec: String) {
     println("desktop: wrote $path")
 }
 
-/**
- * The shared activity feed for the areas around the map at [lat]/[lon]. A row
- * is about a place, so opening one hands its id back to the map.
- */
-@androidx.compose.runtime.Composable
-private fun DesktopFeedScreen(
-    api: Api,
-    db: Database,
-    lat: Double,
-    lon: Double,
-    onOpenPlace: (Long) -> Unit,
-) {
-    var attempt by remember { mutableStateOf(0) }
-    var state by remember { mutableStateOf<ActivityFeedState>(ActivityFeedState.Loading) }
-
-    LaunchedEffect(attempt, lat, lon) {
-        state = ActivityFeedState.Loading
-        state = loadFeed(api, db, lat, lon)
-    }
-
-    ActivityFeedScreen(
-        state = state,
-        onItemClick = { key -> placeIdOf(key)?.let(onOpenPlace) },
-        onRetry = { attempt++ },
-    )
-}
-
-/** The feed's row keys are "type:placeId:date", so a row names the place it is about. */
-private fun placeIdOf(key: String): Long? = key.split(':').getOrNull(1)?.toLongOrNull()
-
-private suspend fun loadFeed(api: Api, db: Database, lat: Double, lon: Double): ActivityFeedState {
-    val aliases = areaAliases(db, lat, lon)
-    if (aliases.isEmpty()) {
-        return ActivityFeedState.Empty(LABELS.feedEmptyLocal, retryable = true)
-    }
-
-    return try {
-        val items = api.getActivity(areaIds = aliases, days = 7)
-        if (items.isEmpty()) {
-            ActivityFeedState.Empty(LABELS.feedEmptyLocal, retryable = true)
-        } else {
-            ActivityFeedState.Content(items.map { activityFeedRow(STRINGS, it, ::desktopFeedDate) })
-        }
-    } catch (t: Throwable) {
-        ActivityFeedState.Empty(LABELS.feedError, retryable = true)
-    }
-}
-
-private suspend fun areaAliases(db: Database, lat: Double, lon: Double): List<String> {
-    val controller = MapAreasController(db)
-    return try {
-        controller.load(lat, lon)
-        withTimeoutOrNull(5_000) { controller.areas.first { it.isNotEmpty() } }
-            ?.map { it.urlAlias }
-            ?: emptyList()
-    } finally {
-        controller.dispose()
-    }
-}
-
 
 private const val API_URL = "https://api.btcmap.org"
 private const val USER_AGENT = "btcmap-desktop"
@@ -3177,16 +3323,25 @@ private val imageHttpClient: OkHttpClient by lazy {
         .build()
 }
 
-private fun configureImageLoader() {
-    SingletonImageLoader.setSafe { context -> buildImageLoader(context) }
+private fun configureImageLoader(cacheDirectory: File) {
+    SingletonImageLoader.setSafe { context ->
+        buildImageLoader(context, cacheDirectory)
+    }
 }
 
-internal fun buildImageLoader(context: PlatformContext): ImageLoader =
-    ImageLoader.Builder(context)
+internal fun buildImageLoader(
+    context: PlatformContext,
+    cacheDirectory: File = File(System.getProperty("java.io.tmpdir")),
+): ImageLoader {
+    val imageCacheDirectory = File(cacheDirectory, "coil3_disk_cache").apply { mkdirs() }
+    return ImageLoader.Builder(context)
         .components {
             add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient }))
         }
+        .withImageDiskCacheLimit(imageCacheDirectory.absolutePath.toPath())
+        .eventListenerFactory(ImageStatsEventListener.Factory)
         .build()
+}
 
 private const val DESKTOP_DATABASE_NAME = "btcmap.db"
 private val DESKTOP_DATABASE_SIDECARS = listOf("-wal", "-shm", "-journal")
@@ -3203,9 +3358,11 @@ internal class DesktopHome(
     environment: Map<String, String> = System.getenv(),
     osName: String = System.getProperty("os.name").orEmpty(),
 ) {
+    /** The user's home directory path, for abbreviating cache paths in stats. */
+    val homeDirectory: String = home.path
     private val legacyDirectory = File(home, ".btcmap")
     private val dataDirectory = canonicalDataDirectory(home, environment, osName)
-    private val cacheDirectory = canonicalCacheDirectory(home, environment, osName)
+    val cacheDirectory = canonicalCacheDirectory(home, environment, osName)
 
     init {
         migrateLegacyState()
@@ -3424,19 +3581,23 @@ private fun bundledAsset(fileName: String): Source? =
     Thread.currentThread().contextClassLoader.getResourceAsStream(fileName)?.source()
 
 /**
- * The string catalog, shared with Android. Built lazily so it is created after
- * the host applies the stored language override, not at class initialization.
+ * The string catalog and shared labels, kept in snapshot state so changing the
+ * language in settings re-renders every desktop screen immediately. Both are
+ * refreshed after the stored language override is applied and whenever the
+ * settings screen changes it.
  */
-private val STRINGS: Strings by lazy { Strings.current() }
+private val desktopStrings = mutableStateOf(Strings.current())
+private val desktopLabels = mutableStateOf<AppLabels?>(null)
 
-/**
- * The shared labels, built from the cross-platform catalog so the desktop and
- * Android render the same text. Only formatting (byte sizes, distances, dates)
- * stays platform-specific. Lazy for the same reason as [STRINGS].
- */
-private val LABELS: AppLabels by lazy {
-    appLabels(
-        strings = STRINGS,
+private val STRINGS: Strings get() = desktopStrings.value
+private val LABELS: AppLabels get() = desktopLabels.value ?: error("Desktop labels are not loaded")
+
+private fun refreshDesktopLabels(settings: Settings) {
+    settings.applyLanguage()
+    val strings = Strings.current()
+    desktopStrings.value = strings
+    desktopLabels.value = appLabels(
+        strings = strings,
         currentStyle = MapStyle.Auto,
         formatNumber = ::defaultFormatNumber,
         formatBytes = ::formatBytes,
@@ -3456,6 +3617,7 @@ private val DB_STATS_PAGE_LABELS get() = LABELS.dbStats
 private val PROFILE_LABELS get() = LABELS.userProfile
 private val UPLOADED_IMAGES_LABELS get() = LABELS.uploadedImages
 private val MY_EVENTS_LABELS get() = LABELS.myEvents
+private val MY_SUBMISSIONS_LABELS get() = LABELS.mySubmissions
 private val EVENT_REVIEW_LABELS get() = LABELS.eventReview
 private val PROFILE_FORM_LABELS get() = LABELS.profileForm
 private val ACCOUNT_LABELS get() = LABELS.account
@@ -3469,9 +3631,6 @@ private val MY_COMMENTS_LABELS get() = LABELS.myComments
 private val SAVED_PLACES_LABELS get() = LABELS.savedPlaces
 private val SAVED_AREAS_LABELS get() = LABELS.savedAreas
 private val ADD_LOCATION_LABELS get() = LABELS.addLocation
-private val MAP_CONTEXT_MENU_LABELS get() = MapContextMenuLabels(
-    copyCoordinates = STRINGS["copy_coordinates"],
-)
 private val PLACE_SHEET_STRINGS get() = LABELS.placeStrings
 private val DESKTOP_AREA_STRINGS get() = LABELS.area
 private val EVENT_SCREEN_LABELS get() = LABELS.eventScreen

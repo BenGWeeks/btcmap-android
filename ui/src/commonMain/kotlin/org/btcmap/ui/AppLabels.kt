@@ -1,9 +1,7 @@
 package org.btcmap.ui
 
 import androidx.compose.ui.text.font.FontFamily
-import org.btcmap.api.ActivityFeedItem
 import org.btcmap.imagestats.ImageStatsLabels
-import org.btcmap.settings.ActivityInterval
 
 /**
  * The host-resolved strings the shared root's screens draw. The Android host
@@ -49,21 +47,7 @@ data class AppLabels(
     val dbStats: DbStatsPageLabels,
     val imageStatsTitle: String,
     val imageStats: ImageStatsLabels,
-    val feedTitle: String,
-    val feedLocalTab: String,
-    val feedSavedTab: String,
-    val feedFilter: String,
-    val feedAreasLabel: String,
-    val feedIntervalLabel: String,
-    val feedIntervalName: (ActivityInterval) -> String,
-    val feedEmptyLocal: String,
-    val feedEmptySavedSignedOut: String,
-    val feedEmptySavedNoItems: String,
-    val feedEmptySavedNoActivity: String,
-    val feedError: String,
-    /** Renders a feed item as a row, resolving the host's strings and date format. */
-    val feedRow: (ActivityFeedItem) -> ActivityFeedRow,
-    /** A generic confirmation label, for the feed filter's OK button. */
+    /** A generic confirmation label, for alert dialogs. */
     val ok: String,
     /** The strings of the sheet a note pin opens (see `NoteSheet`). */
     val noteSheet: NoteSheetLabels,
@@ -98,6 +82,9 @@ data class AppLabels(
     /** The manage-place-images screen's title, shared by both hosts. */
     val managePlaceImagesTitle: String,
     val managePlaceImages: ManagePlaceImagesLabels,
+    /** The manage-submissions screen's title, shared by both hosts. */
+    val manageSubmissionsTitle: String,
+    val manageSubmissions: ManageSubmissionsLabels,
     /** The user admin screen's edit-roles action and dialog title. */
     val editRoles: String,
     /** Formats a role id (e.g. "event_manager") for the roles dialog. */
@@ -110,6 +97,8 @@ data class AppLabels(
     val geofenceNoMatches: String,
     /** The area screen's edit action, opening the area admin screen. */
     val editArea: String,
+    /** A translated display name for a stored area type. */
+    val areaTypeName: (String) -> String,
     /** The area admin screen's verify action. */
     val verifyArea: String,
     /** The area admin screen's name edit action and dialog title. */
@@ -125,6 +114,7 @@ data class AppLabels(
     val profileTitle: String,
     val uploadedImagesTitle: String,
     val myEventsTitle: String,
+    val mySubmissionsTitle: String,
     val myNotesTitle: String,
     val myCommentsTitle: String,
     val savedPlacesTitle: String,
@@ -133,6 +123,7 @@ data class AppLabels(
     val profileForm: ProfileFormLabels,
     val uploadedImages: UploadedImagesLabels,
     val myEvents: MyEventsLabels,
+    val mySubmissions: MySubmissionsLabels,
     val myNotes: MyNotesLabels,
     val myComments: MyCommentsLabels,
     val savedPlaces: SavedItemsLabels,
@@ -142,8 +133,12 @@ data class AppLabels(
     val addLocation: org.btcmap.ui.map.AddLocationLabels,
     /** The dialog the map shows when its location button cannot produce a fix. */
     val mapLocationError: LocationErrorLabels,
+    /** The labels of the map's right-click context menu. */
+    val mapContextMenu: org.btcmap.ui.map.MapContextMenuLabels,
     /** The placeholder in the map's search field. */
     val searchHint: String,
+    /** Shown when a map search has no matches. */
+    val searchNoResults: String,
     /** The heading above the map search's OpenStreetMap results group. */
     val searchOpenStreetMap: String,
     /** The map's OpenStreetMap attribution line. */
