@@ -12,6 +12,17 @@ import org.btcmap.db.table.place.Marker
 import org.btcmap.i18n.Strings
 
 class BusinessFiltersTest {
+    @Test
+    fun suggestionsKeepExistingDetailsAndOtherFilterGroups() {
+        val strings = Strings.forLocale("en")
+        val saved = BusinessFilters(details = setOf(Detail.Saved, Detail.NoApp))
+        val restaurants = saved.withSuggestion(requireNotNull(suggestedFilter("restaurant", strings)))
+        val pizza = restaurants.withSuggestion(requireNotNull(suggestedFilter("pizza", strings)))
+        assertEquals(saved.details, pizza.details)
+        assertEquals(setOf(BusinessType.Restaurant), pizza.types)
+        assertEquals(setOf(Cuisine.Pizza), pizza.cuisines)
+    }
+
     private val now = Instant.parse("2026-01-01T00:00:00Z")
     private val marker = Marker(1, 52.0, 0.1, "local_pizza", null, null, 2, now, "24/7")
     private val tags = mapOf(

@@ -279,11 +279,56 @@
         })();
     }
 </script>
+<script src="startup-strings.js"></script>
 <script>
     (function () {
         var root = document.documentElement;
         var startup = document.getElementById("startup");
         var failed = false;
+
+        var fallbackStrings = {
+            loading_app: "Loading BTC Map\u2026",
+            could_not_start: "BTC Map could not start",
+            reload: "Reload",
+            browser_unsupported: "BTC Map needs a newer browser. Update your browser or device and reload this page.",
+            app_failed_to_load: "The app failed to load.",
+            app_check_connection: "Check your internet connection and reload the page.",
+            app_taking_too_long: "BTC Map is taking too long to start",
+            app_could_not_download: "BTC Map could not be downloaded"
+        };
+        var startupStrings = window.BTCMAP_STARTUP_STRINGS || { en: fallbackStrings };
+
+        function startupLocale() {
+            var languages = navigator.languages && navigator.languages.length
+                ? navigator.languages
+                : [navigator.language || "en"];
+            for (var i = 0; i < languages.length; i++) {
+                var tag = String(languages[i]).toLowerCase().replace(/_/g, "-");
+                var base = tag.split("-")[0];
+                var candidates = [tag];
+                if (base !== tag) candidates.push(base);
+                if (base === "he") candidates.push("iw");
+                if (base === "nb" || base === "nn") candidates.push("no");
+                for (var j = 0; j < candidates.length; j++) {
+                    var catalog = startupStrings[candidates[j]];
+                    if (catalog && catalog.loading_app) return catalog;
+                }
+            }
+            return startupStrings.en || fallbackStrings;
+        }
+
+        var activeStrings = Object.assign(
+            {},
+            startupStrings.en || fallbackStrings,
+            startupLocale()
+        );
+
+        function startupString(key) {
+            return activeStrings[key] || fallbackStrings[key] || key;
+        }
+
+        var startupMessage = document.getElementById("startup-message");
+        if (startupMessage) startupMessage.textContent = startupString("loading_app");
 
         function fail(title, body) {
             if (failed || !startup) return;
@@ -296,13 +341,13 @@
             text.textContent = body;
             var reload = document.createElement("button");
             reload.type = "button";
-            reload.textContent = "Reload";
+            reload.textContent = startupString("reload");
             reload.addEventListener("click", function () {
                 location.reload();
             });
 
             startup.appendChild(heading);
-            startup.appendChild(text);
+            if (body) startup.appendChild(text);
             startup.appendChild(reload);
         }
 
@@ -334,13 +379,7 @@
         }
 
         if (!canRunApp()) {
-            fail(
-                "BTC Map needs a newer browser",
-                "This browser cannot run the app. On iPhone and iPad, BTC Map " +
-                "needs iOS 18.2 or newer: update in Settings \u2192 General \u2192 " +
-                "Software Update, then reload this page. If Lockdown Mode is on, " +
-                "turn it off for Safari. You can also open app.btcmap.org on a computer."
-            );
+            fail(startupString("browser_unsupported"), "");
             return;
         }
 
@@ -348,29 +387,36 @@
         // page the wasm bundle would leave behind.
         window.addEventListener("error", function (event) {
             if (root.getAttribute("data-app-ready") === "true") return;
-            fail("BTC Map could not start", (event.message || "The app failed to load.") +
-                " Check your internet connection and reload the page.");
+            fail(
+                startupString("could_not_start"),
+                startupString("app_failed_to_load") + " " + startupString("app_check_connection")
+            );
         });
         window.addEventListener("unhandledrejection", function (event) {
             if (root.getAttribute("data-app-ready") === "true") return;
-            var reason = event.reason;
-            var detail = reason && reason.message ? reason.message : "The app failed to load.";
-            fail("BTC Map could not start", detail + " Check your internet connection and reload the page.");
+            fail(
+                startupString("could_not_start"),
+                startupString("app_failed_to_load") + " " + startupString("app_check_connection")
+            );
         });
         // A slow first download is normal (the wasm modules are tens of
         // megabytes), but an app that has not painted after two minutes is
         // stuck; reloading usually helps.
         setTimeout(function () {
             if (root.getAttribute("data-app-ready") === "true") return;
-            fail("BTC Map is taking too long to start",
-                "Check your internet connection and reload the page.");
+            fail(
+                startupString("app_taking_too_long"),
+                startupString("app_check_connection")
+            );
         }, 120000);
 
         var script = document.createElement("script");
         script.src = "btcmap.js";
         script.onerror = function () {
-            fail("BTC Map could not be downloaded",
-                "Check your internet connection and reload the page.");
+            fail(
+                startupString("app_could_not_download"),
+                startupString("app_check_connection")
+            );
         };
         document.body.appendChild(script);
     })();

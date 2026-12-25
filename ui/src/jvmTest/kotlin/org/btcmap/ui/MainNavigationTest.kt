@@ -25,7 +25,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.btcmap.i18n.Strings
-import org.btcmap.map.MapArea
 import org.btcmap.settings.MapStyle
 import org.btcmap.ui.map.BusinessFilterState
 import org.btcmap.ui.map.BusinessType
@@ -57,6 +56,7 @@ class MainNavigationTest {
         setContent {
             AppTheme {
                 SearchOverlay(
+                    placeholder = "Search", emptyMessage = "No results", nominatimHeader = "OpenStreetMap",
                     query = if (searching) "Cambridge" else "",
                     onQueryChange = {},
                     results = emptyList(),
@@ -155,17 +155,17 @@ class MainNavigationTest {
         val nav = NavController<AppRoute>(AppRoute.Map)
         nav.push(AppRoute.Settings)
         nav.push(note)
-        nav.returnFromSubmittedNote { error("Unexpected exit") }
+        nav.returnFromSubmission { error("Unexpected exit") }
         assertEquals(listOf(AppRoute.Map), nav.routes.toList())
         var exited = false
-        NavController<AppRoute>(note).returnFromSubmittedNote { exited = true }
+        NavController<AppRoute>(note).returnFromSubmission { exited = true }
         assertTrue(exited)
     }
 
     @Test
-    fun standaloneFeedHasNoMapNavigation() = runComposeUiTest {
+    fun standaloneProfileHasNoMapNavigation() = runComposeUiTest {
         val map = MapNavigationState()
-        val nav = NavController<AppRoute>(map.feed())
+        val nav = NavController<AppRoute>(AppRoute.UserProfile)
         setContent {
             AppTheme {
                 MainNavigation(
@@ -177,13 +177,13 @@ class MainNavigationTest {
                 ) {}
             }
         }
-        onNodeWithText(labels.feedSavedTab).assertDoesNotExist()
+        onNodeWithText(labels.mapMenu.saved).assertDoesNotExist()
         onNodeWithText(labels.mapMenu.add).assertDoesNotExist()
         assertFalse(nav.canGoBack)
     }
 
     @Test
-    fun switchesTabsWithoutStackingAndUsesTheCurrentMapAreas() = runComposeUiTest {
+    fun switchesTabsWithoutStacking() = runComposeUiTest {
         val nav = NavController<AppRoute>(AppRoute.Map)
         val map = MapNavigationState()
         setContent {
@@ -199,21 +199,20 @@ class MainNavigationTest {
             }
         }
         onNodeWithText(labels.settings.sectionMap).assertIsSelected()
-        map.areas = listOf(MapArea(7, "Cambridge", "community", "cambridge", 0, null))
-        onNodeWithText(labels.feedSavedTab).performClick().assertIsSelected()
+        onNodeWithText(labels.mapMenu.saved).performClick().assertIsSelected()
         onNodeWithText(labels.settingsTitle).performClick().assertIsSelected()
-        onNodeWithText(labels.feedTitle).performClick().assertIsSelected()
-        onNodeWithText(labels.feedTitle).performClick()
+        onNodeWithText(labels.mapMenu.profile).performClick().assertIsSelected()
+        onNodeWithText(labels.mapMenu.profile).performClick()
         runOnIdle {
             assertEquals(
-                listOf(AppRoute.Map, AppRoute.Feed(listOf("cambridge"), listOf("Cambridge"), listOf("community"))),
+                listOf(AppRoute.Map, AppRoute.UserProfile),
                 nav.routes.toList(),
             )
             assertTrue(nav.pop())
             assertFalse(nav.canGoBack)
         }
         onNodeWithText(labels.settings.sectionMap).assertIsSelected()
-        onNodeWithText(labels.feedSavedTab).performClick()
+        onNodeWithText(labels.mapMenu.saved).performClick()
         onNodeWithText(labels.settings.sectionMap).performClick().assertIsSelected()
         runOnIdle { assertFalse(nav.canGoBack) }
     }
@@ -235,7 +234,7 @@ class MainNavigationTest {
             }
         }
         val add = onNodeWithText(labels.mapMenu.add)
-        val saved = onNodeWithText(labels.feedSavedTab)
+        val saved = onNodeWithText(labels.mapMenu.saved)
         val originalAdd = add.fetchSemanticsNode().boundsInRoot
         val originalSaved = saved.fetchSemanticsNode().boundsInRoot
         add.performClick()
@@ -281,7 +280,7 @@ class MainNavigationTest {
         }
         onNodeWithText(labels.mapMenu.add).performClick()
         onNodeWithText(labels.addLocation.addPlace).assertIsDisplayed()
-        map.center = null
+        map.detach()
         onNodeWithText(labels.addLocation.addPlace).performClick()
         onNodeWithText(labels.addLocation.addPlace).assertDoesNotExist()
         onNodeWithText(labels.settingsTitle).performClick()
@@ -291,7 +290,7 @@ class MainNavigationTest {
         onNodeWithText(labels.addLocation.addNote).performClick()
         onNodeWithText(labels.settingsTitle).assertIsSelected()
         assertEquals(
-            listOf(AppRoute.AddPlace(52.1, 0.1), AppRoute.AddEvent(51.5, -0.1), AppRoute.AddNote(51.5, -0.1)),
+            listOf(AppRoute.AddPlace(52.1, 0.1), AppRoute.AddEvent(52.1, 0.1), AppRoute.AddNote(52.1, 0.1)),
             added,
         )
         runOnIdle { nav.push(AppRoute.Place(123)) }

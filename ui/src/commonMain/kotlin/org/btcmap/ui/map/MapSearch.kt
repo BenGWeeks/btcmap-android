@@ -171,6 +171,7 @@ fun rememberSearchResults(
             referenceLon = referenceLon,
             formatDistance = latestFormatDistance,
             viewbox = viewbox,
+            existing = items,
         )
         results = SearchResults(items = items, nominatim = nominatim, active = true)
     }
@@ -193,11 +194,18 @@ internal suspend fun nominatimResults(
     referenceLon: Double,
     formatDistance: (Double) -> String,
     viewbox: NominatimViewbox?,
+    /**
+     * The local BTC Map results already shown above the OpenStreetMap group.
+     * OpenStreetMap hits that name the same place at the same spot are dropped
+     * so a place present in both caches appears only once.
+     */
+    existing: List<SearchAdapterItem> = emptyList(),
 ): List<SearchAdapterItem> = try {
     val local = search(viewbox, viewbox != null)
     val places = if (local.isEmpty() && viewbox != null) search(viewbox, false) else local
 
     places
+        .filterNot { place -> existing.any { it.matches(place) } }
         .map { place -> place to distanceMeters(referenceLat, referenceLon, place.lat, place.lon) }
         // Nominatim's order is not by distance, so sort explicitly to guarantee
         // nearest-first, matching the local group's proximity order.
@@ -206,7 +214,7 @@ internal suspend fun nominatimResults(
             SearchAdapterItem.Nominatim(
                 lat = place.lat,
                 lon = place.lon,
-                icon = NOMINATIM_ICON,
+                icon = nominatimIcon(place),
                 name = place.name,
                 distanceToUser = formatDistance(distance),
             )
@@ -215,9 +223,6 @@ internal suspend fun nominatimResults(
     t.rethrowIfCancellation()
     emptyList()
 }
-
-/** The glyph on an OpenStreetMap group row. */
-private const val NOMINATIM_ICON = "travel_explore"
 
 private fun AreaSearchProjection.searchBbox(): List<Double>? {
     val west = bboxWest ?: return null
@@ -268,6 +273,8 @@ internal suspend fun search(
         ) { distance ->
             SearchAdapterItem.Place(
                 placeId = place.id,
+                lat = place.lat,
+                lon = place.lon,
                 icon = place.icon,
                 name = place.getLocalizedName(),
                 distanceToUser = distance,
@@ -289,6 +296,8 @@ internal suspend fun search(
             ) { distance ->
                 SearchAdapterItem.Event(
                     eventId = event.id,
+                    lat = event.lat,
+                    lon = event.lon,
                     icon = EVENT_ICON,
                     name = event.name,
                     distanceToUser = distance,
@@ -341,6 +350,36 @@ private class LocalMatch(
     val boosted: Boolean,
     val item: SearchAdapterItem,
 )
+
+/**
+ * How close two results with the same name must be to count as the same place:
+ * close enough to absorb coordinate rounding and a way's centroid differing
+ * slightly from its stored point, but not a different branch of a chain.
+ */
+private const val SAME_PLACE_DISTANCE_METERS = 100.0
+
+/**
+ * Whether this BTC Map result and [place] name the same spot: their names match
+ * case-insensitively and their coordinates are within
+ * [SAME_PLACE_DISTANCE_METERS].
+ */
+private fun SearchAdapterItem.matches(place: NominatimPlace): Boolean {
+    if (!name.trim().equals(place.name.trim(), ignoreCase = true)) return false
+    val (lat, lon) = coordinates() ?: return false
+    return distanceMeters(lat, lon, place.lat, place.lon) <= SAME_PLACE_DISTANCE_METERS
+}
+
+/** The point a local result sits at, or null when it has no coordinates. */
+private fun SearchAdapterItem.coordinates(): Pair<Double, Double>? = when (this) {
+    is SearchAdapterItem.Place -> lat to lon
+    is SearchAdapterItem.Event -> lat to lon
+    is SearchAdapterItem.Coordinate -> lat to lon
+    is SearchAdapterItem.Nominatim -> lat to lon
+    is SearchAdapterItem.Area -> bbox?.takeIf { it.size == 4 }?.let { bounds ->
+        val (west, south, east, north) = bounds
+        ((west + east) / 2) to ((south + north) / 2)
+    }
+}
 
 /** Distance in metres between two points, on a spherical earth. */
 private fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

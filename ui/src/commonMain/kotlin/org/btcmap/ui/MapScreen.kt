@@ -21,8 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +54,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import org.btcmap.api.PlaceHistoryItem
 import org.btcmap.comment.CommentsAdapterItem
 import org.btcmap.comment.commentDateFormatter
 import org.btcmap.comment.resolveAuthorNames
@@ -72,15 +73,15 @@ import org.btcmap.map.EVENT_ICON
 import org.btcmap.map.MAP_OBJECT_KIND_EXCHANGE
 import org.btcmap.map.exchangeMarkerIconImageName
 import org.btcmap.util.isUpcoming
-import org.btcmap.map.MapArea
 import org.btcmap.map.markerImageName
 import org.btcmap.search.NominatimSearch
 import org.btcmap.search.SearchAdapterItem
 import org.btcmap.map.toMarkerGeoJson
 import org.btcmap.place.isMerchant
+import org.btcmap.util.rethrowIfCancellation
 import org.btcmap.ui.map.AREA_CHIP_SIZE
+import org.btcmap.ui.map.AddLocationAction
 import org.btcmap.ui.map.AddLocationLabels
-import org.btcmap.ui.map.addLocationItems
 import org.btcmap.ui.map.formatCoordinates
 import org.btcmap.ui.map.MapContextMenu
 import org.btcmap.ui.map.MapContextMenuItem
@@ -96,16 +97,20 @@ import org.btcmap.ui.map.BusinessFilters
 import org.btcmap.ui.map.BusinessMatcher
 import org.btcmap.ui.map.FilterSummary
 import org.btcmap.ui.map.MapFilters
+import org.btcmap.ui.map.MAP_OVERLAY_SHADOW
+import org.btcmap.map.normalizeLongitude
 import org.btcmap.ui.map.MapCameraState
 import org.btcmap.ui.map.MapObjectLayers
 import org.btcmap.ui.map.MarkerBitmapFactory
 import org.btcmap.ui.map.MarkerClickHandler
 import org.btcmap.ui.map.MarkerFilterButtons
 import org.btcmap.ui.map.MarkerKind
+import org.btcmap.ui.map.mapCircleControlChrome
 import org.btcmap.ui.map.mapSearchBarMargin
 import org.btcmap.ui.map.MarkerPalette
 import org.btcmap.ui.map.noteMarkerImageName
 import org.btcmap.ui.map.POI_LAYER_IDS
+import org.btcmap.ui.map.PlacePreviewMap
 import org.btcmap.ui.map.PoiInfo
 import org.btcmap.ui.map.matchesName
 import org.btcmap.ui.map.toPoiInfo
@@ -220,7 +225,8 @@ fun MapScreen(
     searchActions: SearchActions? = null,
     /**
      * Creates a place at the map centre, if the host can. The map supplies the
-     * coordinates because only it knows where the user is looking.
+     * coordinates because only it knows where the user is looking. Offered by
+     * the add FAB and the right-click context menu.
      */
     onAddPlace: ((Double, Double) -> Unit)? = null,
     /**
@@ -251,51 +257,14 @@ fun MapScreen(
      */
     onOpenUrl: ((String) -> Unit)? = null,
     /** The strings of the sheet a note pin opens. */
-    noteSheetLabels: NoteSheetLabels = NoteSheetLabels(
-        title = "Note",
-        public = "Public",
-        private = "Private",
-        created = { "Created $it" },
-        edit = "Edit note",
-        editTitle = "Edit note",
-        editFailed = "Couldn't save the note",
-        save = "Save",
-        changeIcon = "Change icon",
-        iconSearchHint = "Search icons",
-        iconFailed = "Couldn't change the icon",
-        delete = "Delete",
-        deleteConfirmTitle = "Delete this note?",
-        deleteConfirmMessage = "This note will be permanently removed.",
-        deleteFailed = "Couldn't delete the note",
-        cancel = "Cancel",
-    ),
+    noteSheetLabels: NoteSheetLabels,
     /** The strings of the sheet a tapped basemap POI opens. */
-    poiSheetLabels: PoiSheetLabels = PoiSheetLabels(
-        copied = "Copied to clipboard",
-        addAsMerchant = "It accepts bitcoins",
-        addAsNote = "Save as note",
-        viewOnOsm = "View on openstreetmap.org",
-        editOnOsm = "Edit on openstreetmap.org",
-    ),
+    poiSheetLabels: PoiSheetLabels,
     /**
      * The strings of the dialog the location button shows when it cannot
      * produce a fix, whose reasons are the map's own guess at why.
      */
-    locationErrorLabels: LocationErrorLabels = LocationErrorLabels(
-        title = "Location unavailable",
-        ok = "OK",
-        denied = "Access to your location was denied. Grant it in the system settings and try again.",
-        disabled = "Location services are turned off. Turn them on and try again.",
-        serviceUnavailable = "The system's location service did not answer.",
-        unsupported = "This device has no location provider that the app can use.",
-        noFix = "No location fix arrived.",
-        reasons = "Possible reasons:\n" +
-            "• the device has no working location source (no GPS, and WiFi scanning " +
-            "is off), so only an approximate network location may be available;\n" +
-            "• the system's location service is not running or has stopped responding;\n" +
-            "• access to your location is blocked in the system settings.",
-        other = { detail -> "Location failed: $detail" },
-    ),
+    locationErrorLabels: LocationErrorLabels,
     /**
      * Edits the body of the note the sheet is showing, given its id. Null hides
      * the sheet's edit action, as when the host cannot edit notes.
@@ -312,15 +281,9 @@ fun MapScreen(
      */
     onDeleteNote: (suspend (Long) -> Unit)? = null,
     /** The labels of the add-location chooser. */
-    addLocationLabels: AddLocationLabels = AddLocationLabels(
-        addPlace = "Add a place",
-        addEvent = "Add an event",
-        addNote = "Add a note",
-    ),
+    addLocationLabels: AddLocationLabels,
     /** The labels of the map's right-click context menu. */
-    mapContextMenuLabels: MapContextMenuLabels = MapContextMenuLabels(
-        copyCoordinates = "Copy coordinates",
-    ),
+    mapContextMenuLabels: MapContextMenuLabels,
     /**
      * Copies the coordinates of the point a secondary (right) click opened the
      * context menu at, formatted as `lat,lon`. Null leaves the action out, as on
@@ -329,24 +292,26 @@ fun MapScreen(
     onCopyCoordinates: ((String) -> Unit)? = null,
     /**
      * Whether a secondary (right) click on the map opens its context menu: the
-     * add-location choices the search field's action offers, plus the host's
-     * copy-coordinates action when it supplies one, all acting at the clicked
-     * point. False by default, because Android has no secondary click; only the
+     * add-location choices the add FAB offers, plus the host's copy-coordinates
+     * action when it supplies one, all acting at the clicked point. False by default, because Android has no secondary click; only the
      * desktop host enables it. With exactly one action offered the click acts
      * directly; with none it does nothing.
      */
     contextMenuOnSecondaryClick: Boolean = false,
-    onOpenFeed: ((List<MapArea>) -> Unit)? = null,
     /**
      * Opens the infrastructure dashboard. Null unless the signed-in user holds
      * an admin or root role, so the button is only drawn for them.
      */
     onOpenInfra: (() -> Unit)? = null,
+    /** The accessible name of the infrastructure dashboard button. */
+    infraContentDescription: String,
     /**
      * Opens the event review queue. Null unless the signed-in user holds an
      * event manager, admin or root role, so the button is only drawn for them.
      */
     onOpenEventReview: (() -> Unit)? = null,
+    /** The accessible name of the event review button. */
+    eventReviewContentDescription: String,
     /**
      * The number of events awaiting review. It is the button's badge, and the
      * button is only drawn while it is non-zero, so an empty queue hides it.
@@ -372,7 +337,7 @@ fun MapScreen(
      * The attribution line, shown centred at the bottom of the map. The host
      * supplies it because the string is localized there.
      */
-    attributionText: String = "© OpenStreetMap contributors",
+    attributionText: String,
     /** The colour of [attributionText], which the host resolves from its theme. */
     attributionTextColor: Color = Color.Black.copy(alpha = 0.8f),
     /** Reports where the camera came to rest, so the host can remember it. */
@@ -401,13 +366,6 @@ fun MapScreen(
      * chooser instead.
      */
     placeShareConfirmation: String? = null,
-    /**
-     * Whether the place sheet lays its overflow actions out inline instead of in
-     * a dropdown. The desktop needs this because a popup inside the sheet's
-     * dialog layer is positioned against the window, not the sheet, so the menu
-     * opens at the sheet's edge.
-     */
-    placeOverflowInline: Boolean = false,
     /**
      * A point the host wants the map to move to, as latitude to longitude, for
      * a place that is not in the local cache or a note tapped in the profile.
@@ -445,6 +403,13 @@ fun MapScreen(
     /** Builds a public comment author's avatar URL by user id. */
     loadCommentAvatarUrl: ((Long) -> String?)? = null,
     /**
+     * Loads the selected place's merged activity history; null leaves the
+     * activity tab empty.
+     */
+    loadPlaceHistory: (suspend (Long) -> List<PlaceHistoryItem>)? = null,
+    /** Resolves an OpenStreetMap user's avatar URL; null leaves initials only. */
+    loadOsmUserAvatar: (suspend (Long) -> String?)? = null,
+    /**
      * Called when the map closes its own place sheet, so a host that remembers
      * the selection (to reopen it after the view is recreated) can forget it.
      */
@@ -467,9 +432,11 @@ fun MapScreen(
      */
     nominatimSearch: NominatimSearch? = null,
     /** The placeholder in the map's search field. */
-    searchPlaceholder: String = "Places, events, areas",
+    searchPlaceholder: String,
+    /** Shown when the map search matches nothing. */
+    searchEmptyMessage: String,
     /** The heading above the OpenStreetMap group. */
-    nominatimHeader: String = "OpenStreetMap",
+    nominatimHeader: String,
     modifier: Modifier = Modifier,
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -507,6 +474,14 @@ fun MapScreen(
     // selected copy is re-read whenever the host bumps the reload key.
     val shownPlace = rememberReloadedPlace(selectedPlace, db, reloadKey)
     var selectedComments by remember { mutableStateOf<List<CommentsAdapterItem>>(emptyList()) }
+    var selectedHistoryRetryKey by remember { mutableIntStateOf(0) }
+    val selectedHistory = rememberPlaceHistory(
+        placeId = shownPlace?.id,
+        loadHistory = loadPlaceHistory,
+        loadAuthorName = loadCommentAuthor,
+        loadOsmAvatar = loadOsmUserAvatar,
+        retryKey = selectedHistoryRetryKey,
+    )
 
     LaunchedEffect(shownPlace) {
         val place = shownPlace
@@ -774,8 +749,8 @@ fun MapScreen(
             // A right-click is the library's secondary click, which it routes
             // to the long-press callback; a touch long press arrives here too,
             // so the button is checked. It opens the map's context menu at the
-            // clicked point, with the add-location kinds the search field's
-            // action offers and the copy-coordinates action. With one action
+            // clicked point, with the add-location kinds the add FAB offers and
+            // the copy-coordinates action. With one action
             // it acts directly; with none it leaves the click alone.
             if (contextMenuOnSecondaryClick) {
                 onLongClick { event ->
@@ -795,7 +770,7 @@ fun MapScreen(
                             mapContextMenu = MapContextMenuState(
                                 offset = event.screenOffset,
                                 lat = position.latitude,
-                                lon = position.longitude,
+                                lon = normalizeLongitude(position.longitude),
                             )
                             ClickResult.Consume
                         }
@@ -807,11 +782,10 @@ fun MapScreen(
 
     val areas = rememberMapAreas(state, db, reloadKey)
     if (mapNavigation != null) {
-        SideEffect { mapNavigation.areas = areas }
         // Capture the live centre on Add even if the debounced camera save has not fired.
         DisposableEffect(mapNavigation, state) {
             mapNavigation.center = { state.cameraPosition.center.let { it.latitude to it.longitude } }
-            onDispose { mapNavigation.center = null }
+            onDispose { mapNavigation.detach() }
         }
     }
 
@@ -832,7 +806,7 @@ fun MapScreen(
             val camera = state.cameraPosition
             val next = MapCameraState(
                 lat = camera.center.latitude,
-                lon = camera.center.longitude,
+                lon = normalizeLongitude(camera.center.longitude),
                 zoom = camera.zoom,
                 bearing = camera.bearing,
                 tilt = camera.pitch,
@@ -867,7 +841,9 @@ fun MapScreen(
         val place = withContext(ioDispatcher) { db.place.selectById(id) }
             ?: return@LaunchedEffect
         // Opening a specific merchant must not leave it hidden by a previous filter.
-        if (place.isMerchant() && matcher?.matches(place.toMarker()) == false) {
+        if (place.isMerchant() && choices != null && choices.size > 0 &&
+            !BusinessMatcher(choices, directory.orEmpty(), saved.orEmpty()).matches(place.toMarker())
+        ) {
             businesses?.applied = BusinessFilters()
         }
         // A deep link replaces any basemap POI sheet the map was showing.
@@ -894,47 +870,15 @@ fun MapScreen(
         state.animateCamera(sheetCameraUpdate(place.lat, place.lon, state.cameraPosition.zoom))
     }
 
-    // Standalone hosts (desktop) still use the search field for actions.
-    // The host supplies what it can do, but only the map knows where it is
-    // looking, so the add-location actions are handed the map centre.
-    val mapSearchActions = if (
-        searchActions == null && onAddPlace == null && onAddEvent == null && onAddNote == null
-    ) {
-        null
-    } else {
-        SearchActions(
-            onAddPlace = onAddPlace?.let { createPlace ->
-                {
-                    state.cameraPosition.center.let { centre ->
-                        createPlace(centre.latitude, centre.longitude)
-                    }
-                }
-            },
-            onAddEvent = onAddEvent?.let { createEvent ->
-                {
-                    state.cameraPosition.center.let { centre ->
-                        createEvent(centre.latitude, centre.longitude)
-                    }
-                }
-            },
-            onAddNote = onAddNote?.let { createNote ->
-                {
-                    state.cameraPosition.center.let { centre ->
-                        createNote(centre.latitude, centre.longitude)
-                    }
-                }
-            },
-            onSettings = searchActions?.onSettings,
-        )
-    }
-
     var searchQuery by remember { mutableStateOf("") }
     val searchFocusManager = LocalFocusManager.current
     val searchResults = rememberSearchResults(
         db = db,
         state = state,
         query = searchQuery,
-        includePlace = remember(matcher) { matcher?.let { filter -> { place -> filter.matches(place) } } },
+        includePlace = remember(matcher) { matcher?.let { filter -> { place ->
+            place.icon == "local_atm" || place.icon == "currency_exchange" || filter.matches(place)
+        } } },
         formatDistance = formatDistance,
         nominatimSearch = nominatimSearch,
     )
@@ -1240,6 +1184,8 @@ fun MapScreen(
                         size = AREA_CHIP_SIZE,
                         style = CompassButtonStyle(
                             containerColor = areaChipPalette.buttonBackground,
+                            shadowElevation = MAP_OVERLAY_SHADOW,
+                            hoveredShadowElevation = MAP_OVERLAY_SHADOW,
                         ),
                         // The compass points north, so only the bearing defines
                         // home: a tap straightens the map without flattening a
@@ -1255,26 +1201,17 @@ fun MapScreen(
                     palette = areaChipPalette,
                     onAreaClick = { onSelectArea(it.id) },
                 )
-                onOpenFeed?.let { openFeed ->
-                    // The feed is about the areas the map is showing, and the
-                    // map is the only one that knows them.
-                    FilledTonalIconButton(
-                        onClick = { openFeed(areas) },
-                        colors = controlColors,
-                        modifier = Modifier.size(AREA_CHIP_SIZE),
-                    ) {
-                        MaterialSymbol(glyph = "vital_signs", contentDescription = null)
-                    }
-                }
                 onOpenInfra?.let { openInfra ->
                     // Shown only to admins and roots; the host decides whether to
                     // supply the callback.
                     FilledTonalIconButton(
                         onClick = openInfra,
                         colors = controlColors,
-                        modifier = Modifier.size(AREA_CHIP_SIZE),
+                        modifier = Modifier
+                            .size(AREA_CHIP_SIZE)
+                            .mapCircleControlChrome(),
                     ) {
-                        MaterialSymbol(glyph = "host", contentDescription = "Infra dashboard")
+                        MaterialSymbol(glyph = "host", contentDescription = infraContentDescription)
                     }
                 }
                 val openReview = onOpenEventReview
@@ -1307,12 +1244,41 @@ fun MapScreen(
                         FilledTonalIconButton(
                             onClick = openReview,
                             colors = controlColors,
-                            modifier = Modifier.size(AREA_CHIP_SIZE),
+                            modifier = Modifier
+                                .size(AREA_CHIP_SIZE)
+                                .mapCircleControlChrome(),
                         ) {
-                            MaterialSymbol(glyph = "event_upcoming", contentDescription = "Review events")
+                            MaterialSymbol(glyph = "event_upcoming", contentDescription = eventReviewContentDescription)
                         }
                     }
                 }
+                AddLocationAction(
+                    onAddPlace = currentOnAddPlace?.let { createPlace ->
+                        {
+                            state.cameraPosition.center.let { centre ->
+                                createPlace(centre.latitude, normalizeLongitude(centre.longitude))
+                            }
+                        }
+                    },
+                    onAddEvent = currentOnAddEvent?.let { createEvent ->
+                        {
+                            state.cameraPosition.center.let { centre ->
+                                createEvent(centre.latitude, normalizeLongitude(centre.longitude))
+                            }
+                        }
+                    },
+                    onAddNote = currentOnAddNote?.let { createNote ->
+                        {
+                            state.cameraPosition.center.let { centre ->
+                                createNote(centre.latitude, normalizeLongitude(centre.longitude))
+                            }
+                        }
+                    },
+                    labels = currentAddLocationLabels,
+                    containerColor = areaChipPalette.buttonBackground,
+                    contentColor = areaChipPalette.buttonIcon,
+                    modifier = Modifier.size(AREA_CHIP_SIZE),
+                )
                 FilledTonalIconButton(
                     onClick = {
                         locationError = null
@@ -1346,7 +1312,9 @@ fun MapScreen(
                         }
                     },
                     colors = controlColors,
-                    modifier = Modifier.size(AREA_CHIP_SIZE),
+                    modifier = Modifier
+                        .size(AREA_CHIP_SIZE)
+                        .mapCircleControlChrome(),
                 ) {
                     MaterialSymbol(glyph = "my_location", contentDescription = null)
                 }
@@ -1371,9 +1339,28 @@ fun MapScreen(
                     onAction = { onPlaceAction(place, it) },
                     onOpenFullScreen = onOpenPlaceFullScreen?.let { open -> { open(place) } },
                     onDeletePhoto = onDeletePhoto,
+                    previewMap = {
+                        PlacePreviewMap(
+                            lat = place.lat,
+                            lon = place.lon,
+                            marker = place.toMarker(),
+                            styleUrl = styleUrl,
+                            styleJson = styleJson,
+                            palette = palette,
+                            usingOpenFreeMap = usingOpenFreeMap,
+                            iconFont = iconFont,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    },
                     addingPhoto = addingPhoto,
                     shareConfirmation = placeShareConfirmation,
-                    overflowInline = placeOverflowInline,
+                    history = selectedHistory.history,
+                    historyUserNames = selectedHistory.userNames,
+                    historyOsmAvatarUrls = selectedHistory.osmAvatarUrls,
+                    historyFailed = selectedHistory.failed,
+                    onRetryHistory = { selectedHistoryRetryKey++ },
+                    onOpenUrl = { url -> onOpenUrl?.invoke(url) },
+                    userAvatarUrl = { id -> loadCommentAvatarUrl?.invoke(id) },
                     onDismiss = {
                         selectedPlace = null
                         onPlaceDismissed()
@@ -1412,7 +1399,9 @@ fun MapScreen(
                         colors = controlColors,
                         // The sync indicator is dimmed, as the Views button was,
                         // so it reads as a status rather than a control.
-                        modifier = Modifier.alpha(0.3f),
+                        modifier = Modifier
+                            .alpha(0.3f)
+                            .mapCircleControlChrome(FILTER_BUTTON_INSET),
                     ) {
                         MaterialSymbol(
                             glyph = "sync",
@@ -1425,6 +1414,7 @@ fun MapScreen(
                     FilledTonalIconButton(
                         onClick = onUpdateClick,
                         colors = controlColors,
+                        modifier = Modifier.mapCircleControlChrome(FILTER_BUTTON_INSET),
                     ) {
                         MaterialSymbol(
                             glyph = "warning",
@@ -1449,7 +1439,7 @@ fun MapScreen(
                 active = searchResults.active,
                 boostedMarkerColor = palette.boostedMarkerBackground,
                 onResultClick = onSearchResultClick,
-                actions = mapSearchActions,
+                actions = searchActions,
                 filterAction = if (businesses == null || filterLabels == null) null else {
                     {
                         MapFilters(filterLabels, visibleMarkerKinds, businesses, merchantMarkers, onMarkerKindsChange)
@@ -1464,8 +1454,8 @@ fun MapScreen(
                         }
                     }
                 },
-                addLocationLabels = addLocationLabels,
                 placeholder = searchPlaceholder,
+                emptyMessage = searchEmptyMessage,
                 nominatimResults = searchResults.nominatim,
                 nominatimLoading = searchResults.nominatimLoading,
                 nominatimHeader = nominatimHeader,

@@ -241,13 +241,14 @@ private fun BusinessChoices(
             Text(strings["filter_offline"], Modifier.weight(1f), fontSize = 13.sp, color = Ink.muted)
             TextButton(onClick = state::requestTags) { Text(strings["retry"], color = Ink.accent) }
         }
-    } else {
-        Section(strings["filter_cuisine"], strings, allCuisines) { allCuisines = !allCuisines }
-        if (state.directory == null) {
+    }
+    if (!state.failed || choices.cuisines.isNotEmpty()) {
+        if (!state.failed) Section(strings["filter_cuisine"], strings, allCuisines) { allCuisines = !allCuisines }
+        if (!state.failed && state.directory == null) {
             Text(strings["filter_loading"], color = Ink.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp))
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Cuisine.entries.filter { allCuisines || it.ordinal < 4 || it in choices.cuisines }.forEach { cuisine ->
+                Cuisine.entries.filter { it in choices.cuisines || (!state.failed && (allCuisines || it.ordinal < 4)) }.forEach { cuisine ->
                     val selected = cuisine in choices.cuisines
                     FilterChip(
                         selected = selected,
@@ -323,6 +324,10 @@ private fun LayerChoices(labels: MapMenuLabels, visible: Set<MarkerKind>, onTogg
     }
 }
 
+internal fun BusinessFilters.withSuggestion(suggestion: BusinessFilters) =
+    if (suggestion.types.isEmpty()) copy(cuisines = suggestion.cuisines)
+    else copy(types = suggestion.types)
+
 /** One tap from a category query to the map, without requiring the term in the business name. */
 internal fun suggestedFilter(query: String, strings: Strings): BusinessFilters? {
     val term = query.trim().lowercase().replace('é', 'e')
@@ -351,11 +356,13 @@ internal fun FilterSummary(
     onSearch: () -> Unit,
 ) {
     val strings = labels.strings
-    val suggested = suggestedFilter(query, strings)
+    val suggestion = suggestedFilter(query, strings)
+    val suggested = suggestion?.let(state.applied::withSuggestion)
     if (suggested == null && state.applied.size == 0) return
     val selected = suggested ?: state.applied
     val names = selected.labels(strings)
-    val title = names.first() + if (names.size > 1) " +" + (names.size - 1) else ""
+    val primary = suggestion?.labels(strings)?.first() ?: names.first()
+    val title = primary + if (names.size > 1) " +" + (names.size - 1) else ""
     val action = if (suggested == null) strings["filter_clear"] else strings["filter_map"]
     Surface(
         modifier = Modifier.padding(top = 8.dp),

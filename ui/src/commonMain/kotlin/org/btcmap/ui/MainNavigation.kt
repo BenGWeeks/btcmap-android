@@ -52,13 +52,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.btcmap.i18n.Strings
-import org.btcmap.map.MapArea
 import org.btcmap.ui.map.BusinessFilterState
 import org.btcmap.ui.map.AddLocationLabels
 
 data class MapMenuLabels(
     val strings: Strings,
     val add: String,
+    val saved: String,
+    val profile: String,
     val heading: String,
     val placeHint: String,
     val eventHint: String,
@@ -88,22 +89,25 @@ private val AddRise = 16.dp
 class MapNavigationState {
     internal val businesses = BusinessFilterState()
     internal var center: (() -> Pair<Double, Double>)? = null
-    internal var areas: List<MapArea> = emptyList()
+    private var snapshot: Pair<Double, Double>? = null
 
-    internal fun feed() = AppRoute.Feed(
-        areaIds = areas.map { it.urlAlias },
-        areaNames = areas.map { it.name },
-        areaTypes = areas.map { it.type },
-    )
+    // A tab switch can cancel the pending camera save. Keep the final coordinates
+    // without holding onto the platform map after it leaves composition.
+    internal fun detach() {
+        snapshot = center?.invoke() ?: snapshot
+        center = null
+    }
+
+    internal fun addCenter(fallback: () -> Pair<Double, Double>) = center?.invoke() ?: snapshot ?: fallback()
 }
 
-/** A successful note submission reveals the map, even when Add was opened on another tab. */
-internal fun NavController<AppRoute>.returnFromSubmittedNote(back: () -> Unit) {
+/** A successful submission reveals the map, even when Add was opened on another tab. */
+internal fun NavController<AppRoute>.returnFromSubmission(back: () -> Unit) {
     if (AppRoute.Map in routes) popTo(AppRoute.Map) else back()
 }
 
 private fun AppRoute.isMainDestination() =
-    this == AppRoute.Map || this == AppRoute.Saved || this is AppRoute.Feed || this == AppRoute.Settings
+    this == AppRoute.Map || this == AppRoute.Saved || this == AppRoute.UserProfile || this == AppRoute.Settings
 
 /** Switching destinations never builds up a history of tabs. Back returns to the map. */
 private fun NavController<AppRoute>.selectDestination(destination: AppRoute) {
@@ -120,11 +124,12 @@ internal fun MainNavigation(
     lastCenter: () -> Pair<Double, Double>,
     onAdd: (AppRoute) -> Unit,
     modifier: Modifier = Modifier,
+    canOpenProfile: () -> Boolean = { true },
     content: @Composable () -> Unit,
 ) {
     val current = nav.current
     // Hosts can also embed a standalone screen with its own Back behaviour.
-    val showBar = nav.routes.first() == AppRoute.Map && current.isMainDestination()
+    val showBar = nav.routes.size <= 2 && nav.routes.first() == AppRoute.Map && current.isMainDestination()
     var addAt by remember(current) { mutableStateOf<Pair<Double, Double>?>(null) }
     val focus = LocalFocusManager.current
     var closing by remember(addAt) { mutableStateOf(false) }
@@ -168,15 +173,11 @@ internal fun MainNavigation(
             onSelect = {
                 focus.clearFocus()
                 addAt = null
-                nav.selectDestination(it)
-            },
-            onActivity = {
-                addAt = null
-                if (current !is AppRoute.Feed) nav.selectDestination(map.feed())
+                if (it != AppRoute.UserProfile || canOpenProfile()) nav.selectDestination(it)
             },
             onAdd = {
                 focus.clearFocus()
-                if (addAt != null) closing = true else addAt = map.center?.invoke() ?: lastCenter()
+                if (addAt != null) closing = true else addAt = map.addCenter(lastCenter)
             },
         )
     }
@@ -188,7 +189,6 @@ private fun MainNavigationBar(
     labels: AppLabels,
     adding: Boolean,
     onSelect: (AppRoute) -> Unit,
-    onActivity: () -> Unit,
     onAdd: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -203,7 +203,7 @@ private fun MainNavigationBar(
                 .padding(horizontal = 4.dp).selectableGroup(),
         ) {
             Destination(labels.settings.sectionMap, "map", !adding && current == AppRoute.Map) { onSelect(AppRoute.Map) }
-            Destination(labels.feedSavedTab, "bookmark", !adding && current == AppRoute.Saved) { onSelect(AppRoute.Saved) }
+            Destination(labels.mapMenu.saved, "bookmark", !adding && current == AppRoute.Saved) { onSelect(AppRoute.Saved) }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.weight(1f)
@@ -226,7 +226,7 @@ private fun MainNavigationBar(
                     if (MapMenuColors.dark) MapMenuColors.text else BtcMapBrandBlue,
                 )
             }
-            Destination(labels.feedTitle, "vital_signs", !adding && current is AppRoute.Feed, onActivity)
+            Destination(labels.mapMenu.profile, "person", !adding && current == AppRoute.UserProfile) { onSelect(AppRoute.UserProfile) }
             Destination(labels.settingsTitle, "settings", !adding && current == AppRoute.Settings) { onSelect(AppRoute.Settings) }
         }
     }

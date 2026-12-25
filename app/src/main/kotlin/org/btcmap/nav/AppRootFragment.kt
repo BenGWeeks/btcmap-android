@@ -65,9 +65,6 @@ private const val ARG_DESCRIPTION = "app_description"
 private const val ARG_STARTS_AT = "app_starts_at"
 private const val ARG_ENDS_AT = "app_ends_at"
 private const val ARG_REPORT_TYPE = "app_report_type"
-private const val ARG_FEED_IDS = "app_feed_ids"
-private const val ARG_FEED_NAMES = "app_feed_names"
-private const val ARG_FEED_TYPES = "app_feed_types"
 private const val ARG_AREA_ID = "app_area_id"
 private const val ARG_AREA_NAME = "app_area_name"
 private const val ARG_AREA_ALIAS = "app_area_alias"
@@ -313,12 +310,6 @@ private fun AppRoute.toArgs(): Bundle = Bundle().apply {
             putString(ARG_REPORT_TYPE, defaultType)
         }
 
-        is AppRoute.Feed -> {
-            putStringArrayList(ARG_FEED_IDS, ArrayList(areaIds))
-            putStringArrayList(ARG_FEED_NAMES, ArrayList(areaNames))
-            putStringArrayList(ARG_FEED_TYPES, ArrayList(areaTypes))
-        }
-
         is AppRoute.Area -> {
             putLong(ARG_AREA_ID, areaId)
             putString(ARG_AREA_NAME, areaName)
@@ -432,12 +423,6 @@ private fun routeFromArgs(args: Bundle?): AppRoute = when (args?.getString(ARG_K
     "colors" -> AppRoute.Colors
     "db-stats" -> AppRoute.DbStats
     "image-stats" -> AppRoute.ImageStats
-
-    "feed" -> AppRoute.Feed(
-        areaIds = args.getStringArrayList(ARG_FEED_IDS).orEmpty(),
-        areaNames = args.getStringArrayList(ARG_FEED_NAMES).orEmpty(),
-        areaTypes = args.getStringArrayList(ARG_FEED_TYPES).orEmpty(),
-    )
 
     "area" -> AppRoute.Area(
         areaId = args.getLong(ARG_AREA_ID),
