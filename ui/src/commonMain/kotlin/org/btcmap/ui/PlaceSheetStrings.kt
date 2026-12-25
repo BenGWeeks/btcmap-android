@@ -39,4 +39,5 @@ data class PlaceSheetStrings(
     val activityError: String,
     val activityTime: (date: String) -> String,
     val boostLabel: (days: Long) -> String,
+    val activityText: ActivityTextLabels = defaultActivityTextLabels(),
 )

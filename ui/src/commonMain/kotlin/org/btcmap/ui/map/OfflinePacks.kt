@@ -7,9 +7,8 @@ import org.btcmap.offline.OfflineBounds
 /**
  * The app-scoped offline regions the area screen drives.
  *
- * MapLibre Compose's offline storage only exists on Android and the JVM, so the
- * interface lives in common code and `MapLibreOfflinePacks` implements it for
- * those hosts. The browser has no offline packs.
+ * Android, desktop and iOS use MapLibreOfflinePacks. The browser has no
+ * offline packs.
  */
 interface OfflinePacks {
 

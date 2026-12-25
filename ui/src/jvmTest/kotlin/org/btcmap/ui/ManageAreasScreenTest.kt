@@ -27,6 +27,7 @@ class ManageAreasScreenTest {
         failed = "Couldn't load the areas",
         retry = "Retry",
         notVerified = "Not verified",
+        earth = "Earth",
     )
 
     @OptIn(ExperimentalTestApi::class)

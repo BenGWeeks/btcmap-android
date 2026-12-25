@@ -71,13 +71,13 @@ data class AccountLabels(
     /** Shown under the login heading so existing accounts know they can sign in. */
     val signInSubtitle: String = "",
     /** Fallback when a sign-in fails for a reason with no server message. */
-    val failedToSignIn: String = "Failed to sign in",
+    val failedToSignIn: String = org.btcmap.i18n.Strings.current()["failed_to_sign_in"],
     /** Fallback when creating an account fails for a reason with no server message. */
-    val failedToCreateAccount: String = "Failed to create new account",
+    val failedToCreateAccount: String = org.btcmap.i18n.Strings.current()["failed_to_create_new_account"],
     /** Shown when the server could not be reached at all. */
-    val networkError: String = "Couldn't connect to BTC Map. Please try again.",
+    val networkError: String = org.btcmap.i18n.Strings.current()["could_not_reach_server"],
     /** The alternative sign-in button for OpenStreetMap OAuth. */
-    val signInWithOsm: String = "Sign in with OpenStreetMap",
+    val signInWithOsm: String = org.btcmap.i18n.Strings.current()["sign_in_with_osm"],
 )
 
 /**
