@@ -9,6 +9,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import org.btcmap.api.Dashboard
 import org.btcmap.api.DashboardEndpointCount
+import org.btcmap.api.DashboardEvents
 import org.btcmap.api.DashboardImport
 import org.btcmap.api.DashboardLnd
 import org.btcmap.api.DashboardLogs
@@ -30,6 +31,7 @@ class InfraDashboardSectionsTest {
         val dashboard = Dashboard(
             generationTimeMs = 12,
             places = DashboardPlaces(added = DashboardWindow(d1 = 1, d7 = 2, d30 = 3)),
+            events = DashboardEvents(d1 = 4, d7 = 5, d30 = 6, pending = 2),
             imports = listOf(
                 DashboardImport(
                     origin = "square",
@@ -135,6 +137,16 @@ class InfraDashboardSectionsTest {
             byKey.getValue("unique-ips").entries.map { it.icon },
         )
         assertEquals("1 / 2 / 3", byKey.getValue("places").entries.first().value)
+
+        val events = byKey.getValue("events")
+        assertEquals(
+            listOf("Created (1d / 7d / 30d)", "Pending approval"),
+            events.entries.map { it.label },
+        )
+        assertEquals(listOf("4 / 5 / 6", "2"), events.entries.map { it.value })
+        assertTrue(events.isError)
+        assertTrue(events.entries.single { it.label == "Pending approval" }.isError)
+        assertFalse(events.entries.single { it.label == "Created (1d / 7d / 30d)" }.isError)
 
         // All sources are merged into one card with summed totals; each summed
         // row expands to its per-source breakdown.
@@ -269,6 +281,12 @@ class InfraDashboardSectionsTest {
     fun showsPlaceholdersWhenOptionalSectionsAreEmpty() {
         val byKey = infraDashboardSections(Dashboard()).associateBy { it.key }
 
+        assertEquals(
+            listOf("0 / 0 / 0", "0"),
+            byKey.getValue("events").entries.map { it.value },
+        )
+        assertFalse(byKey.getValue("events").isError)
+        assertFalse(byKey.getValue("events").entries.single { it.label == "Pending approval" }.isError)
         assertEquals("None", byKey.getValue("imports").entries.single().value)
         assertEquals(0, byKey.getValue("imports").entries.single().details.size)
         assertEquals("Unavailable", byKey.getValue("lnd").entries.single().value)

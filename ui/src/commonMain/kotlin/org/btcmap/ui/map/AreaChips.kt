@@ -15,7 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -59,6 +61,9 @@ private fun AreaChip(
     onClick: (MapArea) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Ask the API for the bitmap at the chip's physical pixel size, so it is
+    // drawn 1:1 instead of being resampled on the client.
+    val chipPx = with(LocalDensity.current) { AREA_CHIP_SIZE.roundToPx() }
     BadgedBox(
         badge = {
             if (area.upcomingEventsCount > 0) {
@@ -79,33 +84,45 @@ private fun AreaChip(
         Box(
             modifier = Modifier
                 .size(AREA_CHIP_SIZE)
-                .clip(CircleShape)
-                .background(palette.buttonBackground)
-                // The click (and its hover/ripple indication) is bound to the
-                // circle rather than the chip's square bounds, and the badge
-                // outside it stays clickable-free, so desktop shows a round
-                // hover instead of a square one.
-                .clickable { onClick(area) },
+                .mapCircleControlChrome(),
             contentAlignment = Alignment.Center,
         ) {
-            if (area.type == CITY_AREA_TYPE) {
-                MaterialSymbol(
-                    glyph = areaIcon(area.type),
-                    contentDescription = null,
-                    tint = palette.buttonIcon,
-                )
-            } else {
-                Text(
-                    text = areaInitials(area),
-                    color = palette.buttonIcon,
-                    fontSize = 20.sp,
-                )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(CircleShape)
+                    .background(palette.buttonBackground)
+                    // The click (and its hover/ripple indication) is bound to
+                    // the circle rather than the chip's square bounds, and the
+                    // badge outside it stays clickable-free, so desktop shows a
+                    // round hover instead of a square one.
+                    .clickable { onClick(area) },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (area.type == CITY_AREA_TYPE) {
+                    MaterialSymbol(
+                        glyph = areaIcon(area.type),
+                        contentDescription = null,
+                        tint = palette.buttonIcon,
+                    )
+                } else {
+                    Text(
+                        text = areaInitials(area),
+                        color = palette.buttonIcon,
+                        fontSize = 20.sp,
+                    )
+                }
             }
             AsyncImage(
-                model = "$apiUrl/v4/areas/${area.id}/image?type=square&w=256&h=256",
+                model = "$apiUrl/v4/areas/${area.id}/image?type=square&w=$chipPx&h=$chipPx",
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(AREA_CHIP_SIZE).clip(CircleShape),
+                filterQuality = FilterQuality.High,
+                modifier = Modifier
+                    .size(AREA_CHIP_SIZE)
+                    // The outline straddles this edge and covers it completely,
+                    // so the mask can fill the chip without leaving a dark gap.
+                    .circleMask(),
             )
         }
     }

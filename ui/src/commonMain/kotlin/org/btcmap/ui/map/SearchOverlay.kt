@@ -1,5 +1,7 @@
 package org.btcmap.ui.map
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -7,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -15,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,21 +32,26 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
+import coil3.compose.SubcomposeAsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Size
 import org.btcmap.search.SearchAdapterItem
 import org.btcmap.ui.MaterialSymbol
+import org.btcmap.ui.rasterizeIcon
 
 /**
  * The map search field and its results, ported from the `SearchView` in
@@ -59,16 +66,11 @@ fun SearchOverlay(
     results: List<SearchAdapterItem>,
     onResultClick: (SearchAdapterItem) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Places, events, areas",
+    placeholder: String,
     actions: SearchActions? = null,
-    addLocationLabels: AddLocationLabels = AddLocationLabels(
-        addPlace = "Add a place",
-        addEvent = "Add an event",
-        addNote = "Add a note",
-    ),
     loading: Boolean = false,
     active: Boolean = false,
-    emptyMessage: String = "No results",
+    emptyMessage: String,
     /** The boosted marker colour from settings, tinting boosted results. */
     boostedMarkerColor: Color? = null,
     /** The rows of the OpenStreetMap group, shown under the local [results]. */
@@ -76,7 +78,7 @@ fun SearchOverlay(
     /** Whether the OpenStreetMap group is still being fetched. */
     nominatimLoading: Boolean = false,
     /** The heading above the OpenStreetMap group. */
-    nominatimHeader: String = "OpenStreetMap",
+    nominatimHeader: String,
     /**
      * The heading above the local group, shown only when the OpenStreetMap
      * group sits under it. The app's own name, so it is not translated.
@@ -86,6 +88,7 @@ fun SearchOverlay(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val focusManager = LocalFocusManager.current
+    val searchFieldShape = RoundedCornerShape(28.dp)
 
     // On a large screen the place sheet's ModalBottomSheet keeps to this width
     // and centres itself, so the search field and its results do the same; the
@@ -115,20 +118,12 @@ fun SearchOverlay(
                             MaterialSymbol(glyph = "close", contentDescription = null)
                         }
                     }
-                    // The map's actions live inside the field, as the SearchBar's
-                    // menu did, rather than beside it. Hide them while the field
-                    // is focused or a search is showing, so the query and its
-                    // results have room; de-focusing with a live query must not
-                    // bring them back over the results.
+                    // The settings action lives inside the field, as the
+                    // SearchBar's menu did, rather than beside it. Hide it while
+                    // the field is focused or a search is showing, so the query
+                    // and its results have room; de-focusing with a live query
+                    // must not bring it back over the results.
                     if (!isFocused && !active) {
-                        actions?.let { actions ->
-                            AddLocationAction(
-                                onAddPlace = actions.onAddPlace,
-                                onAddEvent = actions.onAddEvent,
-                                onAddNote = actions.onAddNote,
-                                labels = addLocationLabels,
-                            )
-                        }
                         actions?.onSettings?.let { onSettings ->
                             IconButton(onClick = onSettings) {
                                 MaterialSymbol(glyph = "settings", contentDescription = null)
@@ -138,10 +133,11 @@ fun SearchOverlay(
                 }
             },
             placeholder = { Text(placeholder) },
-            shape = RoundedCornerShape(28.dp),
-            // Material 3's search bar is a filled container with no outline or
-            // indicator; the field floats over the map, so it also needs an
-            // opaque surface behind it.
+            shape = searchFieldShape,
+            // Material 3's search bar is a filled container with no indicator;
+            // the field floats over the map, so it has an opaque surface behind
+            // it plus a shadow and hairline outline so its pale light-mode fill
+            // still separates from light map tiles.
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -150,7 +146,9 @@ fun SearchOverlay(
                 unfocusedIndicatorColor = Color.Transparent,
                 disabledIndicatorColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .mapControlChrome(searchFieldShape),
         )
 
         // The panel stays up for the whole search: a spinner while it runs, the
@@ -160,8 +158,10 @@ fun SearchOverlay(
         if (active) {
             Spacer(modifier = Modifier.size(8.dp))
             Surface(
-                shape = MaterialTheme.shapes.medium,
-                tonalElevation = 3.dp,
+                shape = searchFieldShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(MAP_OVERLAY_OUTLINE, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = MAP_OVERLAY_SHADOW,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 val hasResults = results.isNotEmpty() || nominatimResults.isNotEmpty()
@@ -273,6 +273,9 @@ private val SEARCH_RESULTS_MAX_HEIGHT = 480.dp
 /** The height of the placeholder shown while the OpenStreetMap group loads. */
 private val SEARCH_GROUP_LOADING_HEIGHT = 48.dp
 
+/** The tile size of a search result's area mark. */
+private val AREA_ICON_SIZE = 24.dp
+
 @Composable
 private fun SearchResultRow(
     result: SearchAdapterItem,
@@ -281,6 +284,21 @@ private fun SearchResultRow(
 ) {
     val boosted = (result as? SearchAdapterItem.Place)?.boosted == true
     val areaIconUrl = (result as? SearchAdapterItem.Area)?.iconUrl
+    val platformContext = LocalPlatformContext.current
+    val density = LocalDensity.current
+    val iconPx = remember(density) { with(density) { AREA_ICON_SIZE.roundToPx() } }
+    // Keep Coil from resampling the mark while decoding: its desktop Skia
+    // decoder uses nearest-neighbour sampling, which leaves the small logo
+    // jagged. Decode the original and let rasterizeIcon halve it down smoothly
+    // into the 24 dp slot.
+    val areaIconRequest = remember(areaIconUrl, platformContext) {
+        areaIconUrl?.let {
+            ImageRequest.Builder(platformContext)
+                .data(it)
+                .size(Size.ORIGINAL)
+                .build()
+        }
+    }
     // A boosted row wears the boosted marker colour from settings, on both the
     // glyph and the name, matching its pin.
     val boostedColor = boostedMarkerColor ?: MaterialTheme.colorScheme.primary
@@ -295,15 +313,55 @@ private fun SearchResultRow(
             )
         },
         leadingContent = {
-            if (areaIconUrl != null) {
-                AsyncImage(
-                    model = areaIconUrl,
+            if (areaIconRequest != null) {
+                SubcomposeAsyncImage(
+                    model = areaIconRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    filterQuality = FilterQuality.High,
                     modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape),
-                )
+                        .size(AREA_ICON_SIZE)
+                        .circleMask(),
+                ) {
+                    val imageState = painter.state.collectAsState().value
+                    when (imageState) {
+                        is AsyncImagePainter.State.Empty,
+                        is AsyncImagePainter.State.Loading,
+                        -> Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+
+                        is AsyncImagePainter.State.Error -> Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            MaterialSymbol(
+                                glyph = result.icon,
+                                contentDescription = null,
+                                tint = LocalContentColor.current,
+                            )
+                        }
+
+                        is AsyncImagePainter.State.Success -> {
+                            val bitmap = remember(imageState.painter, iconPx) {
+                                rasterizeIcon(imageState.painter, iconPx)
+                            }
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+
+                        else -> Unit
+                    }
+                }
             } else {
                 MaterialSymbol(
                     glyph = result.icon,
@@ -322,49 +380,4 @@ private fun SearchResultRow(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable { onClick(result) },
     )
-}
-
-/**
- * The add-location action: a single icon that acts directly when only one kind
- * of location is offered, or opens a chooser between the place, event and note
- * kinds when more than one is.
- */
-@Composable
-private fun AddLocationAction(
-    onAddPlace: (() -> Unit)?,
-    onAddEvent: (() -> Unit)?,
-    onAddNote: (() -> Unit)?,
-    labels: AddLocationLabels,
-) {
-    val items = addLocationItems(onAddPlace, onAddEvent, onAddNote, labels)
-    if (items.isEmpty()) return
-
-    var expanded by remember { mutableStateOf(false) }
-
-    Box {
-        IconButton(
-            onClick = {
-                if (items.size == 1) items.single().onClick() else expanded = true
-            },
-        ) {
-            MaterialSymbol(glyph = "add_location_alt", contentDescription = null)
-        }
-        MapContextMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            items = items,
-        )
-    }
-}
-
-/** The add-location chooser's rows for the kinds the host offers, in order. */
-internal fun addLocationItems(
-    onAddPlace: (() -> Unit)?,
-    onAddEvent: (() -> Unit)?,
-    onAddNote: (() -> Unit)?,
-    labels: AddLocationLabels,
-): List<MapContextMenuItem> = buildList {
-    onAddPlace?.let { add(MapContextMenuItem(labels.addPlace, "place", it)) }
-    onAddEvent?.let { add(MapContextMenuItem(labels.addEvent, "event", it)) }
-    onAddNote?.let { add(MapContextMenuItem(labels.addNote, "notes", it)) }
 }

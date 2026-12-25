@@ -24,6 +24,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,8 +70,17 @@ fun BoostScreen(
     onPay: (bolt11: String) -> Unit,
     onCopy: (bolt11: String) -> Unit,
     onBack: () -> Unit,
+    confirmed: Boolean = false,
     onPosted: () -> Unit = {},
 ) {
+    var submitted by rememberSaveable(placeId) { mutableStateOf(confirmed) }
+    if (submitted) {
+        ContentColumn(centerVertically = true, margin = true, scroll = true) {
+            BoostActive(labels = labels, onBack = onBack)
+        }
+        return
+    }
+
     val scope = rememberCoroutineScope()
     val flow = remember(api, placeId) {
         InvoicePaymentFlow(
@@ -79,10 +89,7 @@ fun BoostScreen(
         )
     }
     val state by flow.state.collectAsState()
-    var submitted by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(submitted) { if (submitted) onPosted() }
 
     LaunchedEffect(flow) { flow.loadQuote() }
 
@@ -97,19 +104,11 @@ fun BoostScreen(
         try {
             api.awaitPaidInvoice(id)
             submitted = true
+            onPosted()
         } catch (t: Throwable) {
             t.rethrowIfCancellation()
             flow.reportPaymentFailure(t)
         }
-    }
-
-    // The confirmation is a short, centred body rather than the form, so it is
-    // centred vertically in the available space.
-    if (submitted) {
-        ContentColumn(centerVertically = true, margin = true, scroll = true) {
-            BoostActive(labels = labels, onBack = onBack)
-        }
-        return
     }
 
     // A form body, capped and centred so a tablet or desktop window does not

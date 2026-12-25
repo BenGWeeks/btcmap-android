@@ -21,7 +21,7 @@ signing.properties
 # Build output directory
 build/
 
-# Release binaries staged by ./devtools app prepare-release
+# Release binaries staged by ./devtools build
 /release/
 
 # Gradle cache
@@ -42,11 +42,6 @@ desktopApp/build/conveyor/
 
 # Python bytecode cache
 __pycache__/
-
-# Hugo documentation site build output
-website/public/
-website/resources/
-website/.hugo_build.lock
 
 # opencode
 .opencode

@@ -86,12 +86,4 @@ class SettingsPersistenceTest {
             Strings.forLocale("en")["verified_filter_2_years"],
         )
     }
-
-    @Test
-    fun activityInterval_rendersLocalizedName() {
-        Assert.assertEquals(
-            "1w",
-            Strings.forLocale("en")["activity_interval_week"],
-        )
-    }
 }

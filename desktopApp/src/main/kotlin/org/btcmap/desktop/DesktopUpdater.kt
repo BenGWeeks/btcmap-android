@@ -24,7 +24,7 @@ import java.util.Properties
  * The version and update channel baked into this build, written by
  * :desktopApp's `writeDesktopBuildInfo`. Local builds carry channel `none`,
  * which disables update checks; only a beta AppImage deployed by
- * `devtools deploy --linux` checks its manifest.
+ * `devtools deploy-beta --linux` checks its manifest.
  */
 data class DesktopBuildInfo(
     val versionName: String,
